@@ -12,6 +12,7 @@ def load(name):
 
 cards = load("cards.json")
 stages = load("campaign.json")
+balance = load("balance.json")
 heroes = ["Финн", "Джейк", "BMO"]
 lands = ["Кукуруза", "Конфеты", "Болото", "Лёд"]
 
@@ -86,13 +87,19 @@ class Side:
         self.hand = []
         self.bin = []
         self.row = [None] * 4
-        self.hp = 20
+        self.hp = self.cap = 20
+        self.recovery = 2
         self.energy = self.meter = self.cd = 0
         for _ in range(4):
             self.draw()
         if not any(map(cheap, self.hand)):
             i = next(i for i, k in enumerate(self.deck) if cheap(k))
             self.hand[0], self.deck[i] = self.deck[i], self.hand[0]
+
+    def heal(self, amount):
+        gain = min(self.cap - self.hp, amount, self.recovery)
+        self.recovery -= gain
+        self.hp += gain
 
     def draw(self):
         if not self.deck:
@@ -112,6 +119,13 @@ class Battle:
         self.hero = hero
         self.s = [Side(d, self.r) for d in (deck, stages[level][4].split())]
         self.turn = 0
+        self.pressure = 0
+        self.phase = 1
+        config = balance[level]
+        self.rush_interval = config[2]
+        self.rush = False
+        for side, hp in zip(self.s, config[:2]):
+            side.hp = side.cap = hp
         self.round = 0
         self.land = [0] * 4 if level == 1 else list(range(4))
         self.win = None
@@ -132,20 +146,37 @@ class Battle:
         u = self.s[p].row[i]
         return u.atk + u.temp + int(self.land[i] == 0 and u.k[0] == "C")
 
+    def breach(self, victim):
+        if self.pressure < 2:
+            self.pressure += 1
+            victim.hp = max(0, victim.hp - 1)
+
     def clean(self):
         for p, s in enumerate(self.s):
             for i, u in enumerate(s.row):
                 if u and u.hp <= 0:
                     s.bin.append(u.k)
                     s.row[i] = None
-            if (not s.units() or s.hp <= 0) and not (
-                p == 0 and self.level == 0 and self.round < 3
-            ):
+                    if p != self.turn:
+                        self.breach(s)
+            if s.hp <= 0:
                 self.win = 1 - p
+
+    def reinforce(self, side):
+        # Search the existing draw pile and discard, never duplicate a card.
+        if side.units():
+            return
+        for pile in (side.deck, side.bin):
+            for n, k in enumerate(pile):
+                if cards[k]["hp"] and cards[k]["cost"] <= side.energy:
+                    side.hand.append(pile.pop(n))
+                    self.log.append("Подкрепление: " + cards[k]["name"])
+                    return
 
     def start(self):
         p = self.turn
         a, b = self.s[p], self.s[1 - p]
+        self.pressure = 0
         self.round += int(not p)
         a.energy = min(10, self.round)
         a.cd = max(0, a.cd - 1)
@@ -156,17 +187,31 @@ class Battle:
             if u.poison:
                 u.hit(1)
                 u.poison -= 1
+        self.clean()
+        self.reinforce(a)
+        if p and self.level == 7:
+            phase = 1 + int(a.hp * 3 <= 2 * a.cap) + int(a.hp * 3 <= a.cap)
+            if phase > self.phase:
+                self.phase = phase
+                a.draw()
+                self.log.append(f"Джейк: фаза {phase}")
+
+            if self.phase == 3 and self.round % 2 == 0:
+                a.draw()
+        self.rush = bool(
+            p and self.rush_interval and self.round % self.rush_interval == 0
+        )
         if self.level == 5:
             if self.r.randrange(2):
                 a.draw()
             else:
                 a.energy = min(10, a.energy + 1)
-        if p and self.round % 3 == 0:
+        if p and self.round % (2 if self.phase >= 2 else 3) == 0:
             if self.level == 4 and b.units():
                 self.r.choice(b.units()).ice = True
-            if self.level == 6 or self.level == 7 and self.round <= 6:
+            if self.level >= 6:
                 self.boom(a)
-        self.clean()
+                self.log.append("Бум: +3 ATK кукурузе")
 
     def boom(self, a):
         for u in a.units():
@@ -199,6 +244,10 @@ class Battle:
                 a.row[j] = Unit(
                     k, d["atk"], hp, hp, k not in ("I04", "S03"), k == "S02"
                 )
+                if self.rush:
+                    a.row[j].tired = False
+                    self.rush = False
+                    msg += " • рывок"
                 self.terrain(j)
             else:
                 if (
@@ -228,7 +277,7 @@ class Battle:
                     x.shield = True
                 elif k == "SP07":
                     y.hit(2)
-                    a.hp = min(20, a.hp + 2)
+                    a.heal(2)
                 elif k == "SP08":
                     a.hand.append(x.k)
                     a.row[j] = None
@@ -375,11 +424,9 @@ class Battle:
             if u.k[0] == "I" and self.land[i] == 3 and self.r.random() < 0.1:
                 v.ice = True
         else:
-            b.hp -= 1
-        a.hp = min(
-            20,
-            a.hp
-            + (damage if u.k == "B03" else 0)
+            self.breach(b)
+        a.heal(
+            (damage if u.k == "B03" else 0)
             + int(self.land[i] == 2 and u.k[0] == "B")
             + int(p and self.level == 3),
         )
@@ -391,7 +438,32 @@ class Battle:
             k = a.hand[n]
             if k == "SP08":
                 continue
-            for j in sorted(range(4), key=lambda j: not b.row[j]):
+
+            def priority(j):
+                target = b.row[j]
+                if not p or self.level < 2:
+                    return int(not target)
+                d = cards[k]
+                if d["hp"]:
+                    if not target:
+                        return 0
+                    if (
+                        (self.rush or k in ("S03", "I04"))
+                        and target.hp <= d["atk"]
+                        and not target.shield
+                    ):
+                        return -2
+                    return 1 if self.power(1 - p, j) >= d["hp"] else -1
+                if k in ("SP02", "SP06", "SP03", "SP11"):
+                    ally = a.row[j]
+                    return (
+                        -(ally.cap - ally.hp if k == "SP02" else ally.atk)
+                        if ally
+                        else 1
+                    )
+                return -target.atk if target else 0
+
+            for j in sorted(range(4), key=priority):
                 if self.act("play", n, j):
                     return
         if p and self.level >= 6:

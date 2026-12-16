@@ -30,6 +30,8 @@ def test_simulate(level, hero):
             b.bot()
             assert all(0 <= s.energy <= 10 for s in b.s)
         assert b.win != None
+        if level == 7:
+            assert b.round >= 21
         wins += b.win == 0
         turns += b.round
     assert wins > 0
@@ -93,7 +95,7 @@ def test_flip_and_attack():
     for _ in range(2):
         b.act("end")
     assert b.act("drag")
-    assert a.hand[-1] == "SP03" and e.hp == 19
+    assert a.hand[-1] == "SP03" and e.hp == e.cap - 1
     for _ in range(2):
         b.act("end")
     size = len(a.hand)
@@ -113,7 +115,7 @@ def test_damage_and_meter():
     assert b.act("play", 0, 2)
     assert e.row[2].hp == 3 and a.hand[-1].startswith("F") and not a.meter
     assert b.act("play", 0, 2)
-    assert b.win == 0 and "S02" in e.bin
+    assert b.win is None and "S02" in e.bin and e.hp == e.cap - 1
 
 
 def test_ice_poison_and_healing():
@@ -149,3 +151,63 @@ def test_shop():
     assert not buy(p, "S02") and not buy(p, "F01")
     before = p["owned"]["I04"]
     assert buy(p, "I04") and p["gold"] == 400 and p["owned"]["I04"] == before + 1
+
+
+def test_reinforcement_from_discard():
+    b = start()
+    a = b.s[0]
+    a.row = [None] * 4
+    a.deck = ["SP01"]
+    a.bin = ["C04", "C03"]
+    a.energy = 1
+    b.reinforce(a)
+    assert a.hand[-1] == "C04" and a.bin == ["C03"] and a.deck == ["SP01"]
+    size = len(a.hand)
+    b.reinforce(a)
+    assert len(a.hand) == size
+
+
+def test_breach_cap_reset_and_lethal():
+    b = start()
+    a, e = b.s
+    a.row = [Unit("C01", 2, 3, 3, False) for _ in range(4)]
+    e.row = [None] * 4
+    for i in range(4):
+        assert b.act("attack", i, i)
+    assert e.hp == e.cap - 2 and b.pressure == 2 and b.win is None
+    assert b.act("end") and b.pressure == 0
+    assert b.act("end")
+    e.hp = 1
+    assert b.act("attack", 0, 0) and b.win == 0
+    assert not b.act("end")
+
+
+def test_boss_phases_and_heal_budget():
+    b = start(7)
+    a, e = b.s
+    e.hp = 28
+    b.act("end")
+    assert b.phase == 2 and b.rush
+    e.heal(5)
+    assert e.hp == 30 and e.recovery == 0
+    b.act("end")
+    b.act("end")
+    assert b.phase == 2
+    b.act("end")
+    e.hp = 14
+    b.act("end")
+    assert b.phase == 3
+    b.act("end")
+    size = len(e.hand)
+    b.act("end")
+    assert len(e.hand) == size + 2
+
+
+def test_first_summon_rush_only():
+    b = start(7)
+    b.act("end")
+    e = b.s[1]
+    e.hand = ["C04", "C04"]
+    e.energy = 2
+    assert b.act("play", 0, 0) and not e.row[0].tired
+    assert b.act("play", 0, 1) and e.row[1].tired
