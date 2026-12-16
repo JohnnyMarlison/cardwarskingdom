@@ -228,6 +228,15 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if (
+		event is InputEventMouseButton
+		and event.pressed
+		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	):
+		camera.size = clampf(
+			camera.size + (-0.4 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.4), 10.8, 13.2
+		)
+		return
 	if locked() or not event is InputEventMouseButton:
 		return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -261,6 +270,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
 	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.23, 0.23)
 	aim()
 	var target := cell(get_viewport().get_mouse_position())
@@ -298,6 +308,8 @@ func check_duel() -> void:
 					push_error("Board projection mismatch")
 					get_tree().quit(1)
 					return
+	garden.sync(self, [3, 2, 1, 0], [6, 6])
+	garden.sync(self, [0, 1, 2, 3], [0, 0])
 	if not check_contract():
 		get_tree().quit(1)
 		return

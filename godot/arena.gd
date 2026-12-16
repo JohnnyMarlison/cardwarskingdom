@@ -19,6 +19,8 @@ var footer := Label.new()
 var paused := false
 var elapsed := 0.0
 var angle := 0.0
+var tilt := 12.0
+var garden := preload("res://garden.gd").new()
 var smoke := false
 
 
@@ -66,6 +68,7 @@ func landscape() -> void:
 	sun.light_energy = 1.45
 	sun.shadow_enabled = true
 	add_child(sun)
+	add_child(garden)
 	add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.3
@@ -100,7 +103,7 @@ func landscape() -> void:
 
 
 func aim() -> void:
-	camera.position = Vector3(12 * sin(angle), 12, 12 * cos(angle))
+	camera.position = Vector3(12 * sin(angle), tilt, 12 * cos(angle))
 	camera.look_at(Vector3(0, 0.5, 0))
 
 
@@ -147,6 +150,7 @@ func spirit(unit: Dictionary) -> Node3D:
 
 
 func render_frame(frame: Dictionary) -> void:
+	garden.sync(self, frame.get("land", [0, 1, 2, 3]), frame.get("forts", [0, 0]))
 	var present := {}
 	for unit in frame.units:
 		var uid := int(unit.uid)
