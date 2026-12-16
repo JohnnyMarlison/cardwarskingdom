@@ -456,6 +456,10 @@ func check_duel() -> void:
 	for i in 8:
 		hub.scroll(1)
 	hub.lab()
+	model.p.gold = 250
+	hub._purchase_pack()
+	if model.p.gold != 0:
+		push_error("Pack price")
 	hub.begin(0, true)
 	for cmd in LESSON:
 		command(cmd[0], cmd[1], cmd[2])

@@ -289,8 +289,23 @@ func begin(i: int, practice: bool) -> void:
 
 
 func _purchase_pack() -> void:
+	var before: Dictionary = model.p.owned.duplicate()
 	var info := model.pack()
-	campaign()
+	if before == model.p.owned:
+		message.text = info
+		return
+	reset("В наборе", campaign)
+	var slot := 0
+	for k in model.p.owned:
+		if model.p.owned[k] > before.get(k, 0):
+			var x := 97 + slot * 375
+			_miniature(k, Vector2(x, 200), 1.95)
+			var tile: Control = screen.get_child(-1)
+			tile.modulate.a = 0
+			tile.create_tween().tween_property(tile, "modulate:a", 1.0, 0.32).set_delay(slot * 0.2)
+			_label(db.cards[k].rarity, x, 476, 270, 20, GOLD)
+			slot += 1
+	_btn("Открыть коллекцию", 466, 564, 330, open_deck, true)
 	message.text = info
 
 
@@ -416,7 +431,13 @@ func lab() -> void:
 		_label(db.cards[r[0]].name + " + " + db.cards[r[1]].name, 65, y + 17, 370, 17)
 		_label("→ " + db.cards[r[4]].name, 448, y + 17, 270, 18, MINT)
 		_label("%d золота / %d мат." % [r[3], r[2]], 730, y + 17, 230)
-		_btn("Создать", 979, y + 12, 225, _combine.bind(i))
+		var ready: bool = (
+			model.p.gold >= r[3] and model.p.mat >= r[2] and (i != 0 or model.p.stage >= 7)
+		)
+		for k in r.slice(0, 2):
+			if model.p.owned.get(k, 0) - model.p.deck.count(k) < r.slice(0, 2).count(k):
+				ready = false
+		_btn("Создать" if ready else "Чего не хватает?", 979, y + 12, 225, _combine.bind(i), ready)
 
 
 func _combine(i: int) -> void:
