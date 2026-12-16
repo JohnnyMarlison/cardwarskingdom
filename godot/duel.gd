@@ -5,8 +5,8 @@ const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото 
 var game: Battle
 var panel := CanvasLayer.new()
 var hand := HBoxContainer.new()
-var hint := Label.new()
-var resources := Label.new()
+var hint: Label
+var resources: Label
 var selection := ""
 var source := -1
 var offset := 0
