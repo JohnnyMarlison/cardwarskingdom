@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Долина четырёх троп"
-run/main_scene="res://arena.tscn"
+run/main_scene="res://duel.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]

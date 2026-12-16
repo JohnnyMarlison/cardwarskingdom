@@ -1,0 +1,203 @@
+{
+  "cards": {
+    "B01": {
+      "name": "Swamp Thing",
+      "cost": 4,
+      "atk": 4,
+      "hp": 3,
+      "text": "Яд 1 при атаке",
+      "rarity": "Rare"
+    },
+    "B02": {
+      "name": "Pig",
+      "cost": 1,
+      "atk": 1,
+      "hp": 2,
+      "text": "Флюп: добрать карту",
+      "rarity": "Common"
+    },
+    "B03": {
+      "name": "Bog Horror",
+      "cost": 5,
+      "atk": 5,
+      "hp": 5,
+      "text": "Вампиризм",
+      "rarity": "Epic"
+    },
+    "C02": {
+      "name": "Husker Knight",
+      "cost": 3,
+      "atk": 4,
+      "hp": 4,
+      "text": "Флюп: рывок в пустую дорожку",
+      "rarity": "Rare"
+    },
+    "C03": {
+      "name": "Immortal Maize Walker",
+      "cost": 5,
+      "atk": 5,
+      "hp": 7,
+      "text": "Флюп: тройной урон по зданию",
+      "rarity": "Epic"
+    },
+    "F01": {
+      "name": "Finn Slash",
+      "cost": 0,
+      "atk": 0,
+      "hp": 0,
+      "text": "4 урона существу на дорожке",
+      "rarity": "Common"
+    },
+    "F06": {
+      "name": "Heroic Charge",
+      "cost": 0,
+      "atk": 0,
+      "hp": 0,
+      "text": "Все союзники атакуют без ответа",
+      "rarity": "Common"
+    },
+    "I04": {
+      "name": "Ice Bat",
+      "cost": 2,
+      "atk": 3,
+      "hp": 2,
+      "text": "Рывок",
+      "rarity": "Common"
+    },
+    "N01": {
+      "name": "Tree Trunks",
+      "cost": 2,
+      "atk": 1,
+      "hp": 4,
+      "text": "Флюп: +1 энергия",
+      "rarity": "Common"
+    },
+    "N02": {
+      "name": "Mr. Fox",
+      "cost": 3,
+      "atk": 3,
+      "hp": 3,
+      "text": "Флюп: добрать карту • 12% крит ×2",
+      "rarity": "Common"
+    },
+    "S01": {
+      "name": "Candy Guard",
+      "cost": 2,
+      "atk": 1,
+      "hp": 5,
+      "text": "Флюп: +2 HP • Ответ 1",
+      "rarity": "Common"
+    },
+    "S02": {
+      "name": "Candy Golem",
+      "cost": 4,
+      "atk": 4,
+      "hp": 6,
+      "text": "Щит: поглощает первый урон",
+      "rarity": "Rare"
+    },
+    "S03": {
+      "name": "Peppermint Scout",
+      "cost": 1,
+      "atk": 2,
+      "hp": 1,
+      "text": "Рывок",
+      "rarity": "Common"
+    },
+    "S05": {
+      "name": "Sugar Knight",
+      "cost": 5,
+      "atk": 5,
+      "hp": 6,
+      "text": "Флюп: +1 ATK и +1 HP всем союзникам",
+      "rarity": "Epic"
+    },
+    "SP01": {
+      "name": "Fireball",
+      "cost": 2,
+      "atk": 0,
+      "hp": 0,
+      "text": "3 урона существу",
+      "rarity": "Common"
+    },
+    "SP02": {
+      "name": "Healing Touch",
+      "cost": 2,
+      "atk": 0,
+      "hp": 0,
+      "text": "Восстановить 4 HP",
+      "rarity": "Common"
+    },
+    "SP03": {
+      "name": "Corn Growth",
+      "cost": 1,
+      "atk": 0,
+      "hp": 0,
+      "text": "+2 ATK кукурузному существу",
+      "rarity": "Common"
+    },
+    "SP04": {
+      "name": "Frostbite",
+      "cost": 2,
+      "atk": 0,
+      "hp": 0,
+      "text": "Заморозить существо на 1 ход",
+      "rarity": "Common"
+    },
+    "SP06": {
+      "name": "Shield Up",
+      "cost": 1,
+      "atk": 0,
+      "hp": 0,
+      "text": "Щит на союзника",
+      "rarity": "Common"
+    },
+    "SP07": {
+      "name": "Dark Drain",
+      "cost": 3,
+      "atk": 0,
+      "hp": 0,
+      "text": "2 урона, восстановить 2 HP",
+      "rarity": "Common"
+    }
+  },
+  "decks": [
+    [
+      "C02",
+      "S02",
+      "B03",
+      "I04",
+      "SP01",
+      "S05",
+      "C03",
+      "N02",
+      "B01",
+      "S03",
+      "C02",
+      "S02",
+      "B03",
+      "I04",
+      "SP01",
+      "S05",
+      "C03",
+      "N02",
+      "B01",
+      "S03"
+    ],
+    [
+      "B02",
+      "S01",
+      "N01",
+      "B02",
+      "S01",
+      "N01",
+      "SP02",
+      "SP06"
+    ]
+  ],
+  "hp": [
+    12,
+    9
+  ],
+  "opponent": "BMO"
+}

@@ -155,9 +155,12 @@ func render_frame(frame: Dictionary) -> void:
 			figures[uid] = spirit(unit)
 		var root: Node3D = figures[uid]
 		var stats: Label3D = root.get_node("Stats")
+		var resting: bool = unit.get("tired", false)
 		var state := (
 			"Щит" if unit.shield else ("Лёд" if unit.ice else ("Яд" if unit.poison else ""))
 		)
+		if resting:
+			state += " • отдых"
 		stats.text = "%s\n%d ATK   %d HP   %s" % [unit.name, unit.atk, unit.hp, state]
 		var pos := point(int(unit.lane), int(unit.side))
 		root.position = pos

@@ -15,12 +15,18 @@ jobs:
           mv "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" "$RUNNER_TEMP/godot"
       - name: Run the complete replay
         run: |
-          timeout 40 "$RUNNER_TEMP/godot" --headless --path godot -- --check-replay > replay.log 2>&1 || { cat replay.log; exit 1; }
+          timeout 40 "$RUNNER_TEMP/godot" --headless --path godot res://arena.tscn -- --check-replay > replay.log 2>&1 || { cat replay.log; exit 1; }
           cat replay.log
           grep -q REPLAY_OK replay.log
           ! grep -q 'ERROR:' replay.log
       - name: Exercise animated scene
         run: |
-          timeout 30 "$RUNNER_TEMP/godot" --headless --path godot --fixed-fps 10 --quit-after 680 > animation.log 2>&1
+          timeout 30 "$RUNNER_TEMP/godot" --headless --path godot res://arena.tscn --fixed-fps 10 --quit-after 680 > animation.log 2>&1
           cat animation.log
           ! grep -q 'ERROR:' animation.log
+      - name: Native tutorial matches
+        run: |
+          timeout 40 "$RUNNER_TEMP/godot" --headless --path godot -- --check-duel > duel.log 2>&1 || { head -100 duel.log; exit 1; }
+          head -100 duel.log
+          grep -q DUEL_OK duel.log
+          ! grep -q 'ERROR:' duel.log
