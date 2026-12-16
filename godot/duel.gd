@@ -34,6 +34,7 @@ var previous_cell := Vector2i(-1, -1)
 var controls := []
 var flip_button: Button
 var hero_button: Button
+var border := preload("res://border.gd").new()
 var meters: Array[ProgressBar] = []
 var next_ai := 0.0
 var board_content: Dictionary
@@ -80,6 +81,7 @@ func _ready() -> void:
 	add_child(panel)
 	add_child(audio)
 	add_child(guardians)
+	add_child(border)
 	audio.enabled = not "--check-duel" in OS.get_cmdline_user_args()
 	hud.free()
 	panel.add_child(footer)
@@ -170,6 +172,7 @@ func start_match(chapter: int, training: bool) -> void:
 	else:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
+	border.grow(self, chapter)
 	guardians.setup(self, game.hero, game.chapter)
 	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
 	hub.hide()
