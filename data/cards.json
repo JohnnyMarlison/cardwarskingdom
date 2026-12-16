@@ -1,0 +1,370 @@
+{
+  "C01": {
+    "name": "Cool Dog",
+    "cost": 2,
+    "atk": 2,
+    "hp": 3,
+    "text": "Флюп: +1 ATK союзнику",
+    "rarity": "Common"
+  },
+  "C02": {
+    "name": "Husker Knight",
+    "cost": 3,
+    "atk": 4,
+    "hp": 4,
+    "text": "Флюп: рывок в пустую дорожку",
+    "rarity": "Rare"
+  },
+  "C03": {
+    "name": "Immortal Maize Walker",
+    "cost": 5,
+    "atk": 5,
+    "hp": 7,
+    "text": "Флюп: тройной урон по зданию",
+    "rarity": "Epic"
+  },
+  "C04": {
+    "name": "Corn Farmer",
+    "cost": 1,
+    "atk": 1,
+    "hp": 3,
+    "text": "Пассив: +1 HP на кукурузном поле",
+    "rarity": "Common"
+  },
+  "C05": {
+    "name": "Scarecrow",
+    "cost": 3,
+    "atk": 3,
+    "hp": 5,
+    "text": "Провокация",
+    "rarity": "Common"
+  },
+  "C06": {
+    "name": "Corn Titan",
+    "cost": 6,
+    "atk": 7,
+    "hp": 8,
+    "text": "Флюп: +2 ATK всем кукурузным",
+    "rarity": "Legendary"
+  },
+  "S01": {
+    "name": "Candy Guard",
+    "cost": 2,
+    "atk": 1,
+    "hp": 5,
+    "text": "Флюп: +2 HP",
+    "rarity": "Common"
+  },
+  "S02": {
+    "name": "Candy Golem",
+    "cost": 4,
+    "atk": 4,
+    "hp": 6,
+    "text": "Щит: поглощает первый урон",
+    "rarity": "Rare"
+  },
+  "S03": {
+    "name": "Peppermint Scout",
+    "cost": 1,
+    "atk": 2,
+    "hp": 1,
+    "text": "Рывок",
+    "rarity": "Common"
+  },
+  "S04": {
+    "name": "Gumdrop Healer",
+    "cost": 3,
+    "atk": 1,
+    "hp": 4,
+    "text": "Флюп: лечит союзника на 3",
+    "rarity": "Rare"
+  },
+  "S05": {
+    "name": "Sugar Knight",
+    "cost": 5,
+    "atk": 5,
+    "hp": 6,
+    "text": "Флюп: +1 ATK и +1 HP всем союзникам",
+    "rarity": "Epic"
+  },
+  "B01": {
+    "name": "Swamp Thing",
+    "cost": 4,
+    "atk": 4,
+    "hp": 3,
+    "text": "Яд 1 при атаке",
+    "rarity": "Rare"
+  },
+  "B02": {
+    "name": "Pig",
+    "cost": 1,
+    "atk": 1,
+    "hp": 2,
+    "text": "Флюп: добрать карту",
+    "rarity": "Common"
+  },
+  "B03": {
+    "name": "Bog Horror",
+    "cost": 5,
+    "atk": 5,
+    "hp": 5,
+    "text": "Вампиризм",
+    "rarity": "Epic"
+  },
+  "B04": {
+    "name": "Mud Crawler",
+    "cost": 2,
+    "atk": 2,
+    "hp": 2,
+    "text": "Игнорирует провокацию",
+    "rarity": "Common"
+  },
+  "B05": {
+    "name": "Toad Shaman",
+    "cost": 3,
+    "atk": 2,
+    "hp": 4,
+    "text": "Флюп: наложить яд на врага",
+    "rarity": "Rare"
+  },
+  "I01": {
+    "name": "Ice Imp",
+    "cost": 3,
+    "atk": 2,
+    "hp": 4,
+    "text": "Флюп: заморозить на 1 ход",
+    "rarity": "Common"
+  },
+  "I02": {
+    "name": "Frost Archer",
+    "cost": 4,
+    "atk": 4,
+    "hp": 3,
+    "text": "Дальний удар",
+    "rarity": "Rare"
+  },
+  "I03": {
+    "name": "Snow Golem",
+    "cost": 5,
+    "atk": 3,
+    "hp": 8,
+    "text": "Не может атаковать, но имеет провокацию",
+    "rarity": "Epic"
+  },
+  "I04": {
+    "name": "Ice Bat",
+    "cost": 2,
+    "atk": 3,
+    "hp": 2,
+    "text": "Рывок",
+    "rarity": "Common"
+  },
+  "I05": {
+    "name": "Frozen Witch",
+    "cost": 6,
+    "atk": 4,
+    "hp": 6,
+    "text": "Флюп: заморозить всех врагов на 1 ход",
+    "rarity": "Legendary"
+  },
+  "N01": {
+    "name": "Tree Trunks",
+    "cost": 2,
+    "atk": 1,
+    "hp": 4,
+    "text": "Флюп: +1 энергия",
+    "rarity": "Common"
+  },
+  "N02": {
+    "name": "Mr. Fox",
+    "cost": 3,
+    "atk": 3,
+    "hp": 3,
+    "text": "Флюп: добрать карту",
+    "rarity": "Common"
+  },
+  "N03": {
+    "name": "Ancient Psychic Tandem War Elephant",
+    "cost": 6,
+    "atk": 6,
+    "hp": 6,
+    "text": "Флюп: 2 урона всем врагам",
+    "rarity": "Legendary"
+  },
+  "SP01": {
+    "name": "Fireball",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "3 урона существу",
+    "rarity": "Common"
+  },
+  "SP02": {
+    "name": "Healing Touch",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "Восстановить 4 HP",
+    "rarity": "Common"
+  },
+  "SP03": {
+    "name": "Corn Growth",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "+2 ATK кукурузному существу",
+    "rarity": "Common"
+  },
+  "SP04": {
+    "name": "Frostbite",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "Заморозить существо на 1 ход",
+    "rarity": "Common"
+  },
+  "SP05": {
+    "name": "Poison Cloud",
+    "cost": 3,
+    "atk": 0,
+    "hp": 0,
+    "text": "2 урона и яд 1 всем врагам на дорожке",
+    "rarity": "Common"
+  },
+  "SP06": {
+    "name": "Shield Up",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "Щит на союзника",
+    "rarity": "Common"
+  },
+  "SP07": {
+    "name": "Dark Drain",
+    "cost": 3,
+    "atk": 0,
+    "hp": 0,
+    "text": "2 урона, восстановить 2 HP",
+    "rarity": "Common"
+  },
+  "SP08": {
+    "name": "Recall",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "Вернуть союзника в руку",
+    "rarity": "Common"
+  },
+  "SP09": {
+    "name": "Cornfield Rush",
+    "cost": 3,
+    "atk": 0,
+    "hp": 0,
+    "text": "Все кукурузные существа атакуют сразу",
+    "rarity": "Common"
+  },
+  "SP10": {
+    "name": "Snowstorm",
+    "cost": 4,
+    "atk": 0,
+    "hp": 0,
+    "text": "1 урон всем врагам и заморозка на 1 ход",
+    "rarity": "Common"
+  },
+  "SP11": {
+    "name": "Sugar Shield",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "+3 HP союзнику",
+    "rarity": "Common"
+  },
+  "SP12": {
+    "name": "Chaos Bolt",
+    "cost": 2,
+    "atk": 0,
+    "hp": 0,
+    "text": "2 урона случайной цели",
+    "rarity": "Common"
+  },
+  "L01": {
+    "name": "Corn Field",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "+1 ATK кукурузным существам",
+    "rarity": "Common"
+  },
+  "L02": {
+    "name": "Candy Meadow",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "+1 HP конфетным существам",
+    "rarity": "Common"
+  },
+  "L03": {
+    "name": "Swamp",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "+1 к вампиризму болотных существ",
+    "rarity": "Common"
+  },
+  "L04": {
+    "name": "Ice Field",
+    "cost": 1,
+    "atk": 0,
+    "hp": 0,
+    "text": "+10% к шансу заморозки",
+    "rarity": "Common"
+  },
+  "F01": {
+    "name": "Finn Slash",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "4 урона существу на дорожке",
+    "rarity": "Common"
+  },
+  "F02": {
+    "name": "Jake Stretch",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "+3 ATK всем кукурузным до конца хода",
+    "rarity": "Common"
+  },
+  "F03": {
+    "name": "BMO Heal",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "Восстановить 5 HP всем союзникам",
+    "rarity": "Common"
+  },
+  "F04": {
+    "name": "Corn Explosion",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "2 урона всем врагам",
+    "rarity": "Common"
+  },
+  "F05": {
+    "name": "Candy Barrier",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "Щит на всех союзников",
+    "rarity": "Common"
+  },
+  "F06": {
+    "name": "Heroic Charge",
+    "cost": 0,
+    "atk": 0,
+    "hp": 0,
+    "text": "Все союзники атакуют без ответа",
+    "rarity": "Common"
+  }
+}

@@ -1,0 +1,859 @@
+import random
+import pygame as pg
+import math, sys, json
+from pathlib import Path
+from functools import lru_cache
+from array import array
+from core.game import cards, stages, heroes, lands, Battle, valid, faction, cheap
+from core.profile import new, read, save, craft, recipes, reward, prices, buy
+
+W, H = 1280, 720
+ink = "#111d34"
+panel = "#213553"
+edge = "#42627a"
+white = "#fff4d7"
+gold = "#ffcd61"
+mint = "#78ebce"
+dim = "#aec6d6"
+red = "#ff9683"
+colors = dict(C="#ffbd51", S="#fb92b0", B="#80d493", I="#82c9ff", N="#cdc1ff", F=gold)
+abilities = [
+    "+2 ATK союзнику на ход • раз за бой",
+    "+3 ATK кукурузе на ход • раз в 3 хода",
+    "+2 энергии • раз в 3 хода",
+]
+
+
+@lru_cache(None)
+def font(n, b):
+    path = Path("/usr/share/fonts/truetype/dejavu") / (
+        "DejaVuSans-Bold.ttf" if b else "DejaVuSans.ttf"
+    )
+    if path.exists():
+        return pg.font.Font(str(path), n)
+    return pg.font.SysFont("dejavusans,arial,verdana", n, bold=b)
+
+
+def text(t, x, y, n=18, c=white, b=False, center=False, w=1250):
+    t = str(t)
+    while n > 10 and font(n, b).size(t)[0] > w:
+        n -= 1
+    img = font(n, b).render(t, True, c)
+    screen.blit(
+        img, img.get_rect(**({"center": (x, y)} if center else {"midleft": (x, y)}))
+    )
+
+
+def rect(x, y, w, h, c=panel, r=14, line=None):
+    box = pg.Rect(x, y, w, h)
+    pg.draw.rect(screen, c, box, border_radius=r)
+    if line:
+        pg.draw.rect(screen, line, box, 2, border_radius=r)
+    return box
+
+
+def dot(x, y, r, c):
+    pg.draw.circle(screen, c, (x, y), r)
+
+
+def mascot(x, y, r, c, style=0):
+    # Little paper spirits: ears, mask and eyes
+    for sign in (-1, 1):
+        a = x + sign * r * 2 // 3
+        if style % 2:
+            dot(a, y - r * 2 // 3, r // 2, c)
+        else:
+            pg.draw.polygon(
+                screen,
+                c,
+                [
+                    (a - sign * r // 2, y - r // 2),
+                    (x + sign * r, y - r * 5 // 4),
+                    (a + sign * r // 3, y),
+                ],
+            )
+    dot(x, y, r, c)
+    rect(x - r * 3 // 4, y - r // 3, r * 3 // 2, r, ink, r // 2)
+    for sign in (-1, 1):
+        dot(x + sign * r // 3, y + r // 9, max(2, r // 8), white)
+    pg.draw.arc(
+        screen, c, (x - r // 5, y + r // 4, 2 * r // 5, r // 4), math.pi, math.tau, 2
+    )
+
+
+def scenery():
+    rng = random.Random(33)
+    for y in range(H):
+        t = min(1, y / 460)
+        pg.draw.line(
+            screen,
+            tuple(
+                round(a + (b - a) * t) for a, b in zip((34, 40, 90), (253, 156, 121))
+            ),
+            (0, y),
+            (W, y),
+        )
+    for _ in range(170):
+        dot(rng.randrange(W), rng.randrange(360), rng.choice([1, 1, 2]), white)
+    for r, c in [(103, "#eb9486"), (90, "#ffb370"), (79, "#ffe09a")]:
+        dot(875, 295, r, c)
+    for k, c in enumerate(["#985b81", "#674978", "#423967", "#252d50", "#121e34"]):
+        y = 365 + 62 * k
+        for x in range(-100, 1510, 130):
+            top = y - rng.randint(20, 145)
+            pg.draw.polygon(
+                screen,
+                c,
+                [(x - 210, y + 80), (x - 50, top + 30), (x, top), (x + 180, y + 80)],
+            )
+            pg.draw.rect(screen, c, (0, y + 77, W, H))
+        if k > 1:
+            for x in range(0, W, 16):
+                base = y + 30 - round(75 * math.cos(x / 140))
+                size = rng.randint(25, 90)
+                for j in range(3):
+                    pg.draw.polygon(
+                        screen,
+                        c,
+                        [
+                            (x, base - size + j * size // 4),
+                            (x - 10 - j * 5, base + j * 10),
+                            (x + 10 + j * 5, base + j * 10),
+                        ],
+                    )
+    return screen.copy()
+
+
+class App:
+    def __init__(self):
+        self.p = read()
+        self.scene = "home"
+        self.note = (
+            "Сохранение повреждено. Начните новую игру."
+            if not self.p and Path("save.json").exists()
+            else ""
+        )
+        self.buttons = []
+        self.prev = "home"
+        self.sound = True
+        self.delay = 440
+        self.next = 0
+        self.sel = None
+        self.page = 0
+        self.drag = None
+        self.filters = [0, 0, 0]
+        self.result = ""
+        try:
+            s = json.loads(Path("save.settings").read_text())
+            self.sound = s["sound"] is True
+            self.delay = 180 if s["fast"] else 440
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def button(self, t, x, y, w, fn, active=False, h=46, c=None):
+        box = pg.Rect(x, y, w, h)
+        hover = box.collidepoint(mouse())
+        color = c or (gold if active else edge if hover else panel)
+        rect(x, y + 4, w, h, ink)
+        rect(x, y, w, h, color, 12, white if hover else None)
+        text(
+            t,
+            x + w // 2,
+            y + h // 2,
+            17,
+            ink if active or c else white,
+            True,
+            True,
+            w - 16,
+        )
+        self.buttons.append((box, fn))
+
+    def go(self, s):
+        self.note = ""
+        self.scene = s
+        self.sel = None
+        self.page = 0
+        if s == "deck":
+            self.draft = self.p["deck"].copy()
+
+    def menu(self):
+        text("К А Р Т О Ч Н Ы Е    В О Й Н Ы", 76, 102, 18, mint, True)
+        text("Путь к Джейку", 70, 177, 68, white, True)
+        text("Кампания   /   8 испытаний", 77, 242, 22, white)
+        for j, (x, y, r, c) in enumerate(
+            [
+                (780, 446, 93, colors["I"]),
+                (1060, 431, 104, colors["S"]),
+                (920, 490, 139, gold),
+            ]
+        ):
+            mascot(x, y, r, c, j)
+        items = []
+        if self.p:
+            items = [
+                ("Продолжить   •   " + heroes[self.p["hero"]], lambda: self.go("map")),
+                ("Коллекция и колода", lambda: self.go("deck")),
+            ]
+        items += [
+            ("Новая игра", lambda: self.go("hero")),
+            ("Как играть", lambda: self.overlay("help")),
+            ("Настройки", lambda: self.overlay("settings")),
+            ("Выход", sys.exit),
+        ]
+        for i, (t, f) in enumerate(items):
+            self.button(t, 78, 303 + 57 * i, 337, f, i == 0)
+
+    def overlay(self, s):
+        self.prev = self.scene
+        self.scene = s
+
+    def header(self, title, back="home"):
+        self.button("‹  Назад", 32, 24, 128, lambda: self.go(back))
+        text(title, 190, 47, 29, white, True)
+        if self.p:
+            text(
+                f"{self.p['gold']} золота     /     {self.p['mat']} мат.     /     {self.p['wins']} : {self.p['losses']}",
+                900,
+                46,
+                17,
+                gold,
+                True,
+            )
+
+    def choose(self):
+        self.header("Выберите героя")
+        text(
+            "Выбор начнёт новую кампанию и заменит старый прогресс.",
+            640,
+            135,
+            20,
+            white,
+            False,
+            True,
+        )
+        for h, name in enumerate(heroes):
+            x = 53 + 400 * h
+            rect(x, 195, 374, 390, ink, 26, edge)
+            mascot(x + 187, 309, 65, [mint, gold, colors["I"]][h], h)
+            text(name, x + 187, 424, 32, white, True, True)
+            text(abilities[h], x + 187, 469, 17, dim, False, True, 350)
+            self.button(
+                "Начать путь", x + 42, 507, 290, lambda h=h: self.begin(h), True
+            )
+
+    def begin(self, h):
+        self.p = new(h)
+        save(self.p)
+        self.go("map")
+
+    def campaign(self):
+        p = self.p
+        self.header("Карта кампании")
+        text(
+            heroes[p["hero"]]
+            + "   /   "
+            + ("Чемпион" if p["stage"] == 8 else str(p["stage"]) + " из 8"),
+            42,
+            113,
+            22,
+            mint,
+            True,
+        )
+        pts = [
+            (105, 470),
+            (249, 353),
+            (407, 406),
+            (557, 294),
+            (710, 383),
+            (863, 310),
+            (1013, 223),
+            (1173, 150),
+        ]
+        pg.draw.lines(screen, ink, False, pts, 10)
+        pg.draw.lines(screen, gold, False, pts, 3)
+        for i, (x, y) in enumerate(pts):
+            locked = i > p["stage"]
+            dot(x, y, 43, ink)
+            dot(x, y, 37, edge if locked else gold if i == p["stage"] else mint)
+            text(i + 1, x, y, 27, white if locked else ink, True, True)
+            rect(x - 77, y + 46, 154, 32, ink)
+            text(stages[i][0], x, y + 62, 15, dim if locked else white, True, True, 148)
+            if not locked:
+                self.buttons.append(
+                    (pg.Rect(x - 43, y - 43, 86, 86), lambda i=i: self.fight(i))
+                )
+        self.button("Колода", 38, 611, 180, lambda: self.go("deck"))
+        self.button("Лаборатория", 234, 611, 180, lambda: self.go("lab"))
+        self.button("Правила", 430, 611, 155, lambda: self.overlay("help"))
+        l = min(7, p["stage"])
+        self.button(
+            "В бой   /   " + stages[l][0],
+            869,
+            605,
+            370,
+            lambda: self.fight(l),
+            True,
+            56,
+        )
+
+    def fight(self, i):
+        self.go("battle")
+        self.b = Battle(i, self.p["hero"], self.p["deck"])
+        self.mode = "attack"
+        self.offset = 0
+        self.next = 0
+
+    def laboratory(self):
+        self.header("Лаборатория", "map")
+        text(
+            "Используются только копии вне колоды. Слияние необратимо.",
+            46,
+            129,
+            19,
+            white,
+            True,
+        )
+        for i, (a, b, m, g, k) in enumerate(recipes):
+            y = 178 + i * 91
+            rect(44, y, 1190, 78, ink)
+            text(
+                cards[a]["name"] + " + " + cards[b]["name"],
+                67,
+                y + 39,
+                19,
+                white,
+                True,
+                w=375,
+            )
+            text("→   " + cards[k]["name"], 450, y + 39, 20, mint, True)
+            text(f"{g} золота   /   {m} мат.", 775, y + 39, 17, gold)
+            self.button(
+                "После боя 7" if not i and self.p["stage"] < 7 else "Создать",
+                1020,
+                y + 15,
+                190,
+                lambda i=i: self.make(i),
+            )
+
+    def make(self, i):
+        if craft(self.p, i):
+            save(self.p)
+            self.note = "Создано: " + cards[recipes[i][-1]]["name"]
+        else:
+            self.note = "Проверьте рецепт, ресурсы и свободные копии."
+
+    def filter(self, i, n):
+        self.filters[i] = (self.filters[i] + 1) % n
+        self.page = 0
+
+    def deck(self):
+        self.header("Коллекция", "map")
+        d = self.draft
+        o = self.p["owned"]
+        opts = [
+            ["Все типы", "Существа", "Заклинания", "Ландшафты", "Герои"],
+            ["Все редкости", "Common", "Rare", "Epic", "Legendary"],
+            ["Все фракции"] + lands + ["Нейтральные"],
+        ]
+        for i, labels in enumerate(opts):
+            self.button(
+                labels[self.filters[i]],
+                34 + i * 194,
+                96,
+                182,
+                lambda i=i: self.filter(i, len(opts[i])),
+            )
+        a, b, c = self.filters
+        keys = [
+            k
+            for k, v in cards.items()
+            if (
+                not a
+                or a
+                == (
+                    1
+                    if v["hp"]
+                    else 2 if k.startswith("SP") else 3 if k.startswith("L") else 4
+                )
+            )
+            and (not b or opts[1][b] == v["rarity"])
+            and (not c or faction(k) == "CSBIN"[c - 1])
+        ]
+        pages = max(1, (len(keys) + 11) // 12)
+        text(
+            f'{len(d)} / 30    •    Средняя цена {sum(cards[k]["cost"] for k in d)/max(1,len(d)):.1f}',
+            666,
+            119,
+            18,
+            white,
+            True,
+        )
+        self.button("Сохранить", 1030, 96, 215, self.keep, True)
+        for i, k in enumerate(keys[12 * self.page : 12 * self.page + 12]):
+            x = 34 + i % 3 * 408
+            y = 161 + i // 3 * 110
+            v = cards[k]
+            col = colors[faction(k)]
+            rect(x, y, 394, 100, ink, 13, col if d.count(k) else edge)
+            text(f"{v['cost']}  {v['name']}", x + 12, y + 22, 17, col, True, w=275)
+            text(v["text"], x + 12, y + 50, 15, white, w=367)
+            text(
+                f"{v['atk']}/{v['hp']}    {v['rarity']}    •    в колоде {d.count(k)} из {o.get(k,0)}",
+                x + 12,
+                y + 78,
+                15,
+                dim,
+            )
+            if not k.startswith("F"):
+                price, stage = prices[v["rarity"]]
+                self.button(
+                    f"Купить {price}" if self.p["stage"] >= stage else f"После {stage}",
+                    x + 268,
+                    y + 60,
+                    116,
+                    lambda k=k: self.buy(k),
+                    h=31,
+                )
+            self.button(
+                "−",
+                x + 300,
+                y + 6,
+                40,
+                lambda k=k: d.remove(k) if k in d else None,
+                h=31,
+            )
+            self.button(
+                "+",
+                x + 345,
+                y + 6,
+                40,
+                lambda k=k: (
+                    d.append(k)
+                    if d.count(k) < min(2, o.get(k, 0)) and len(d) < 30
+                    else None
+                ),
+                h=31,
+            )
+        for t, x, step in [("‹", 500, -1), ("›", 710, 1)]:
+            self.button(
+                t,
+                x,
+                614,
+                65,
+                lambda step=step: setattr(self, "page", (self.page + step) % pages),
+            )
+        text(f"{self.page+1} / {pages}", 638, 636, 18, white, True, True)
+
+    def buy(self, k):
+        if buy(self.p, k):
+            save(self.p)
+            self.note = "Куплено: " + cards[k]["name"]
+        else:
+            self.note = "Недостаточно золота или не пройден нужный этап."
+
+    def keep(self):
+        if valid(self.draft, self.p["owned"]):
+            self.p["deck"] = self.draft.copy()
+            save(self.p)
+            self.go("map")
+        else:
+            self.note = "Нужно 20–30 карт, существо за 1–3, до 8 карт фракции в смешанной колоде и до 1 героической."
+
+    def act(self, *args):
+        if self.b.turn or self.b.win is not None:
+            return
+        if self.b.act(*args):
+            self.sel = None
+            self.note = ""
+            self.offset = 0
+            self.next = pg.time.get_ticks() + self.delay
+        else:
+            kind = args[0]
+            a = self.b.s[0]
+            if not self.b.round:
+                self.note = "Сначала выставьте существо стоимостью 1–3."
+            elif kind == "play" and cards[a.hand[args[1]]]["cost"] > a.energy:
+                self.note = "Не хватает энергии. Завершите ход или выберите более дешёвую карту."
+            elif (
+                kind in ("flip", "attack", "drag")
+                and a.row[args[1]]
+                and a.row[args[1]].tired
+            ):
+                self.note = "Боец отдыхает до следующего хода."
+            elif kind == "hero" and a.cd:
+                self.note = "Способность пока недоступна."
+            elif kind == "flip":
+                self.note = "Проверьте, есть ли у бойца активный флюп, и выберите подходящую цель."
+            else:
+                self.note = "Неверная цель. Проверьте дорожку и описание карты."
+
+    def target(self, p, j):
+        if self.sel:
+            self.act(*self.sel, j)
+        elif not p and self.b.s[0].row[j]:
+            self.sel = (self.mode, j)
+
+    def board(self):
+        b = self.b
+        a, e = b.s
+        rect(0, 0, W, H, ink, 0)
+        text(stages[b.level][0] + f"    ♥ {e.hp}", 32, 33, 23, red, True)
+        text(stages[b.level][1], 335, 33, 17, dim)
+        self.button("Правила", 953, 12, 133, lambda: self.overlay("help"))
+        self.button("Сдаться", 1098, 12, 148, self.surrender)
+        for j, l in enumerate(b.land):
+            x = 31 + 226 * j
+            col = colors["CSBI"[l]]
+            rect(x, 78, 214, 339, panel, 19)
+            text(lands[l], x + 107, 245, 18, col, True, True)
+            for p, y in [(1, 85), (0, 269)]:
+                u = b.s[p].row[j]
+                box = rect(
+                    x + 7,
+                    y,
+                    200,
+                    140,
+                    ink,
+                    15,
+                    (
+                        gold
+                        if self.sel in [("attack", j), ("flip", j)] and not p
+                        else edge
+                    ),
+                )
+                self.buttons.append((box, lambda p=p, j=j: self.target(p, j)))
+                if u:
+                    v = cards[u.k]
+                    tint = colors[faction(u.k)]
+                    mascot(x + 107, y + 59, 29, tint, int(u.k[-1]))
+                    text(v["name"], x + 107, y + 17, 16, white, True, True, 184)
+                    text(
+                        f"{b.power(p,j)} ATK     {u.hp} HP",
+                        x + 107,
+                        y + 106,
+                        17,
+                        tint,
+                        True,
+                        True,
+                    )
+                    text(
+                        ("Щит " if u.shield else "")
+                        + ("Яд " if u.poison else "")
+                        + ("Лёд" if u.ice else "Отдых" if u.tired else "Готов"),
+                        x + 107,
+                        y + 126,
+                        13,
+                        dim,
+                        False,
+                        True,
+                    )
+                    if box.collidepoint(mouse()):
+                        self.hint = v["text"]
+                else:
+                    text("+", x + 107, y + 70, 32, edge, False, True)
+        text(
+            f"{heroes[b.hero]}   ♥ {a.hp}      Энергия  {a.energy}      Флюп  {a.meter}/5",
+            34,
+            457,
+            20,
+            mint,
+            True,
+        )
+        self.button(
+            "Атака", 550, 433, 110, lambda: self.switch("attack"), self.mode == "attack"
+        )
+        self.button(
+            "Флюп", 670, 433, 110, lambda: self.switch("flip"), self.mode == "flip"
+        )
+        self.button(
+            "Сила",
+            790,
+            433,
+            126,
+            lambda: self.select(("hero", 0)),
+            self.sel == ("hero", 0),
+        )
+        if pg.Rect(790, 433, 126, 46).collidepoint(mouse()):
+            self.hint = abilities[b.hero] + (" • перезарядка" if a.cd else "")
+        rect(947, 79, 300, 338, panel)
+        text(
+            "Ход "
+            + str(b.round)
+            + "   /   "
+            + ("Противник" if b.turn else "Вы" if b.round else "Старт"),
+            969,
+            110,
+            20,
+            gold,
+            True,
+        )
+        text("ЖУРНАЛ БОЯ", 969, 151, 15, dim, True)
+        for i, t in enumerate(b.log[-8:]):
+            text(t, 969, 181 + 28 * i, 16, white, w=258)
+        self.button(
+            "Завершить ход" if not b.turn else "Ход соперника…",
+            947,
+            433,
+            300,
+            lambda: self.act("end"),
+            not b.turn,
+        )
+        self.offset = min(self.offset, max(0, len(a.hand) - 7))
+        self.button(
+            "‹", 20, 542, 44, lambda: setattr(self, "offset", max(0, self.offset - 1))
+        )
+        self.button(
+            "›", 1216, 542, 44, lambda: setattr(self, "offset", self.offset + 1)
+        )
+        for i, k in enumerate(a.hand[self.offset : self.offset + 7]):
+            n = i + self.offset
+            x = 76 + 162 * i
+            v = cards[k]
+            ok = cheap(k) if not b.round else a.energy >= v["cost"]
+            sel = self.sel == ("play", n)
+            y = 493 - 9 * sel
+            col = colors[faction(k)]
+            box = rect(x, y, 151, 155, panel, 15, gold if sel else col if ok else edge)
+            dot(x + 23, y + 23, 16, col if ok else dim)
+            text(v["cost"], x + 23, y + 23, 18, ink, True, True)
+            text(v["name"], x + 75, y + 109, 16, white, True, True, 139)
+            if v["hp"]:
+                mascot(x + 76, y + 56, 31, col, n)
+                label = f"{v['atk']} ATK   {v['hp']} HP"
+            else:
+                text("✦", x + 75, y + 55, 54, col, True, True)
+                label = "Ландшафт" if k[0] == "L" else "Заклинание"
+            text(label, x + 75, y + 134, 15, col, True, True)
+            self.buttons.append((box, lambda n=n: self.select(("play", n))))
+            if box.collidepoint(mouse()):
+                self.hint = v["name"] + "   /   " + v["text"]
+        if not self.hint:
+            self.hint = (
+                "Выберите существо ценой 1–3, затем нижнюю ячейку. Первый призыв бесплатный."
+                if not b.round
+                else (
+                    "Укажите дорожку цели. Правая кнопка отменяет выбор."
+                    if self.sel
+                    else "Цена карты списывается из энергии. Тяните бойца вверх для атаки с добором или выберите «Флюп» вместо удара."
+                )
+            )
+
+        if (
+            b.level == 0
+            and not b.turn
+            and not self.sel
+            and b.round
+            and self.hint.startswith("Цена")
+        ):
+            self.hint = [
+                "Энергия растёт на 1 за ход. Атакуйте бойцом и нажмите «Завершить ход».",
+                "Тяните бойца на ячейку напротив: первая такая атака даёт заклинание.",
+                "Флюп заменяет атаку. Выберите «Флюп», готового бойца с активным умением и цель.",
+                "Победа: уберите всех противников. Не оставляйте свою сторону пустой!",
+            ][min(3, b.round - 1)]
+        if self.drag and self.sel:
+            pg.draw.line(screen, gold, self.drag, mouse(), 3)
+            dot(*mouse(), 6, gold)
+
+    def select(self, pair):
+        self.sel = None if self.sel == pair else pair
+        self.note = ""
+
+    def switch(self, m):
+        self.mode = m
+        self.sel = None
+        self.note = ""
+
+    def surrender(self):
+        self.b.win = 1
+
+    def update(self):
+        if self.scene != "battle":
+            return
+        b = self.b
+        if b.win != None:
+            l = b.level
+            fresh = l == self.p["stage"]
+            self.result = "Поражение"
+            if b.win == 0:
+                reward(self.p, l)
+                self.result = "Победа   /   " + (
+                    cards[stages[l][3]]["name"] + f"  +{stages[l][2]} золота"
+                    if fresh
+                    else "+25 золота и материал"
+                )
+            else:
+                self.p["losses"] += 1
+            save(self.p)
+            self.go("result")
+        elif b.turn and pg.time.get_ticks() >= self.next:
+            b.bot()
+            self.next = pg.time.get_ticks() + self.delay
+
+    def settings(self, key):
+        if key:
+            self.sound = not self.sound
+        else:
+            self.delay = 180 if self.delay == 440 else 440
+        Path("save.settings").write_text(
+            json.dumps(dict(sound=self.sound, fast=self.delay == 180))
+        )
+
+    def draw(self):
+        self.buttons = []
+        self.hint = ""
+        screen.blit(bg, (0, 0))
+        s = self.scene
+        if s == "home":
+            self.menu()
+        elif s == "hero":
+            self.choose()
+        elif s == "map":
+            self.campaign()
+        elif s == "deck":
+            self.deck()
+        elif s == "lab":
+            self.laboratory()
+        elif s == "battle":
+            self.board()
+        elif s == "result":
+            rect(190, 155, 900, 410, ink, 30)
+            text(self.result, 640, 255, 36, gold, True, True, 850)
+            final = self.b.level == 7 and self.b.win == 0
+            text(
+                (
+                    "Вы — чемпион!   •   Конец   /   Спасибо за игру"
+                    if final
+                    else f"Ходов: {self.b.round}"
+                ),
+                640,
+                340,
+                24,
+                white,
+                True,
+                True,
+            )
+            self.button("К карте", 366, 440, 250, lambda: self.go("map"), True)
+            self.button("Повторить", 660, 440, 250, lambda: self.fight(self.b.level))
+        elif s == "settings":
+            self.header("Настройки")
+            self.button(
+                "Звук: " + ("вкл" if self.sound else "выкл"),
+                430,
+                265,
+                420,
+                lambda: self.settings(True),
+            )
+            self.button(
+                "Темп ИИ: " + ("обычный" if self.delay == 440 else "быстрый"),
+                430,
+                335,
+                420,
+                lambda: self.settings(False),
+            )
+        elif s == "help":
+            self.header("Правила и словарь", self.prev)
+            rect(60, 105, 1160, 532, ink)
+            for i, t in enumerate(
+                [
+                    "01    Уберите всех вражеских существ или снизьте здоровье чемпиона до нуля.",
+                    "02    Сначала бесплатно выставьте бойца ценой 1–3 в нижнюю ячейку.",
+                    "03    В начале хода доберите карту. Энергия восстанавливается и растёт с 1 до 10.",
+                    "04    Карта → дорожка. Новый боец отдыхает до следующего хода, кроме бойцов с рывком.",
+                    "05    Боец → враг напротив: удар на ATK. Пустая дорожка: −1 HP чемпиону.",
+                    "06    Перетащите бойца на врага, чтобы также получить заклинание его фракции.",
+                    "07    Флюп → боец → цель: способность вместо атаки. Пять заклинаний дают бесплатную карту.",
+                    "08    Сила → дорожка: навык героя. Наведите курсор для описания. ПКМ — отмена.",
+                    "09    Щит гасит удар. Яд: −1 HP три хода. Лёд: пропуск действия. Провокация отвлекает удары.",
+                    "10    Кукуруза: +1 ATK, конфеты: +1 HP, болото: лечение, лёд: шанс заморозки для своей фракции.",
+                    "11    Победа открывает следующий бой. Повторы дают материалы и золото.",
+                ]
+            ):
+                text(
+                    t, 94, 143 + 45 * i, 19, mint if i in (0, 5, 10) else white, w=1080
+                )
+        if self.note or self.hint:
+            text(
+                self.note or self.hint,
+                640,
+                689,
+                17,
+                red if self.note else white,
+                True,
+                True,
+                1230,
+            )
+
+    def event(self, e):
+        if e.type == pg.QUIT:
+            sys.exit()
+        if e.type == pg.MOUSEBUTTONDOWN:
+            self.drag = None
+            if e.button == 3:
+                self.sel = None
+                self.note = ""
+                return
+            if e.button != 1:
+                return
+            pos = mouse(e.pos)
+            for box, fn in reversed(self.buttons):
+                if box.collidepoint(pos):
+                    if self.scene == "battle" and self.b.turn and pos[1] > 65:
+                        return
+                    if self.scene == "battle" and not self.sel and not self.b.turn:
+                        self.drag = pos
+                    fn()
+                    if self.sound and beep:
+                        beep.play()
+                    break
+        if e.type == pg.MOUSEBUTTONUP and e.button == 1 and self.drag:
+            x, y = mouse(e.pos)
+            self.drag = None
+            if self.scene == "battle" and self.sel and 31 <= x < 935 and 85 <= y <= 409:
+                kind, i = self.sel
+                j = (x - 31) // 226
+                if kind == "play" or kind == "attack" and y < 225:
+                    self.act("drag" if kind == "attack" else kind, i, j)
+
+
+def mouse(pos=None):
+    x, y = pos or pg.mouse.get_pos()
+    return int(x * W / window.get_width()), int(y * H / window.get_height())
+
+
+def init():
+    global window, screen, bg, beep
+    pg.mixer.pre_init(44100, -16, 1)
+    pg.init()
+    window = pg.display.set_mode((W, H), pg.RESIZABLE)
+    pg.display.set_caption("Путь к Джейку")
+    screen = pg.Surface((W, H))
+    bg = scenery()
+    beep = (
+        pg.mixer.Sound(
+            buffer=array(
+                "h",
+                (int(3000 * math.sin(i * 0.08) * (1 - i / 3000)) for i in range(3000)),
+            )
+        )
+        if pg.mixer.get_init()
+        else None
+    )
+
+
+if __name__ == "__main__":
+    init()
+    app = App()
+    if "--smoke" in sys.argv:
+        app.draw()
+        pg.quit()
+        sys.exit(0)
+    clock = pg.time.Clock()
+    while True:
+        app.update()
+        app.draw()
+        for e in pg.event.get():
+            app.event(e)
+        pg.transform.scale(screen, window.get_size(), window)
+        pg.display.flip()
+        clock.tick(60)
