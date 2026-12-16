@@ -1,6 +1,10 @@
-# Путь к Джейку • Alpha 0.7.1
+# Долина четырёх троп • Beta 1.0
 
-**Два независимых запуска.** [Alpha 0.8.1 на Godot 4](docs/godot.md) — управляемый пробный 3D-бой против ИИ. Импортируйте `godot/project.godot` в Godot 4.4.1 и нажмите F5 или распакуйте оба файла из артефакта `Duel3D-Windows` и запустите `Duel3D.exe`. Версия не читает и не изменяет профиль Python. Полная кампания Alpha 0.7.1 и её установка описаны ниже.
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49922542041/artifacts/17057435922) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49922542041/artifacts/17057850270) • [Управление и проверки](docs/godot.md)
+
+Распакуйте Duel3D.exe и Duel3D.pck рядом, запустите EXE и выберите «Тренировка». Python не нужен. Из исходников: открыть godot/project.godot в Godot 4.4.1 Standard и нажать F5.
+
+## Отдельная Python Alpha 0.7.1 — эталон правил
 
 Однопользовательская настольная игра на Python и pygame-ce по трём учебным документам из `docs/`. Нужны экран, мышь и системный шрифт с кириллицей (DejaVu Sans, Arial или Verdana). После установки интернет не нужен. Запускайте из доступного для записи каталога проекта.
 
