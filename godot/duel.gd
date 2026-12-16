@@ -88,7 +88,7 @@ func _ready() -> void:
 	resources.modulate = Color("94f4db")
 	hint = caption(Vector2(20, 533), 1240, 17)
 	hint.modulate = Color("ffe195")
-	hand.position = Vector2(107, 583)
+	hand.position = Vector2(107, 574)
 	hand.add_theme_constant_override("separation", 8)
 	panel.add_child(hand)
 	flip_button = button("Флюп", 22, 226, 143, select_mode.bind("flip"))
@@ -183,32 +183,13 @@ func refresh_hand() -> void:
 	offset = mini(offset, maxi(0, cards.size() - 6))
 	for i in range(offset, mini(cards.size(), offset + 6)):
 		var c: Dictionary = game.data.cards[cards[i]]
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(171, 105)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 14)
-		var available: bool = (
-			game.cheap(cards[i]) if not game.turn else game.sides[0].energy >= c.cost
-		)
-		btn.disabled = locked() or not available
+		var btn := preload("res://folio.gd").new()
 		var key: String = cards[i]
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("402922")
-		style.border_color = Color(COLORS[key[0]]) if c.hp else Color("f9d990")
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(3)
-		btn.add_theme_stylebox_override("normal", style)
-		var glow: StyleBoxFlat = style.duplicate()
-		glow.bg_color = Color("744734")
-		btn.add_theme_stylebox_override("hover", glow)
-		var label: String = c.name
-		if label.length() > 18:
-			label = label.replace("Maize ", "Maize\n")
-		btn.text = (
-			"◆ %d\n%s\n%s"
-			% [c.cost, label, "%d ATK  •  %d HP" % [c.atk, c.hp] if c.hp else "Заклинание"]
+		var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
+		btn.configure(key, c, color, (i - offset - (mini(6, cards.size()) - 1) * 0.5) * 0.032)
+		btn.disabled = (
+			locked() or not (game.cheap(key) if not game.turn else game.sides[0].energy >= c.cost)
 		)
-		btn.tooltip_text = c.rarity + " • " + c.text
 		btn.button_down.connect(select_card.bind(i))
 		hand.add_child(btn)
 
