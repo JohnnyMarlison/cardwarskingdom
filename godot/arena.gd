@@ -120,7 +120,10 @@ func spirit(unit: Dictionary) -> Node3D:
 	body.name = "Body"
 	root.add_child(body)
 	body.rotation.y = 0.28 if unit.side == 0 else -0.28
-	orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
+	if unit.get("key", "") in ["C03", "C06", "I03", "S02", "S01"]:
+		cube(body, Vector3.UP * 0.87, Vector3(1.28, 1.13, 0.96), hue)
+	else:
+		orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
 	orb(body, Vector3(0, 0.94, 0.37), Vector3(1.09, 0.82, 0.63), "162841")
 	for s in [-1, 1]:
 		orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
