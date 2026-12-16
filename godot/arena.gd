@@ -23,6 +23,7 @@ var angle := 0.0
 var tilt := 12.0
 var garden := preload("res://garden.gd").new()
 var smoke := false
+var inks: Dictionary = {}
 
 
 func shape(parent: Node3D, mesh: Mesh, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
@@ -30,10 +31,13 @@ func shape(parent: Node3D, mesh: Mesh, at: Vector3, size: Vector3, color: String
 	part.mesh = mesh
 	part.position = at
 	part.scale = size
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(color)
-	paint.roughness = 0.72
-	part.material_override = paint
+	if not inks.has(color):
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://ink.gdshader")
+		paint.set_shader_parameter("pigment", Color(color))
+		paint.set_shader_parameter("timber", color in ["683e31", "754634", "59332c"])
+		inks[color] = paint
+	part.material_override = inks[color]
 	parent.add_child(part)
 	return part
 
@@ -60,7 +64,7 @@ func landscape() -> void:
 	env.background_color = Color("182741")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("c9d5ff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.44
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -74,9 +78,9 @@ func landscape() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.3
 	aim()
-	cube(self, Vector3(0, -0.68, 0), Vector3(12.6, 0.8, 7.9), "352c4c")
+	cube(self, Vector3(0, -0.68, 0), Vector3(12.6, 0.8, 7.9), "59332c")
 	cube(self, Vector3(0, -0.36, 0), Vector3(12.7, 0.1, 8), "edb969")
-	cube(self, Vector3(0, -0.22, 0), Vector3(12.5, 0.2, 7.8), "694562")
+	cube(self, Vector3(0, -0.22, 0), Vector3(12.5, 0.2, 7.8), "754634")
 	for lane in range(4):
 		for side in range(2):
 			var pos := point(lane, side)
@@ -86,21 +90,17 @@ func landscape() -> void:
 				for sign_z in [-1, 1]:
 					var mark := pos + Vector3(sign_x * 1.08, 0.041, sign_z * 1.25)
 					cube(self, mark, Vector3(0.17, 0.045, 0.17), "ffdc92").rotation.y = PI / 4
-	for i in range(12):
-		var pos := Vector3(-7.2 if i < 6 else 7.2, -0.6, (i % 6 - 2.5) * 1.46)
-		orb(self, pos, Vector3(2.6, 1.2, 2.1), "365870")
-		for layer in range(3):
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0
-			cone.radial_segments = 7
-			var r := 1.65 - layer * 0.29
-			shape(
-				self,
-				cone,
-				pos + Vector3.UP * (1 + layer * 0.52),
-				Vector3(r, 0.82, r),
-				["216763", "389585", "6cba92"][layer]
-			)
+	# Wide planks continue past the widest camera framing.
+	for i in range(-10, 11):
+		cube(
+			self,
+			Vector3(0, -1.25, i * 1.86),
+			Vector3(40, 0.32, 1.83),
+			["683e31", "754634", "59332c"][posmod(i, 3)]
+		)
+	for x in [-6.0, 6.0]:
+		for z in [-3.5, 3.5]:
+			orb(self, Vector3(x, -0.1, z), Vector3(0.32, 0.16, 0.32), "edb969")
 
 
 func aim() -> void:

@@ -58,6 +58,11 @@ func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button
 	btn.position = Vector2(x, y)
 	btn.size = Vector2(w, 45)
 	btn.focus_mode = Control.FOCUS_NONE
+	var leather := StyleBoxFlat.new()
+	leather.bg_color = Color("513327")
+	leather.border_color = Color("e2af64")
+	leather.set_border_width_all(2)
+	btn.add_theme_stylebox_override("normal", leather)
 	btn.pressed.connect(callback)
 	return btn
 
@@ -188,13 +193,13 @@ func refresh_hand() -> void:
 		btn.disabled = locked() or not available
 		var key: String = cards[i]
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("203451")
+		style.bg_color = Color("402922")
 		style.border_color = Color(COLORS[key[0]]) if c.hp else Color("f9d990")
 		style.set_border_width_all(2)
-		style.set_corner_radius_all(10)
+		style.set_corner_radius_all(3)
 		btn.add_theme_stylebox_override("normal", style)
 		var glow: StyleBoxFlat = style.duplicate()
-		glow.bg_color = Color("395473")
+		glow.bg_color = Color("744734")
 		btn.add_theme_stylebox_override("hover", glow)
 		var label: String = c.name
 		if label.length() > 18:

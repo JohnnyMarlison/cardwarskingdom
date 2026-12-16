@@ -3,9 +3,9 @@ extends CanvasLayer
 signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
 const Save = preload("res://campaign.gd")
-const GOLD = Color("ffcf72")
-const PALE = Color("c9dcf1")
-const MINT = Color("89e9c9")
+const GOLD = Color("ffc66b")
+const PALE = Color("ffeac6")
+const MINT = Color("bbd69c")
 const SUITS = {
 	"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff", "F": "ffcd61"
 }
@@ -48,7 +48,9 @@ func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
 	var node := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(16)
+	style.set_corner_radius_all(3)
+	style.set_border_width_all(2)
+	style.border_color = Color("936440")
 	node.add_theme_stylebox_override("panel", style)
 	node.position = Vector2(x, y)
 	node.size = Vector2(w, h)
@@ -76,11 +78,13 @@ func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := fal
 	node.size = Vector2(w, 44)
 	node.focus_mode = Control.FOCUS_NONE
 	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(10)
-	style.bg_color = Color("27596a") if accent else Color("294361")
+	style.set_corner_radius_all(3)
+	style.set_border_width_all(2)
+	style.border_color = Color("dba763")
+	style.bg_color = Color("476043") if accent else Color("694332")
 	node.add_theme_stylebox_override("normal", style)
 	var glow: StyleBoxFlat = style.duplicate()
-	glow.bg_color = Color("496582")
+	glow.bg_color = Color("995736")
 	node.add_theme_stylebox_override("hover", glow)
 	node.add_theme_font_size_override("font_size", 16)
 	node.pressed.connect(action)
@@ -93,7 +97,7 @@ func reset(title: String, back: Callable = Callable()) -> void:
 	for c in screen.get_children():
 		c.hide()
 		c.queue_free()
-	_box(0, 0, 1280, 720, Color("0b1528ef"))
+	_box(0, 0, 1280, 720, Color("21151bea"))
 	if back.is_valid():
 		_btn("‹ Назад", 44, 31, 124, back)
 	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
@@ -121,7 +125,7 @@ func _retry() -> void:
 
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
-	_box(51, 137, 460, 476, Color("142741"))
+	_box(51, 137, 460, 476, Color("422a26"))
 	_label("КАМПАНИЯ   /   BETA 1.0", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
@@ -210,7 +214,7 @@ func heroes() -> void:
 	)
 	for h in 3:
 		var x := 48 + h * 397
-		_box(x, 213, 370, 308, Color("192e4b"))
+		_box(x, 213, 370, 308, Color("432d2a"))
 		_label(db.heroes[h], x + 24, 248, 310, 32, GOLD)
 		_label(
 			["+2 ATK бойцу на ход", "+3 ATK всей кукурузе", "+2 энергии"][h], x + 24, 323, 330, 21
@@ -241,7 +245,7 @@ func campaign() -> void:
 	for i in 8:
 		var x := 51 + 297 * (i % 4)
 		var y := 152 + 201 * floori(i / 4.0)
-		_box(x, y, 282, 185, Color("1f4456") if i == p.stage else Color("192d49"))
+		_box(x, y, 282, 185, Color("584630") if i == p.stage else Color("432d2a"))
 		_label("%02d   %s" % [i + 1, db.stages[i][0]], x + 12, y + 10, 260, 19, GOLD)
 		var tip := _label(db.stages[i][1], x + 12, y + 49, 260, 14)
 		tip.tooltip_text = db.stages[i][1]
@@ -317,7 +321,7 @@ func collection() -> void:
 		var y := 150 + i * 74
 		var price := model.price(k)
 		var stock: int = model.p.owned.get(k, 0)
-		_box(46, y, 1188, 69, Color("192c48"))
+		_box(46, y, 1188, 69, Color("432d2a"))
 		_label(
 			"%d • %s   %d/%d" % [c.cost, c.name, c.atk, c.hp],
 			58,
@@ -388,7 +392,7 @@ func lab() -> void:
 	for i in db.recipes.size():
 		var r: Array = db.recipes[i]
 		var y: int = 185 + i * 83
-		_box(49, y, 1182, 70, Color("192c48"))
+		_box(49, y, 1182, 70, Color("432d2a"))
 		_label(db.cards[r[0]].name + " + " + db.cards[r[1]].name, 65, y + 17, 370, 17)
 		_label("→ " + db.cards[r[4]].name, 448, y + 17, 270, 18, MINT)
 		_label("%d золота / %d мат." % [r[3], r[2]], 730, y + 17, 230)
