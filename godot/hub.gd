@@ -1,0 +1,402 @@
+extends CanvasLayer
+## Campaign screens. The scene owns the profile and receives battle requests.
+signal launch(chapter: int, practice: bool)
+signal preferences(music: bool, quality: int, fast: bool)
+const Save = preload("res://campaign.gd")
+const GOLD = Color("ffcf72")
+const PALE = Color("c9dcf1")
+const MINT = Color("89e9c9")
+const SUITS = {
+	"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff", "F": "ffcd61"
+}
+var model: Save
+var db: Dictionary
+var page := 0
+var draft: Array = []
+var music := true
+var quality := 1
+var fast := false
+var message: Label
+var screen := Control.new()
+var settings := ConfigFile.new()
+var file := FileDialog.new()
+var selected := 0
+var filter := 0
+
+
+func setup(profile: Save) -> void:
+	model = profile
+	db = model.db
+	layer = 5
+	add_child(screen)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(file)
+	file.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	file.access = FileDialog.ACCESS_FILESYSTEM
+	file.filters = PackedStringArray(["*.json ; Профиль версии 2"])
+	file.file_selected.connect(_import_file)
+	if settings.load("user://options.cfg") == OK:
+		music = settings.get_value("game", "music", true) == true
+		fast = settings.get_value("game", "fast", false) == true
+		var q = settings.get_value("game", "quality", 1)
+		if q is int:
+			quality = clampi(q, 0, 2)
+	preferences.emit(music, quality, fast)
+	home()
+
+
+func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
+	var node := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(16)
+	node.add_theme_stylebox_override("panel", style)
+	node.position = Vector2(x, y)
+	node.size = Vector2(w, h)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(node)
+
+
+func _label(value: String, x: int, y: int, w: int, size: int = 18, color: Color = PALE) -> Label:
+	var node := Label.new()
+	node.text = value
+	node.position = Vector2(x, y)
+	node.size = Vector2(w, size + 14)
+	node.clip_text = true
+	node.add_theme_font_size_override("font_size", size)
+	node.modulate = color
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(node)
+	return node
+
+
+func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := false) -> Button:
+	var node := Button.new()
+	node.text = title
+	node.position = Vector2(x, y)
+	node.size = Vector2(w, 44)
+	node.focus_mode = Control.FOCUS_NONE
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(10)
+	style.bg_color = Color("27596a") if accent else Color("294361")
+	node.add_theme_stylebox_override("normal", style)
+	var glow: StyleBoxFlat = style.duplicate()
+	glow.bg_color = Color("496582")
+	node.add_theme_stylebox_override("hover", glow)
+	node.add_theme_font_size_override("font_size", 16)
+	node.pressed.connect(action)
+	screen.add_child(node)
+	return node
+
+
+func reset(title: String, back: Callable = Callable()) -> void:
+	show()
+	for c in screen.get_children():
+		c.hide()
+		c.queue_free()
+	_box(0, 0, 1280, 720, Color("0b1528ef"))
+	if back.is_valid():
+		_btn("‹ Назад", 44, 31, 124, back)
+	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
+	message = _label("", 48, 664, 1185, 17, MINT)
+	var p := model.p
+	if not p.is_empty():
+		_label(
+			(
+				"%s  •  Ур. %d     %d золота    %d мат.    %d эха"
+				% [db.heroes[p.hero], 1 + int(p.xp / 100), p.gold, p.mat, p.echo]
+			),
+			707,
+			36,
+			550,
+			18
+		)
+	if model.dirty:
+		_btn("Запись не удалась • повторить", 915, 656, 320, _retry, true)
+
+
+func _retry() -> void:
+	model.save()
+	home()
+
+
+func home() -> void:
+	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
+	_box(51, 137, 460, 476, Color("142741"))
+	_label("КАМПАНИЯ   /   BETA", 84, 162, 402, 21, MINT)
+	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
+	_btn("Новая игра", 85, 285, 390, heroes)
+	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
+	_btn("Настройки и правила", 85, 401, 390, options)
+	_btn("Импорт профиля Alpha v2", 85, 459, 390, _confirm_import)
+	_btn("Выйти", 85, 517, 390, _quit_game)
+	_label("Соберите отряд", 603, 194, 600, 42, GOLD)
+	_label("Четыре ландшафта. Три героя. Восемь битв.", 607, 268, 605, 21)
+	_label("Победите Джейка на последнем этапе.", 607, 314, 600, 21)
+	_label("Начните с тренировки: она не влияет на профиль.", 607, 415, 610, 19, MINT)
+	if model.recovered:
+		message.text = "Загружена резервная копия профиля."
+	elif model.p.is_empty() and FileAccess.file_exists(model.path):
+		message.text = "Профиль не читается. Сохраните копию перед новой игрой."
+
+
+func _quit_game() -> void:
+	if model.dirty:
+		reset("Прогресс не записан", home)
+		_btn("Выйти без сохранения", 410, 330, 440, get_tree().quit)
+	else:
+		get_tree().quit()
+
+
+func options() -> void:
+	reset("Настройки и правила", home)
+	_btn("Звук: " + ("вкл" if music else "выкл"), 60, 120, 320, _change.bind(0))
+	_btn("Графика: " + ["низкая", "обычная", "высокая"][quality], 410, 120, 380, _change.bind(1))
+	_btn("Темп ИИ: " + ("быстро" if fast else "обычно"), 815, 120, 395, _change.bind(2))
+	var rules = [
+		"Перетащите бойца за 1–3 на нижнюю дорожку. Первый призыв бесплатный.",
+		"Боец → ячейка напротив: атака. Перетащите его вверх для связанного заклинания.",
+		"Убийство или пустая линия: −1 HP герою, максимум 2 за ход. При 0 HP бой окончен.",
+		"Флюп заменяет атаку. Пять заклинаний дают бесплатную карту. ПКМ — отмена.",
+		"Щит поглощает удар. Лёд пропускает действие, яд наносит 1 урон три хода.",
+		"Башня защищает четвёртую линию. При разрушении герой теряет 1 HP.",
+		"Одна фракция: рывок на чётных ходах или без бойцов. Болото — также без лечения.",
+		"Стрелки: поворот и наклон. Колесо: масштаб. Esc: выход из боя без награды.",
+		"Прогресс сохраняется после боя. При смене героя начинается новая кампания."
+	]
+	for i in rules.size():
+		_label(rules[i], 73, 209 + 46 * i, 1150, 19, MINT if i % 3 == 0 else PALE)
+
+
+func _change(index: int) -> void:
+	match index:
+		0:
+			music = not music
+		1:
+			quality = (quality + 1) % 3
+		2:
+			fast = not fast
+	for key in ["music", "quality", "fast"]:
+		settings.set_value("game", key, get(key))
+	preferences.emit(music, quality, fast)
+	options()
+	if settings.save("user://options.cfg") != OK:
+		message.text = "Не удалось сохранить параметры"
+
+
+func _confirm_import() -> void:
+	reset("Копирование профиля", home)
+	_label(
+		"Копия save.json v2 заменит текущий профиль Godot. Оригинал останется без изменений.",
+		75,
+		248,
+		1130,
+		20
+	)
+	_btn("Выбрать файл…", 425, 350, 420, file.popup_centered_ratio, true)
+
+
+func _import_file(path: String) -> void:
+	if not model.load_copy(path):
+		message.text = "Файл не подходит. Нужен профиль Alpha v2 с допустимой колодой."
+		return
+	model.save()
+	campaign()
+
+
+func heroes() -> void:
+	reset("Выберите героя", home)
+	_label(
+		"Выбор заменит текущую кампанию. Для каждой колоды — собственная сила.", 55, 121, 1150, 20
+	)
+	for h in 3:
+		var x := 48 + h * 397
+		_box(x, 213, 370, 308, Color("192e4b"))
+		_label(db.heroes[h], x + 24, 248, 310, 32, GOLD)
+		_label(
+			["+2 ATK бойцу на ход", "+3 ATK всей кукурузе", "+2 энергии"][h], x + 24, 323, 330, 21
+		)
+		_label("Раз за бой" if not h else "Каждые три хода", x + 24, 367, 322, 17, MINT)
+		_btn("Начать заново", x + 22, 445, 325, _new_game.bind(h), true)
+
+
+func _new_game(h: int) -> void:
+	model.start(h)
+	campaign()
+
+
+func campaign() -> void:
+	reset("Путь к чемпиону", home)
+	var p := model.p
+	_label(
+		(
+			"Победы %d   /   Поражения %d   •   Раунды %d   •   Опыт %d/100"
+			% [p.wins, p.losses, p.rounds, int(p.xp) % 100]
+		),
+		55,
+		92,
+		830,
+		18,
+		MINT
+	)
+	for i in 8:
+		var x := 51 + 297 * (i % 4)
+		var y := 152 + 201 * floori(i / 4.0)
+		_box(x, y, 282, 185, Color("1f4456") if i == p.stage else Color("192d49"))
+		_label("%02d   %s" % [i + 1, db.stages[i][0]], x + 12, y + 10, 260, 19, GOLD)
+		var tip := _label(db.stages[i][1], x + 12, y + 49, 260, 14)
+		tip.tooltip_text = db.stages[i][1]
+		_label(
+			"Рекорд: %d" % p.best[i] if p.best[i] else "Приз: " + db.cards[db.stages[i][3]].name,
+			x + 12,
+			y + 79,
+			260,
+			14
+		)
+		var caption := "Закрыто" if i > p.stage else ("Повторить" if i < p.stage else "В бой")
+		_btn(caption, x + 12, y + 122, 257, begin.bind(i, false), i == p.stage).disabled = (
+			i > p.stage
+		)
+	_btn("Колода и магазин", 54, 580, 350, open_deck, true)
+	_btn("Лаборатория", 423, 580, 300, lab)
+	_btn("Набор • 250 золота", 744, 580, 460, _purchase_pack)
+	if p.stage == 8:
+		message.text = "Чемпион долины • все восемь этапов пройдены!"
+
+
+func begin(i: int, practice: bool) -> void:
+	hide()
+	launch.emit(i, practice)
+
+
+func _purchase_pack() -> void:
+	var info := model.pack()
+	campaign()
+	message.text = info
+
+
+func open_deck() -> void:
+	draft = model.p.deck.duplicate()
+	page = 0
+	filter = 0
+	collection()
+
+
+func collection() -> void:
+	reset("Колода  •  %d карт" % draft.size(), campaign)
+	_btn(
+		["Все карты", "В коллекции", "В колоде", "Существа", "Заклинания", "Ландшафты"][filter],
+		48,
+		91,
+		236,
+		_cycle_filter
+	)
+	_label("20–30 карт, до 2 копий, до 8 на фракцию в смешанной колоде.", 310, 98, 647, 16)
+	_btn("Сохранить колоду", 1004, 91, 225, _keep, true)
+	var keys := []
+	for k in db.cards:
+		var card: Dictionary = db.cards[k]
+		if filter == 1 and not model.p.owned.get(k, 0):
+			continue
+		if filter == 2 and not draft.has(k):
+			continue
+		if filter == 3 and not card.hp:
+			continue
+		if filter == 4 and not k.begins_with("SP"):
+			continue
+		if filter == 5 and not k.begins_with("L"):
+			continue
+		keys.append(k)
+	var pages := maxi(1, ceili(keys.size() / 6.0))
+	page = posmod(page, pages)
+	for i in 6:
+		var index := page * 6 + i
+		if index >= keys.size():
+			break
+		var k: String = keys[index]
+		var c: Dictionary = db.cards[k]
+		var y := 150 + i * 74
+		var price := model.price(k)
+		var stock: int = model.p.owned.get(k, 0)
+		_box(46, y, 1188, 69, Color("192c48"))
+		_label(
+			"%d • %s   %d/%d" % [c.cost, c.name, c.atk, c.hp],
+			58,
+			y + 2,
+			435,
+			16,
+			Color(SUITS[db.factions[k]])
+		)
+		_label(c.text, 58, y + 31, 440, 14)
+		_btn("−", 510, y + 11, 42, _modify.bind(k, -1)).disabled = not draft.has(k)
+		_label("%d / %d" % [draft.count(k), stock], 562, y + 18, 71, 16)
+		_btn("+", 632, y + 11, 42, _modify.bind(k, 1)).disabled = (
+			draft.count(k) >= mini(2, stock) or draft.size() >= 30
+		)
+		var cost := "Купить %d" % price[0] if model.unlocked(k) else "Закрыто"
+		_btn(cost, 691, y + 11, 160, _trade.bind(k, "gold")).disabled = not (model.unlocked(k))
+		_btn("Эхо −%d" % (price[0] / 5), 860, y + 11, 165, _trade.bind(k, "echo")).disabled = not (
+			model.unlocked(k)
+		)
+		_btn("Разбор +%d" % (price[0] / 20), 1034, y + 11, 185, _trade.bind(k, "salvage")).disabled = (
+			stock <= maxi(1, draft.count(k))
+		)
+	_btn("‹", 463, 603, 92, scroll.bind(-1))
+	_label("%d / %d" % [page + 1, pages], 608, 606, 110, 20)
+	_btn("›", 723, 603, 92, scroll.bind(1))
+	message.text = "В колоде / всего. Сделки записываются сразу, колода — по кнопке."
+
+
+func _trade(k: String, mode: String) -> void:
+	var info := model.trade(k, mode)
+	collection()
+	message.text = info
+
+
+func scroll(d: int) -> void:
+	page += d
+	collection()
+
+
+func _cycle_filter() -> void:
+	filter = (filter + 1) % 6
+	page = 0
+	collection()
+
+
+func _modify(k: String, delta: int) -> void:
+	if delta < 0:
+		draft.erase(k)
+	else:
+		draft.append(k)
+	collection()
+
+
+func _keep() -> void:
+	if not model.valid_deck(draft, model.p.owned):
+		message.text = "Нужна допустимая колода с бойцом за 1–3. Проверьте количество и фракции карт."
+		return
+	model.p.deck = draft.duplicate()
+	model.save()
+	campaign()
+
+
+func lab() -> void:
+	reset("Лаборатория", campaign)
+	_label(
+		"Используются только экземпляры вне сохранённой колоды. Слияние необратимо.", 60, 113, 1130
+	)
+	for i in db.recipes.size():
+		var r: Array = db.recipes[i]
+		var y := 185 + i * 83
+		_box(49, y, 1182, 70, Color("192c48"))
+		_label(db.cards[r[0]].name + " + " + db.cards[r[1]].name, 65, y + 17, 370, 17)
+		_label("→ " + db.cards[r[4]].name, 448, y + 17, 270, 18, MINT)
+		_label("%d золота / %d мат." % [r[3], r[2]], 730, y + 17, 230)
+		_btn("Создать", 979, y + 12, 225, _combine.bind(i))
+
+
+func _combine(i: int) -> void:
+	var info := model.craft(i)
+	lab()
+	message.text = info

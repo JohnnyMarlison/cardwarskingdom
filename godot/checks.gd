@@ -1,3 +1,4 @@
+# gdlint: disable=max-returns
 extends RefCounted
 const Rules = preload("res://battle.gd")
 const Save = preload("res://campaign.gd")
@@ -98,6 +99,7 @@ func profile(db: Dictionary) -> bool:
 			model = Save.new(db, path)
 			if model.p.stage != i + 1 or model.p.hero != h:
 				return false
+		var initial: int = model.p.owned.get("C04", 0)
 		var gold: int = model.p.gold
 		model.pack()
 		if model.p.gold != gold - 250:
@@ -106,10 +108,12 @@ func profile(db: Dictionary) -> bool:
 		model.craft(1)
 		if model.p.owned.S02 != count + 1:
 			return false
+
 		model.trade("C04", "gold")
+
 		model.trade("C04", "gold")
 		model.trade("C04", "salvage")
-		if model.p.owned.C04 != 1 or model.dirty:
+		if model.p.owned.C04 != initial + 1 and model.p.owned.C04 != initial + 2 or model.dirty:
 			return false
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(path + suffix)

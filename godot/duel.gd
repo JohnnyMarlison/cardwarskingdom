@@ -2,6 +2,21 @@ extends "res://arena.gd"
 
 const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
+const Save = preload("res://campaign.gd")
+const LESSON = [
+	["play", 0, 0, "Перетащите первую карту на первую нижнюю ячейку. Призыв бесплатный."],
+	["drag", 0, 0, "Перетащите бойца на ячейку прямо над ним. Вы получите заклинание."],
+	["play", 4, 0, "Примените пятую карту Corn Growth к своему бойцу за 1 энергию."],
+	["end", 0, 0, "Нажмите «Конец хода». Боец снова будет готов, энергии станет 2."],
+	["flip", 0, 1, "Выберите «Флюп», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
+]
+var hub := preload("res://hub.gd").new()
+var model: Save
+var checking := false
+var practice := false
+var lesson := 0
+var recorded := false
+var delay := 0.65
 var game: Battle
 var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
@@ -47,6 +62,7 @@ func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button
 
 
 func _ready() -> void:
+	checking = "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
 	game = Battle.new(board_content, randi())
 	replay = {"opponent": board_content.opponent, "frames": []}
@@ -73,21 +89,68 @@ func _ready() -> void:
 		flip_button, hero_button, button("Конец хода", 1114, 282, 145, command.bind("end", 0, 0))
 	]
 	button("Снова  [R]", 1114, 226, 145, restart)
+	button("Меню  [Esc]", 1114, 339, 145, leave)
 	button("‹", 30, 609, 58, page.bind(-1))
 	button("›", 1193, 609, 58, page.bind(1))
 	marker = cube(self, Vector3.ZERO, Vector3(2.38, 0.012, 2.76), "64b796")
 	marker.visible = false
-	refresh()
-	if "--check-duel" in OS.get_cmdline_user_args():
+	model = Save.new(board_content, "" if checking else "user://campaign.json")
+	panel.hide()
+	add_child(hub)
+	hub.launch.connect(start_match)
+	hub.preferences.connect(apply_options)
+	hub.setup(model)
+	if checking:
 		check_duel()
 
 
 func restart() -> void:
-	get_tree().reload_current_scene()
+	start_match(game.chapter, practice)
+
+
+func apply_options(music: bool, quality: int, fast: bool) -> void:
+	audio.enabled = music and not checking
+	delay = 0.25 if fast else 0.65
+	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
+	for child in get_children():
+		if child is DirectionalLight3D:
+			child.shadow_enabled = quality > 0
+
+
+func leave() -> void:
+	panel.hide()
+	marker.visible = false
+	if practice:
+		hub.home()
+	else:
+		hub.campaign()
+
+
+func start_match(chapter: int, training: bool) -> void:
+	for node in figures.values():
+		node.queue_free()
+	figures.clear()
+	selection = ""
+	source = -1
+	dragging = false
+	offset = 0
+	practice = training
+	lesson = 0
+	recorded = false
+	if training:
+		game = Battle.new(board_content, 888)
+		game.sides[0].hand = ["C02", "S03", "SP01", "I04"]
+	else:
+		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
+	replay.opponent = game.data.opponent
+	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
+	hub.hide()
+	panel.show()
+	refresh()
 
 
 func locked() -> bool:
-	return game.active != 0 or game.winner != -1
+	return hub.visible or game.active != 0 or game.winner != -1
 
 
 func page(direction: int) -> void:
@@ -152,7 +215,11 @@ func select_mode(mode: String) -> void:
 	hint.text = (
 		"Выберите своего бойца с флюпом, затем цель"
 		if mode == "flip"
-		else "Выберите союзника • +2 ATK до конца хода, раз за бой"
+		else [
+			"Союзник • +2 ATK до конца хода, раз за бой",
+			"Нажмите дорожку: +3 всей кукурузе",
+			"Нажмите дорожку: +2 энергии"
+		][game.hero]
 	)
 
 
@@ -163,6 +230,10 @@ func refresh() -> void:
 		"Энергия %d   •   Урон герою %d/2   •   Флюп %d/5   •   Карт в руке: %d"
 		% [a.energy, game.pressure, a.meter, a.hand.size()]
 	)
+	if game.chapter == 7:
+		resources.text += "   •   Фаза %d/3" % game.phase
+	if game.cooldown > 0 and game.hero:
+		resources.text += "   •   Сила через %d" % game.cooldown
 	for btn in controls:
 		btn.disabled = locked() or game.turn == 0
 	hero_button.disabled = hero_button.disabled or game.skill_used
@@ -172,13 +243,31 @@ func refresh() -> void:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
 	if game.active == 1:
 		hint.text = "Ход соперника…"
-	if game.winner != -1:
-		hint.text = ("Победа!" if game.winner == 0 else "Поражение") + "   •   R — новая партия"
-		hud.text = hint.text
+	if practice and lesson < LESSON.size():
+		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
+	if game.winner != -1 and not recorded and not checking and not practice:
+		recorded = true
+		var result := model.finish(game.chapter, game.winner == 0, game.turn)
+		hud.text = (
+			"Чемпион долины • Спасибо за игру!"
+			if game.chapter == 7 and game.winner == 0
+			else result
+		)
+		hint.text = (
+			result + "   •   Esc — карта"
+			if not model.dirty
+			else "Запись не удалась. Esc → повторить запись."
+		)
 
 
 func command(kind: String, i: int, j: int) -> void:
 	if locked():
+		return
+	if practice and LESSON[lesson].slice(0, 3) != [kind, i, j]:
+		selection = ""
+		source = -1
+		dragging = false
+		hint.text = "Повторите: " + LESSON[lesson][3]
 		return
 	var ok: bool = game.act(kind, i, j)
 	selection = ""
@@ -187,8 +276,16 @@ func command(kind: String, i: int, j: int) -> void:
 	if not ok:
 		hint.text = "Действие недоступно: проверьте цель, энергию и готовность бойца."
 		return
+	if practice:
+		lesson += 1
+		if game.active:
+			game.act("end")
+		if lesson >= LESSON.size():
+			leave()
+			hub.message.text = "Тренировка завершена. Теперь можно начать кампанию!"
+			return
 	offset = 0
-	next_ai = 0.65
+	next_ai = delay
 	feedback()
 	refresh()
 
@@ -232,6 +329,8 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if hub.visible:
+		return
 	if (
 		event is InputEventMouseButton
 		and event.pressed
@@ -269,16 +368,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
+	if hub.visible or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		leave()
+	if event.keycode == KEY_R:
 		restart()
 
 
 func _process(delta: float) -> void:
+	if hub.visible:
+		return
 	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
 	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.23, 0.23)
 	aim()
 	var target := cell(get_viewport().get_mouse_position())
-	if not locked() and selection == "" and target.x >= 0 and game.turn and target != previous_cell:
+	if (
+		not practice
+		and not locked()
+		and selection == ""
+		and target.x >= 0
+		and game.turn
+		and target != previous_cell
+	):
 		var hovered = game.sides[target.y].row[target.x]
 		hint.text = (
 			LANDS[game.land[target.x]]
@@ -298,11 +410,30 @@ func _process(delta: float) -> void:
 	if next_ai <= 0:
 		game.bot()
 		feedback()
-		next_ai = 0.65
+		next_ai = delay
 		refresh()
 
 
 func check_duel() -> void:
+	hub.heroes()
+	hub._new_game(1)
+	hub.options()
+	hub.open_deck()
+	for i in 8:
+		hub.scroll(1)
+	hub.lab()
+	hub.begin(0, true)
+	for cmd in LESSON:
+		command(cmd[0], cmd[1], cmd[2])
+	if not hub.visible or model.p.wins != 0:
+		push_error("Training changed profile or failed")
+		get_tree().quit(1)
+		return
+	for level in 8:
+		model.p.stage = level
+		hub.begin(level, false)
+		leave()
+	practice = false
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
 	if (
