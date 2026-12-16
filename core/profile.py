@@ -1,4 +1,8 @@
-from .game import Counter, Path, json, cards, valid, starter, stages
+from collections import Counter
+from pathlib import Path
+import json
+from .economy import prices, buy, level
+from .game import cards, valid, starter, stages
 
 recipes = [
     ("C01", "C01", 1, 100, "C02"),
@@ -29,7 +33,11 @@ def new(hero):
         ]
     )
     return dict(
-        version=1,
+        version=2,
+        xp=0,
+        echo=0,
+        rounds=0,
+        best=[0] * 8,
         hero=hero,
         deck=deck,
         owned=dict(owned),
@@ -50,12 +58,30 @@ def save(p, path=Path("save.json")):
 def read(path=Path("save.json")):
     try:
         p = json.loads(path.read_text(encoding="utf8"))
+        if isinstance(p, dict) and type(p.get("version")) is int and p["version"] == 1:
+            if type(p.get("wins")) is not int:
+                return None
+            p.update(version=2, xp=p["wins"] * 25, echo=0, rounds=0, best=[0] * 8)
         if (
             all(
                 type(p[k]) == int and p[k] >= 0
-                for k in ("version", "hero", "gold", "mat", "stage", "wins", "losses")
+                for k in (
+                    "version",
+                    "hero",
+                    "gold",
+                    "mat",
+                    "stage",
+                    "wins",
+                    "losses",
+                    "xp",
+                    "echo",
+                    "rounds",
+                )
             )
-            and p["version"] == 1
+            and p["version"] == 2
+            and isinstance(p["best"], list)
+            and len(p["best"]) == 8
+            and all(type(n) is int and n >= 0 for n in p["best"])
             and p["hero"] < 3
             and p["stage"] <= 8
             and isinstance(p["deck"], list)
@@ -65,14 +91,20 @@ def read(path=Path("save.json")):
             and valid(p["deck"], p["owned"])
         ):
             return p
-    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+    except (OSError, RecursionError, ValueError, KeyError, AttributeError, TypeError):
         pass
     return None
 
 
-def reward(p, l):
-    if l > p["stage"]:
+def reward(p, l, turns=0):
+    if not 0 <= l < len(stages) or l > p["stage"]:
         return
+    previous = level(p)
+    p["xp"] += 50 if l == p["stage"] else 10
+    if level(p) > previous:
+        p["echo"] += 10
+    if turns and (not p["best"][l] or turns < p["best"][l]):
+        p["best"][l] = turns
     p["wins"] += 1
     p["mat"] += 2 if l == 4 else 1
     if l == p["stage"]:
@@ -85,6 +117,8 @@ def reward(p, l):
 
 
 def craft(p, i):
+    if not 0 <= i < len(recipes):
+        return False
     x, y, m, g, k = recipes[i]
     stock = Counter(p["owned"])
     stock.subtract([x, y])
@@ -99,16 +133,4 @@ def craft(p, i):
     ):
         return False
     p.update(owned=dict(stock), gold=p["gold"] - g, mat=p["mat"] - m)
-    return True
-
-
-prices = {"Common": (100, 0), "Rare": (240, 3), "Epic": (550, 6), "Legendary": (750, 8)}
-
-
-def buy(p, k):
-    price, stage = prices[cards[k]["rarity"]]
-    if k.startswith("F") or p["stage"] < stage or p["gold"] < price:
-        return False
-    p["gold"] -= price
-    p["owned"][k] = p["owned"].get(k, 0) + 1
     return True

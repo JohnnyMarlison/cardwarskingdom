@@ -1,3 +1,4 @@
+from core.economy import pack, salvage, forge, level
 import random
 import pygame as pg
 import math, sys, json
@@ -298,6 +299,7 @@ class App:
         self.button("Колода", 38, 611, 180, lambda: self.go("deck"))
         self.button("Лаборатория", 234, 611, 180, lambda: self.go("lab"))
         self.button("Правила", 430, 611, 155, lambda: self.overlay("help"))
+        self.button("Мастерская", 600, 611, 195, lambda: self.go("workshop"))
         l = min(7, p["stage"])
         self.button(
             "В бой   /   " + stages[l][0],
@@ -315,6 +317,84 @@ class App:
         self.mode = "attack"
         self.offset = 0
         self.next = 0
+
+    def trade(self, fn, k=None):
+        result = fn(self.p, k) if k else fn(self.p)
+        if not result:
+            self.note = "Нужны ресурсы, открытая редкость или лишняя копия вне колоды."
+            return
+        save(self.p)
+        self.note = (
+            "Набор: " + ", ".join(cards[c]["name"] for c in result)
+            if not k
+            else ("Создано: " if fn == forge else "Разобрано: ") + cards[k]["name"]
+        )
+
+    def workshop(self):
+        p = self.p
+        self.header("Мастерская", "map")
+        rect(35, 90, 1210, 110, ink)
+        text(
+            f"Ур. {level(p)}   •   Опыт {p['xp']%100}/100    •    Эхо {p['echo']}    •    Всего раундов: {p['rounds']}",
+            58,
+            120,
+            20,
+            mint,
+            True,
+        )
+        text(
+            "Лучшие раунды по главам:  "
+            + "   /   ".join(str(n or "—") for n in p["best"]),
+            58,
+            164,
+            17,
+            white,
+        )
+        self.button(
+            "3 карты • 250 золота", 959, 120, 262, lambda: self.trade(pack), True
+        )
+        keys = [k for k in cards if not k.startswith("F")]
+        pages = (len(keys) + 5) // 6
+        for i, k in enumerate(keys[6 * self.page : 6 * self.page + 6]):
+            y = 214 + i * 62
+            v = cards[k]
+            price, stage = prices[v["rarity"]]
+            rect(35, y, 1210, 57, ink)
+            text(v["name"], 54, y + 28, 19, colors[faction(k)], True, w=320)
+            text(
+                f"В колоде {p['deck'].count(k)} / всего {p['owned'].get(k,0)}",
+                390,
+                y + 28,
+                17,
+                dim,
+            )
+            self.button(
+                f"Разобрать  +{price//20} эха",
+                678,
+                y + 5,
+                250,
+                lambda k=k: self.trade(salvage, k),
+            )
+            self.button(
+                (
+                    f"Создать  −{price//5} эха"
+                    if p["stage"] >= stage
+                    else f"После боя {stage}"
+                ),
+                947,
+                y + 5,
+                267,
+                lambda k=k: self.trade(forge, k),
+            )
+        for x, d in [(490, -1), (710, 1)]:
+            self.button(
+                "‹" if d < 0 else "›",
+                x,
+                603,
+                78,
+                lambda d=d: setattr(self, "page", (self.page + d) % pages),
+            )
+        text(f"{self.page+1} / {pages}", 640, 628, 18, white, True, True)
 
     def laboratory(self):
         self.header("Лаборатория", "map")
@@ -716,10 +796,11 @@ class App:
         b = self.b
         if b.win != None:
             l = b.level
+            self.p["rounds"] += b.round
             fresh = l == self.p["stage"]
             self.result = "Поражение"
             if b.win == 0:
-                reward(self.p, l)
+                reward(self.p, l, b.round)
                 self.result = "Победа   /   " + (
                     cards[stages[l][3]]["name"] + f"  +{stages[l][2]} золота"
                     if fresh
@@ -755,6 +836,8 @@ class App:
             self.campaign()
         elif s == "deck":
             self.deck()
+        elif s == "workshop":
+            self.workshop()
         elif s == "lab":
             self.laboratory()
         elif s == "battle":
@@ -762,6 +845,15 @@ class App:
         elif s == "result":
             rect(190, 155, 900, 410, ink, 30)
             text(self.result, 640, 255, 36, gold, True, True, 850)
+            text(
+                f"Уровень {level(self.p)}   •   Опыт {self.p['xp']%100}/100   •   Эхо {self.p['echo']}",
+                640,
+                395,
+                17,
+                mint,
+                True,
+                True,
+            )
             final = self.b.level == 7 and self.b.win == 0
             text(
                 (

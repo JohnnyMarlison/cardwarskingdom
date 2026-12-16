@@ -34,7 +34,7 @@ def test_screens(tmp_path, monkeypatch):
     assert a.scene == "result"
     click(436, 461)
     assert a.scene == "map"
-    for scene in ["lab", "deck", "settings", "home"]:
+    for scene in ["workshop", "lab", "deck", "settings", "home"]:
         a.go(scene)
         a.draw()
     assert m.App().p["losses"] == 1
