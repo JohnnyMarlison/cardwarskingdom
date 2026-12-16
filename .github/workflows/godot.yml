@@ -15,10 +15,11 @@ jobs:
           mv "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" "$RUNNER_TEMP/godot"
       - name: Run the complete replay
         run: |
+          trap 'head -25 replay.log | while read -r line; do echo "::error title=Replay::$line"; done' ERR
           timeout 40 "$RUNNER_TEMP/godot" --headless --path godot res://arena.tscn -- --check-replay > replay.log 2>&1 || { cat replay.log; exit 1; }
           cat replay.log
           grep -q REPLAY_OK replay.log
-          ! grep -q 'ERROR:' replay.log
+          if grep -q 'ERROR:' replay.log; then false; fi
       - name: Exercise animated scene
         run: |
           timeout 30 "$RUNNER_TEMP/godot" --headless --path godot res://arena.tscn --fixed-fps 10 --quit-after 680 > animation.log 2>&1

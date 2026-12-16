@@ -3,6 +3,7 @@ extends "res://arena.gd"
 const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
 var game: Battle
+var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
 var hand := HBoxContainer.new()
 var hint: Label
@@ -53,6 +54,8 @@ func _ready() -> void:
 	camera.size = 11.4
 	camera.v_offset = -0.8
 	add_child(panel)
+	add_child(audio)
+	audio.enabled = not "--check-duel" in OS.get_cmdline_user_args()
 	hud.free()
 	panel.add_child(footer)
 	footer.hide()
@@ -186,6 +189,7 @@ func command(kind: String, i: int, j: int) -> void:
 		return
 	offset = 0
 	next_ai = 0.65
+	feedback()
 	refresh()
 
 
@@ -293,6 +297,7 @@ func _process(delta: float) -> void:
 	next_ai -= delta
 	if next_ai <= 0:
 		game.bot()
+		feedback()
 		next_ai = 0.65
 		refresh()
 
@@ -352,3 +357,24 @@ func check_contract() -> bool:
 			push_error("Mismatch on %s: %s != %s" % [cmd, result, step[1]])
 			return false
 	return true
+
+
+func feedback() -> void:
+	var pos := point(game.last_lane, game.last_side)
+	audio.cue(game.last_action, pos)
+	if game.last_action == "end":
+		return
+	if game.last_action in ["drag", "attack"]:
+		pos = point(game.last_lane, 1 - game.last_side)
+	for i in 10:
+		var a := i * TAU / 10
+		var spark := cube(
+			self,
+			pos + Vector3.UP * 0.55,
+			Vector3.ONE * 0.09,
+			"ffda65" if game.last_side == 0 else "ff8c85"
+		)
+		var tween := spark.create_tween().set_parallel()
+		tween.tween_property(spark, "position", pos + Vector3(cos(a), 1.6, sin(a)), 0.44)
+		tween.tween_property(spark, "scale", Vector3.ONE * 0.001, 0.44)
+		tween.chain().tween_callback(spark.queue_free)

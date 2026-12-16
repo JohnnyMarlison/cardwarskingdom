@@ -4,6 +4,7 @@ const COLORS = {"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N":
 const BIOMES = ["ebae43", "e9809e", "54ae87", "6bbbd8"]
 const MOVES = {
 	"deploy": "Расстановка",
+	"flip": "Флюп",
 	"drag": "Атака",
 	"attack": "Атака",
 	"play": "Карта",
@@ -116,6 +117,7 @@ func spirit(unit: Dictionary) -> Node3D:
 	var base_color := "61ebd0" if unit.side == 0 else "ff7865"
 	shape(root, CylinderMesh.new(), Vector3.UP * 0.12, Vector3(1.54, 0.10, 1.54), base_color)
 	var body := Node3D.new()
+	body.name = "Body"
 	root.add_child(body)
 	body.rotation.y = 0.28 if unit.side == 0 else -0.28
 	orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
@@ -124,7 +126,10 @@ func spirit(unit: Dictionary) -> Node3D:
 		orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
 		var ear := orb(body, Vector3(s * 0.38, 1.38, 0), Vector3(0.3, 0.65, 0.3), hue)
 		ear.rotation.z = -s * 0.55
-		orb(body, Vector3(s * 0.62, 0.68, 0.12), Vector3(0.32, 0.39, 0.37), hue)
+	var rig := preload("res://puppet.gd").new()
+	rig.name = "Rig"
+	body.add_child(rig)
+	rig.assemble(self, body, unit, hue)
 	var label := Label3D.new()
 	label.name = "Stats"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -170,10 +175,12 @@ func render_frame(frame: Dictionary) -> void:
 		root.position = pos
 		if (
 			not smoke
-			and frame.action in ["drag", "attack"]
+			and frame.action in ["drag", "attack", "flip"]
+			and unit.get("animate", true)
 			and unit.side == frame.side
 			and unit.lane == frame.lane
 		):
+			root.get_node("Body/Rig").set("swing", 1.0)
 			var tween := root.create_tween()
 			tween.tween_property(
 				root, "position", pos + Vector3(0, 0.34, -1 if unit.side == 0 else 1), 0.19

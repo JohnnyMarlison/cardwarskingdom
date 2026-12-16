@@ -35,7 +35,13 @@ func sync(board, biomes: Array, hp: Array) -> void:
 						board.orb(
 							plot, pos + Vector3.UP * height, Vector3(0.13, 0.28, 0.13), "ffcf42"
 						)
-						board.orb(plot, pos + Vector3.UP * height * 0.46, Vector3(0.32, 0.1, 0.11), "ace063").rotation.z = 0.6
+						var leaf: Node3D = board.orb(
+							plot,
+							pos + Vector3.UP * height * 0.46,
+							Vector3(0.32, 0.1, 0.11),
+							"ace063"
+						)
+						leaf.rotation.z = 0.6
 					1:
 						board.cube(
 							plot,
@@ -67,9 +73,14 @@ func sync(board, biomes: Array, hp: Array) -> void:
 						var gem := CylinderMesh.new()
 						gem.radial_segments = 5
 						gem.top_radius = 0
-						board.shape(plot, gem, pos + Vector3.UP * height * 0.54, Vector3(0.31, height * 0.75, 0.33), "b0efff").rotation.z = (
-							sin(i) * 0.32
+						var shard: Node3D = board.shape(
+							plot,
+							gem,
+							pos + Vector3.UP * height * 0.54,
+							Vector3(0.31, height * 0.75, 0.33),
+							"b0efff"
 						)
+						shard.rotation.z = sin(i) * 0.32
 	for side in 2:
 		if hp[side] > 0:
 			if not forts[side]:
