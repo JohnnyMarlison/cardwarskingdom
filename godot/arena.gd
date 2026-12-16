@@ -190,9 +190,12 @@ func render_frame(frame: Dictionary) -> void:
 			)
 			tween.tween_property(root, "position", pos, 0.26)
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
+			float_number(pos, int(unit.hp - root.get_meta("hp")))
 			var hit := root.create_tween()
 			hit.tween_property(root, "rotation:z", 0.21, 0.11)
 			hit.tween_property(root, "rotation:z", 0, 0.23)
+		if not smoke and root.get_meta("hp", unit.hp) < unit.hp:
+			float_number(pos, int(unit.hp - root.get_meta("hp")))
 		root.set_meta("hp", unit.hp)
 	for uid in figures.keys():
 		if not present.has(uid):
@@ -265,3 +268,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_R:
 		get_tree().paused = false
 		get_tree().reload_current_scene()
+
+
+func float_number(at: Vector3, delta: int) -> void:
+	var tag := Label3D.new()
+	add_child(tag)
+	tag.position = at + Vector3.UP * 1.6
+	tag.text = "%+d" % delta
+	tag.font_size = 52
+	tag.outline_size = 12
+	tag.modulate = Color("ff7261" if delta < 0 else "73ffc8")
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	var rise := tag.create_tween()
+	rise.tween_property(tag, "position:y", 2.6, 0.55)
+	rise.tween_callback(tag.queue_free)

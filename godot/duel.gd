@@ -540,6 +540,15 @@ func feedback() -> void:
 		return
 	if game.last_action in ["drag", "attack"]:
 		pos = point(game.last_lane, 1 - game.last_side)
+	if game.last_action in ["play", "flip", "hero"]:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.87
+		ring.outer_radius = 1.0
+		var tone: String = {"play": "6deada", "flip": "c493ff", "hero": "ffcf5b"}[game.last_action]
+		var wave := shape(self, ring, pos + Vector3.UP * 0.24, Vector3.ONE * 0.12, tone)
+		var pulse := wave.create_tween()
+		pulse.tween_property(wave, "scale", Vector3(1.31, 0.25, 1.31), 0.34)
+		pulse.tween_callback(wave.queue_free)
 	for i in 10:
 		var a := i * TAU / 10
 		var spark := cube(
