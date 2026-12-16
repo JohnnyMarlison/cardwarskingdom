@@ -211,3 +211,45 @@ def test_first_summon_rush_only():
     e.energy = 2
     assert b.act("play", 0, 0) and not e.row[0].tired
     assert b.act("play", 0, 1) and e.row[1].tired
+
+
+@pytest.mark.parametrize("hero", range(3))
+def test_benchmark_skill(hero):
+    from simulate import use_skill
+
+    b = start(1, hero)
+    a, e = b.s
+    a.row[0] = Unit("C01", 2, 3, 3, False)
+    e.row[0] = Unit("S01", 1, 5, 5)
+    a.hand = ["C02"]
+    assert use_skill(b) and not use_skill(b)
+    if hero == 2:
+        assert a.energy == 3
+    else:
+        assert b.power(0, 0) == 5 + hero
+    assert b.act("end") and not use_skill(b)
+    assert a.row[0].temp == 0
+
+
+@pytest.mark.parametrize("key", ["SP02", "SP06", "SP04", "SP09", "F02"])
+def test_ai_keeps_unnecessary_spell(key):
+    b = start(2)
+    a, e = b.s
+    b.act("end")
+    e.energy = 10
+    e.hand = [key]
+    e.row[2] = Unit("S01", 1, 5, 5, shield=True)
+    a.row[0].ice = True
+    b.bot()
+    assert e.hand == [key] and e.energy == 10
+
+
+def test_ai_heals_injured_ally():
+    b = start(2)
+    a, e = b.s
+    b.act("end")
+    e.energy = 2
+    e.hand = ["SP02"]
+    e.row[1] = Unit("S01", 1, 1, 5)
+    b.bot()
+    assert e.row[1].hp == 5 and e.energy == 0

@@ -20,7 +20,7 @@ lands = ["Кукуруза", "Конфеты", "Болото", "Лёд"]
 def starter(h):
     return (
         "C02 S02 B03 I04 SP01 S05 C03 "
-        + ["N02 B01 S03", "C01 C05 B02", "I01 SP10 S04"][h]
+        + ["N02 B01 S03", "C01 C05 S03", "I01 SP04 S04"][h]
     ).split() * 2
 
 
@@ -464,6 +464,20 @@ class Battle:
                 return -target.atk if target else 0
 
             for j in sorted(range(4), key=priority):
+                if p and self.level >= 2:
+                    ally, target = a.row[j], b.row[j]
+                    if k == "SP02" and ally and ally.hp == ally.cap:
+                        continue
+                    if k == "SP06" and ally and ally.shield:
+                        continue
+                    if k == "SP04" and target and (target.ice or target.k == "I03"):
+                        continue
+                    if k in ("SP09", "F02") and not any(
+                        u.k.startswith("C") for u in a.units()
+                    ):
+                        continue
+                    if k == "SP10" and not b.units():
+                        continue
                 if self.act("play", n, j):
                     return
         if p and self.level >= 6:

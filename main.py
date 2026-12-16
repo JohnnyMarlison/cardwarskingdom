@@ -235,7 +235,20 @@ class App:
             x = 53 + 400 * h
             rect(x, 195, 374, 390, ink, 26, edge)
             mascot(x + 187, 309, 65, [mint, gold, colors["I"]][h], h)
-            text(name, x + 187, 424, 32, white, True, True)
+            text(name, x + 187, 405, 30, white, True, True)
+            text(
+                [
+                    "Универсал • яд и рывок",
+                    "Натиск • кукуруза и рывок",
+                    "Контроль • лёд и лечение",
+                ][h],
+                x + 187,
+                440,
+                16,
+                mint,
+                True,
+                True,
+            )
             text(abilities[h], x + 187, 469, 17, dim, False, True, 350)
             self.button(
                 "Начать путь", x + 42, 507, 290, lambda h=h: self.begin(h), True
@@ -585,7 +598,12 @@ class App:
             self.sel == ("hero", 0),
         )
         if pg.Rect(790, 433, 126, 46).collidepoint(mouse()):
-            self.hint = abilities[b.hero] + (" • перезарядка" if a.cd else "")
+            status = (
+                "использовано"
+                if a.cd and b.hero == 0
+                else f"осталось ходов: {a.cd}" if a.cd else "готово"
+            )
+            self.hint = abilities[b.hero] + " • " + status
         rect(947, 79, 300, 338, panel)
         text(
             "Ход "
