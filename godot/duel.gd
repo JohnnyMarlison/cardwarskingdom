@@ -439,6 +439,7 @@ func check_duel() -> void:
 	if (
 		not verify.cards(board_content)
 		or not verify.profile(board_content)
+		or not verify.walkthrough(board_content)
 		or not verify.matches(board_content, n)
 	):
 		push_error("Campaign checks failed")

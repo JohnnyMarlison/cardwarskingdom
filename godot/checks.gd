@@ -118,3 +118,39 @@ func profile(db: Dictionary) -> bool:
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(path + suffix)
 	return true
+
+
+func walkthrough(db: Dictionary) -> bool:
+	# Drive the real model from a new profile, without granting wins or editing stage.
+	var file := "user://check-walk.json"
+	for h in 3:
+		var save := Save.new(db, file)
+		save.start(h)
+		for level in 8:
+			for trial in 100:
+				var g := Rules.new(db, trial, save.p.stage, h, save.p.deck)
+				for i in g.sides[0].hand.size():
+					if g.act("play", i, 0):
+						break
+				for step in 800:
+					if g.winner != -1:
+						break
+					if not try_skill(g):
+						g.bot()
+				if g.winner == -1:
+					return false
+				save.finish(level, g.winner == 0, g.turn)
+				if save.dirty:
+					return false
+				save = Save.new(db, file)
+				if save.p.stage == level + 1:
+					break
+			if save.p.stage != level + 1 or save.p.wins != level + 1:
+				return false
+		var backup := Save.new(db, file)
+		if not backup.load_copy(file + ".bak") or backup.p.stage != 7:
+			return false
+	for suffix in ["", ".bak"]:
+		DirAccess.remove_absolute(file + suffix)
+	print("CAMPAIGN_OK 3 x 8")
+	return true
