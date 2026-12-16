@@ -48,5 +48,5 @@ func run(scene) -> bool:
 	await gesture(scene, Vector2(191, 302))
 	await gesture(scene, Vector2(192, 461))
 	await snapshot(scene, "campaign")
-	await gesture(scene, Vector2(192, 292))
+	await gesture(scene, Vector2(147, 525))
 	return not scene.hub.visible and not scene.practice and scene.game.chapter == 0

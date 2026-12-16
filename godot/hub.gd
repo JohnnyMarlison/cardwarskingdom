@@ -17,6 +17,7 @@ var music := true
 var quality := 1
 var fast := false
 var message: Label
+var panorama := TextureRect.new()
 var screen := Control.new()
 var settings := ConfigFile.new()
 var file := FileDialog.new()
@@ -27,6 +28,13 @@ func setup(profile: Save) -> void:
 	model = profile
 	db = model.db
 	layer = 5
+	var img := Image.new()
+	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://valley.art")) == OK:
+		panorama.texture = ImageTexture.create_from_image(img)
+	panorama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	panorama.size = Vector2(1280, 720)
+	panorama.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panorama)
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(file)
@@ -97,7 +105,11 @@ func reset(title: String, back: Callable = Callable()) -> void:
 	for c in screen.get_children():
 		c.hide()
 		c.queue_free()
-	_box(0, 0, 1280, 720, Color("21151bea"))
+	if title in ["ДОЛИНА ЧЕТЫРЁХ ТРОП", "Путь к чемпиону"]:
+		_box(0, 0, 1280, 90, Color("161725e3"))
+		_box(0, 648, 1280, 72, Color("161725ed"))
+	else:
+		_box(0, 0, 1280, 720, Color("21151bf9"))
 	if back.is_valid():
 		_btn("‹ Назад", 44, 31, 124, back)
 	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
@@ -125,18 +137,15 @@ func _retry() -> void:
 
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
-	_box(51, 137, 460, 476, Color("422a26"))
-	_label("КАМПАНИЯ   /   BETA 1.0", 84, 162, 402, 21, MINT)
+	_box(51, 137, 460, 476, Color("241e23eb"))
+	_label("КАМПАНИЯ   /   BETA 1.1.1", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
 	_btn("Настройки и правила", 85, 401, 390, options)
 	_btn("Импорт профиля Alpha v2", 85, 459, 390, _confirm_import)
 	_btn("Выйти", 85, 517, 390, _quit_game)
-	_label("Соберите отряд", 603, 194, 600, 42, GOLD)
-	_label("Четыре ландшафта. Три героя. Восемь битв.", 607, 268, 605, 21)
-	_label("Победите Джейка на последнем этапе.", 607, 314, 600, 21)
-	_label("Начните с тренировки: она не влияет на профиль.", 607, 415, 610, 19, MINT)
+	message.text = "Начните с тренировки: она не влияет на профиль."
 	if model.recovered:
 		message.text = "Загружена резервная копия профиля."
 	elif model.p.is_empty() and FileAccess.file_exists(model.path):
@@ -231,35 +240,41 @@ func _new_game(h: int) -> void:
 func campaign() -> void:
 	reset("Путь к чемпиону", home)
 	var p := model.p
-	_label(
-		(
-			"Победы %d   /   Поражения %d   •   Раунды %d   •   Опыт %d/100"
-			% [p.wins, p.losses, p.rounds, int(p.xp) % 100]
-		),
-		55,
-		92,
-		830,
-		18,
-		MINT
+	message.text = (
+		"Победы %d   /   Поражения %d   •   Раунды %d   •   Опыт %d/100"
+		% [p.wins, p.losses, p.rounds, int(p.xp) % 100]
 	)
+	var route := [
+		Vector2(147, 525),
+		Vector2(211, 372),
+		Vector2(479, 508),
+		Vector2(610, 417),
+		Vector2(519, 242),
+		Vector2(753, 331),
+		Vector2(1090, 390),
+		Vector2(990, 181)
+	]
 	for i in 8:
-		var x := 51 + 297 * (i % 4)
-		var y := 152 + 201 * floori(i / 4.0)
-		_box(x, y, 282, 185, Color("584630") if i == p.stage else Color("432d2a"))
-		_label("%02d   %s" % [i + 1, db.stages[i][0]], x + 12, y + 10, 260, 19, GOLD)
-		var tip := _label(db.stages[i][1], x + 12, y + 49, 260, 14)
-		tip.tooltip_text = db.stages[i][1]
-		_label(
-			"Рекорд: %d" % p.best[i] if p.best[i] else "Приз: " + db.cards[db.stages[i][3]].name,
-			x + 12,
-			y + 79,
-			260,
-			14
+		var pt: Vector2 = route[i]
+		var title := "%02d   %s" % [i + 1, db.stages[i][0]]
+		var stop := _btn(
+			title, int(pt.x) - 115, int(pt.y) - 22, 230, begin.bind(i, false), i == p.stage
 		)
-		var caption := "Закрыто" if i > p.stage else ("Повторить" if i < p.stage else "В бой")
-		_btn(caption, x + 12, y + 122, 257, begin.bind(i, false), i == p.stage).disabled = (
-			i > p.stage
+		stop.disabled = i > p.stage
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("21212be6")
+		plate.border_color = Color("827462")
+		plate.set_border_width_all(2)
+		stop.add_theme_stylebox_override("disabled", plate)
+		stop.add_theme_color_override("font_disabled_color", Color("c6bda8"))
+		stop.tooltip_text = (
+			db.stages[i][1]
+			+ "\n"
+			+ ("Рекорд: %d" % p.best[i] if p.best[i] else "Приз: " + db.cards[db.stages[i][3]].name)
 		)
+		if i == p.stage:
+			_box(int(pt.x) - 64, int(pt.y) - 50, 128, 29, Color("302419"))
+			_label("В БОЙ", int(pt.x) - 25, int(pt.y) - 51, 90, 16, GOLD)
 	_btn("Колода и магазин", 54, 580, 350, open_deck, true)
 	_btn("Лаборатория", 423, 580, 300, lab)
 	_btn("Набор • 250 золота", 744, 580, 460, _purchase_pack)
