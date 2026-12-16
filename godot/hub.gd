@@ -388,7 +388,7 @@ func lab() -> void:
 	)
 	for i in db.recipes.size():
 		var r: Array = db.recipes[i]
-		var y := 185 + i * 83
+		var y: int = 185 + i * 83
 		_box(49, y, 1182, 70, Color("192c48"))
 		_label(db.cards[r[0]].name + " + " + db.cards[r[1]].name, 65, y + 17, 370, 17)
 		_label("→ " + db.cards[r[4]].name, 448, y + 17, 270, 18, MINT)

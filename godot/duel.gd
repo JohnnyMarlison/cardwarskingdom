@@ -62,7 +62,8 @@ func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button
 
 
 func _ready() -> void:
-	checking = "--check-duel" in OS.get_cmdline_user_args()
+	var input_test := "--check-input" in OS.get_cmdline_user_args()
+	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
 	game = Battle.new(board_content, randi())
 	replay = {"opponent": board_content.opponent, "frames": []}
@@ -100,7 +101,15 @@ func _ready() -> void:
 	hub.launch.connect(start_match)
 	hub.preferences.connect(apply_options)
 	hub.setup(model)
-	if checking:
+	if input_test:
+		var driver := preload("res://input_check.gd").new()
+		if await driver.run(self):
+			print("INPUT_OK")
+			get_tree().quit()
+		else:
+			push_error("Mouse failed at %d, %s" % [lesson, hint.text])
+			get_tree().quit(1)
+	elif checking:
 		check_duel()
 
 
