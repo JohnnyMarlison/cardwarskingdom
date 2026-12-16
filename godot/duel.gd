@@ -13,6 +13,7 @@ var offset := 0
 var origin := Vector2.ZERO
 var dragging := false
 var marker: MeshInstance3D
+var previous_cell := Vector2i(-1, -1)
 var controls := []
 var flip_button: Button
 var hero_button: Button
@@ -107,6 +108,16 @@ func refresh_hand() -> void:
 			game.cheap(cards[i]) if not game.turn else game.sides[0].energy >= c.cost
 		)
 		btn.disabled = locked() or not available
+		var key: String = cards[i]
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("203451")
+		style.border_color = Color(COLORS[key[0]]) if c.hp else Color("f9d990")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(10)
+		btn.add_theme_stylebox_override("normal", style)
+		var glow: StyleBoxFlat = style.duplicate()
+		glow.bg_color = Color("395473")
+		btn.add_theme_stylebox_override("hover", glow)
 		var label: String = c.name
 		if label.length() > 18:
 			label = label.replace("Maize ", "Maize\n")
@@ -253,6 +264,17 @@ func _process(delta: float) -> void:
 	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.23, 0.23)
 	aim()
 	var target := cell(get_viewport().get_mouse_position())
+	if not locked() and selection == "" and target.x >= 0 and game.turn and target != previous_cell:
+		var hovered = game.sides[target.y].row[target.x]
+		hint.text = (
+			LANDS[target.x]
+			+ (
+				"   •   " + game.data.cards[hovered.key].text
+				if hovered
+				else "   •   Свободная ячейка"
+			)
+		)
+	previous_cell = target
 	marker.visible = target.x >= 0 and not locked()
 	if marker.visible:
 		marker.position = point(target.x, target.y) + Vector3.UP * 0.04
@@ -266,6 +288,19 @@ func _process(delta: float) -> void:
 
 
 func check_duel() -> void:
+	for yaw in [-0.23, 0.0, 0.23]:
+		angle = yaw
+		aim()
+		for side in 2:
+			for lane in 4:
+				var center := camera.unproject_position(point(lane, side) + Vector3.UP * 0.3)
+				if cell(center) != Vector2i(lane, side):
+					push_error("Board projection mismatch")
+					get_tree().quit(1)
+					return
+	if not check_contract():
+		get_tree().quit(1)
+		return
 	for seed_value in 50:
 		game = Battle.new(board_content, seed_value)
 		assert(not game.act("end"))
@@ -284,3 +319,24 @@ func check_duel() -> void:
 			return
 	print("DUEL_OK 50")
 	get_tree().quit()
+
+
+func check_contract() -> bool:
+	var trace: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://commands.json"))
+	game = Battle.new(board_content, 1)
+	for p in 2:
+		game.sides[p].hand = trace.setup[p].hand
+		game.sides[p].deck = trace.setup[p].deck
+	for step in trace.steps:
+		var cmd: Array = step[0]
+		var ok := game.act(cmd[0], int(cmd[1]), int(cmd[2]))
+		var result := [ok, game.turn, game.active, game.pressure]
+		for team in game.sides:
+			var row := []
+			for u in team.row:
+				row.append([u.key, u.hp, u.tired] if u else null)
+			result.append([team.hp, team.energy, team.meter, team.hand, row])
+		if JSON.parse_string(JSON.stringify(result)) != step[1]:
+			push_error("Mismatch on %s: %s != %s" % [cmd, result, step[1]])
+			return false
+	return true
