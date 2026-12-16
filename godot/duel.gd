@@ -52,6 +52,9 @@ func _ready() -> void:
 	camera.size = 11.4
 	camera.v_offset = -0.8
 	add_child(panel)
+	hud.free()
+	panel.add_child(footer)
+	footer.hide()
 	hud = caption(Vector2(0, 10), 1280, 23)
 	resources = caption(Vector2(0, 49), 1280, 18)
 	resources.modulate = Color("94f4db")
