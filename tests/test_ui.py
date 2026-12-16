@@ -170,3 +170,14 @@ def test_save_retry(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "save", original)
     app.persist()
     assert not app.unsaved and m.read() == app.p
+
+
+def test_cancel_reset(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    m.init()
+    m.save(m.new(2))
+    app = m.App()
+    for pos in [(200, 437), (400, 436)]:
+        app.draw()
+        app.event(m.pg.event.Event(m.pg.MOUSEBUTTONDOWN, pos=pos, button=1))
+    assert app.scene == "home" and m.read() == m.new(2)

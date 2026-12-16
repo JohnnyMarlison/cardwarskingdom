@@ -202,7 +202,12 @@ class App:
                 ("Коллекция и колода", lambda: self.go("deck")),
             ]
         items += [
-            ("Новая игра", lambda: self.go("hero")),
+            (
+                "Новая игра",
+                lambda: self.go(
+                    "confirm" if self.p or Path("save.json").exists() else "hero"
+                ),
+            ),
             ("Как играть", lambda: self.overlay("help")),
             ("Настройки", lambda: self.overlay("settings")),
             ("Выход", sys.exit),
@@ -528,6 +533,7 @@ class App:
                 y + 78,
                 15,
                 dim,
+                w=247,
             )
             if not k.startswith("F"):
                 price, stage = prices[v["rarity"]]
@@ -746,6 +752,7 @@ class App:
             20,
             mint,
             True,
+            w=500,
         )
         self.button(
             "Атака", 550, 433, 110, lambda: self.switch("attack"), self.mode == "attack"
@@ -918,6 +925,20 @@ class App:
         s = self.scene
         if s == "home":
             self.menu()
+        elif s == "confirm":
+            rect(192, 162, 896, 383, ink, 26)
+            text("Начать заново?", 640, 233, 36, gold, True, True)
+            text(
+                "После выбора героя прежний профиль будет заменён.",
+                640,
+                325,
+                21,
+                white,
+                True,
+                True,
+            )
+            self.button("Отмена", 319, 418, 295, lambda: self.go("home"), True)
+            self.button("К выбору героя", 666, 418, 295, lambda: self.go("hero"))
         elif s == "hero":
             self.choose()
         elif s == "map":
