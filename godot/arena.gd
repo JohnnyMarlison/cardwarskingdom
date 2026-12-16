@@ -1,0 +1,250 @@
+extends Node3D
+## Presentation only: no rules or profile writes in this scene.
+const COLORS = {"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff"}
+const BIOMES = ["ebae43", "e9809e", "54ae87", "6bbbd8"]
+const MOVES = {
+	"deploy": "Расстановка",
+	"drag": "Атака",
+	"attack": "Атака",
+	"play": "Карта",
+	"hero": "Сила героя",
+	"end": "Смена хода"
+}
+var replay: Dictionary
+var cursor := 0
+var figures := {}
+var camera := Camera3D.new()
+var hud := Label.new()
+var footer := Label.new()
+var paused := false
+var elapsed := 0.0
+var angle := 0.0
+var smoke := false
+
+
+func shape(parent: Node3D, mesh: Mesh, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.scale = size
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color(color)
+	paint.roughness = 0.72
+	part.material_override = paint
+	parent.add_child(part)
+	return part
+
+
+func cube(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	return shape(parent, BoxMesh.new(), at, size, color)
+
+
+func orb(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	return shape(parent, mesh, at, size, color)
+
+
+func point(lane: int, side: int) -> Vector3:
+	return Vector3((lane - 1.5) * 2.8, 0.0, 1.65 if side == 0 else -1.65)
+
+
+func landscape() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("182741")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("c9d5ff")
+	env.ambient_light_energy = 0.65
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.light_color = Color("ffe3c0")
+	sun.light_energy = 1.45
+	sun.shadow_enabled = true
+	add_child(sun)
+	add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 10.3
+	aim()
+	cube(self, Vector3(0, -0.68, 0), Vector3(12.6, 0.8, 7.9), "352c4c")
+	cube(self, Vector3(0, -0.36, 0), Vector3(12.7, 0.1, 8), "edb969")
+	cube(self, Vector3(0, -0.22, 0), Vector3(12.5, 0.2, 7.8), "694562")
+	for lane in range(4):
+		for side in range(2):
+			var pos := point(lane, side)
+			cube(self, pos + Vector3.DOWN * 0.12, Vector3(2.65, 0.23, 3.02), BIOMES[lane])
+			cube(self, pos, Vector3(2.26, 0.03, 2.65), "39485d")
+			for sign_x in [-1, 1]:
+				for sign_z in [-1, 1]:
+					var mark := pos + Vector3(sign_x * 1.08, 0.041, sign_z * 1.25)
+					cube(self, mark, Vector3(0.17, 0.045, 0.17), "ffdc92").rotation.y = PI / 4
+	for i in range(12):
+		var pos := Vector3(-7.2 if i < 6 else 7.2, -0.6, (i % 6 - 2.5) * 1.46)
+		orb(self, pos, Vector3(2.6, 1.2, 2.1), "365870")
+		for layer in range(3):
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0
+			cone.radial_segments = 7
+			var r := 1.65 - layer * 0.29
+			shape(
+				self,
+				cone,
+				pos + Vector3.UP * (1 + layer * 0.52),
+				Vector3(r, 0.82, r),
+				["216763", "389585", "6cba92"][layer]
+			)
+
+
+func aim() -> void:
+	camera.position = Vector3(12 * sin(angle), 12, 12 * cos(angle))
+	camera.look_at(Vector3(0, 0.5, 0))
+
+
+func spirit(unit: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(root)
+	root.position = point(int(unit.lane), int(unit.side))
+	var hue: String = COLORS[unit.suit]
+	var base_color := "61ebd0" if unit.side == 0 else "ff7865"
+	shape(root, CylinderMesh.new(), Vector3.UP * 0.12, Vector3(1.54, 0.10, 1.54), base_color)
+	var body := Node3D.new()
+	root.add_child(body)
+	body.rotation.y = 0.28 if unit.side == 0 else -0.28
+	orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
+	orb(body, Vector3(0, 0.94, 0.37), Vector3(1.09, 0.82, 0.63), "162841")
+	for s in [-1, 1]:
+		orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
+		var ear := orb(body, Vector3(s * 0.38, 1.38, 0), Vector3(0.3, 0.65, 0.3), hue)
+		ear.rotation.z = -s * 0.55
+		orb(body, Vector3(s * 0.62, 0.68, 0.12), Vector3(0.32, 0.39, 0.37), hue)
+	var label := Label3D.new()
+	label.name = "Stats"
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0, 0.35, 1)
+	label.pixel_size = 0.007
+	label.font_size = 30
+	label.outline_size = 9
+	label.modulate = Color("fff2d9")
+	root.add_child(label)
+	if not smoke:
+		root.scale = Vector3.ONE * 0.02
+		(
+			root
+			. create_tween()
+			. tween_property(root, "scale", Vector3.ONE, 0.38)
+			. set_trans(Tween.TRANS_BACK)
+			. set_ease(Tween.EASE_OUT)
+		)
+		var idle := body.create_tween().set_loops()
+		idle.tween_property(body, "position:y", 0.085, 0.72)
+		idle.tween_property(body, "position:y", 0, 0.72)
+	return root
+
+
+func render_frame(frame: Dictionary) -> void:
+	var present := {}
+	for unit in frame.units:
+		var uid := int(unit.uid)
+		present[uid] = true
+		if not figures.has(uid):
+			figures[uid] = spirit(unit)
+		var root: Node3D = figures[uid]
+		var stats: Label3D = root.get_node("Stats")
+		var state := (
+			"Щит" if unit.shield else ("Лёд" if unit.ice else ("Яд" if unit.poison else ""))
+		)
+		stats.text = "%s\n%d ATK   %d HP   %s" % [unit.name, unit.atk, unit.hp, state]
+		var pos := point(int(unit.lane), int(unit.side))
+		root.position = pos
+		if (
+			not smoke
+			and frame.action in ["drag", "attack"]
+			and unit.side == frame.side
+			and unit.lane == frame.lane
+		):
+			var tween := root.create_tween()
+			tween.tween_property(
+				root, "position", pos + Vector3(0, 0.34, -1 if unit.side == 0 else 1), 0.19
+			)
+			tween.tween_property(root, "position", pos, 0.26)
+		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
+			var hit := root.create_tween()
+			hit.tween_property(root, "rotation:z", 0.21, 0.11)
+			hit.tween_property(root, "rotation:z", 0, 0.23)
+		root.set_meta("hp", unit.hp)
+	for uid in figures.keys():
+		if not present.has(uid):
+			var gone: Node3D = figures[uid]
+			figures.erase(uid)
+			if smoke:
+				gone.queue_free()
+			else:
+				var tween := gone.create_tween()
+				tween.tween_interval(0.18)
+				tween.tween_property(gone, "scale", Vector3.ONE * 0.01, 0.24)
+				tween.tween_callback(gone.queue_free)
+	hud.text = (
+		"ВЫ   %d HP       •       РАУНД %d       •       %s   %d HP"
+		% [frame.hp[0], frame.turn, replay.opponent, frame.hp[1]]
+	)
+	var caption: String = MOVES[frame.action]
+	if cursor == replay.frames.size() - 1:
+		caption = "Победа" if replay.winner == 0 else "Поражение"
+	footer.text = "%s     |     Пробел: пауза     •     ← →: камера     •     R: повтор" % caption
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	smoke = "--check-replay" in OS.get_cmdline_user_args()
+	replay = JSON.parse_string(FileAccess.get_file_as_string("res://match.json"))
+	landscape()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	for label in [hud, footer]:
+		layer.add_child(label)
+		label.size = Vector2(1280, 54)
+		label.position.y = 14 if label == hud else 650
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 25 if label == hud else 19)
+		label.add_theme_color_override(
+			"font_color", Color("ffdc94") if label == hud else Color("c4e1ec")
+		)
+	if smoke:
+		for i in range(replay.frames.size()):
+			cursor = i
+			render_frame(replay.frames[i])
+		print("REPLAY_OK ", replay.frames.size())
+		get_tree().quit()
+	else:
+		render_frame(replay.frames[0])
+
+
+func _process(delta: float) -> void:
+	if smoke:
+		return
+	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.48, 0.48)
+	aim()
+	if paused or cursor >= replay.frames.size() - 1:
+		return
+	elapsed += delta
+	if elapsed >= 0.95:
+		elapsed = 0
+		cursor += 1
+		render_frame(replay.frames[cursor])
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_SPACE:
+		paused = not paused
+		get_tree().paused = paused
+	elif event.keycode == KEY_R:
+		get_tree().paused = false
+		get_tree().reload_current_scene()

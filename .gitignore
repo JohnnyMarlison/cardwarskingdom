@@ -4,3 +4,5 @@ __pycache__/
 save.*
 build/
 dist/
+
+godot/.godot/
