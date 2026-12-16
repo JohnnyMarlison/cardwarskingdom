@@ -485,3 +485,51 @@ func _inspect(k: String) -> void:
 		"В колоде %d  /  В коллекции %d" % [draft.count(k), model.p.owned.get(k, 0)], 576, 465, 600
 	)
 	_btn("К колоде", 576, 534, 270, collection, true)
+
+
+func results(
+	chapter: int, won: bool, rounds: int, old_xp: int, first: bool, reward: String
+) -> void:
+	var title := "Победа" if won else "Поражение"
+	if won and chapter == 7:
+		title = "Чемпион долины"
+	reset(title, campaign)
+	_box(94, 130, 1090, 465, Color("392934"))
+	_label(
+		"%02d   /   %s     •     %d раундов" % [chapter + 1, db.stages[chapter][0], rounds],
+		149,
+		181,
+		810,
+		26,
+		GOLD
+	)
+	_label(reward, 149, 255, 980, 19)
+	var xp := int(model.p.xp)
+	var bar := ProgressBar.new()
+	bar.position = Vector2(151, 361)
+	bar.size = Vector2(524, 30)
+	bar.value = old_xp % 100
+	screen.add_child(bar)
+	var fill := bar.create_tween()
+	if xp / 100 > old_xp / 100:
+		fill.tween_property(bar, "value", 100, 0.45)
+		fill.tween_property(bar, "value", 0, 0)
+		_label("Новый уровень!   +10 эха", 151, 412, 510, 21, MINT)
+	fill.tween_property(bar, "value", xp % 100, 0.45)
+	_label("Опыт   •   Уровень %d" % (1 + xp / 100), 151, 317, 515, 18)
+	if first and won:
+		_miniature(db.stages[chapter][3], Vector2(777, 301), 1.46)
+	_btn("На карту", 150, 507, 261, campaign, true)
+	_btn("Сыграть ещё", 439, 507, 261, begin.bind(chapter, false))
+	if chapter == 7 and won:
+		_btn("Титры", 777, 507, 252, _credits)
+	if model.dirty:
+		message.text = "Сохранение не удалось"
+
+
+func _credits() -> void:
+	reset("Конец путешествия", campaign)
+	_label("Долина четырёх троп", 319, 192, 780, 44, GOLD)
+	_label("Проект JohnnyMarlison   /   Godot 4.4.1", 321, 298, 760, 24)
+	_label("Спасибо за прохождение!", 321, 379, 750, 27, MINT)
+	_btn("Вернуться в долину", 321, 490, 395, campaign, true)

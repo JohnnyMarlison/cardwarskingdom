@@ -278,17 +278,12 @@ func refresh() -> void:
 		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
 	if game.winner != -1 and not recorded and not checking and not practice:
 		recorded = true
+		var old_xp := int(model.p.xp)
+		var first: bool = game.chapter == model.p.stage
 		var result := model.finish(game.chapter, game.winner == 0, game.turn)
-		hud.text = (
-			"Чемпион долины • Спасибо за игру!"
-			if game.chapter == 7 and game.winner == 0
-			else result
-		)
-		hint.text = (
-			result + "   •   Esc — карта"
-			if not model.dirty
-			else "Запись не удалась. Esc → повторить запись."
-		)
+		panel.hide()
+		marker.visible = false
+		hub.results(game.chapter, game.winner == 0, game.turn, old_xp, first, result)
 
 
 func command(kind: String, i: int, j: int) -> void:
@@ -460,6 +455,9 @@ func check_duel() -> void:
 	hub._purchase_pack()
 	if model.p.gold != 0:
 		push_error("Pack price")
+	hub.results(0, false, 7, 0, true, "Поражение")
+	hub.results(7, true, 25, 0, true, "Победа")
+	hub._credits()
 	hub.begin(0, true)
 	for cmd in LESSON:
 		command(cmd[0], cmd[1], cmd[2])
