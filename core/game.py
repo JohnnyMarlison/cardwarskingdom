@@ -1,4 +1,5 @@
 import json, random
+from .combat import resolve
 from pathlib import Path
 from collections import Counter
 from dataclasses import dataclass
@@ -126,6 +127,8 @@ class Battle:
         self.rush = False
         for side, hp in zip(self.s, config[:2]):
             side.hp = side.cap = hp
+        for side in self.s:
+            side.forts = [0, 0, 0, 6 if level >= 5 else 0]
         self.round = 0
         self.land = [0] * 4 if level == 1 else list(range(4))
         self.win = None
@@ -148,6 +151,9 @@ class Battle:
 
     def breach(self, victim):
         if self.pressure < 2:
+            self.log.append(
+                ("Вы" if victim is self.s[0] else "Враг") + " • чемпион −1 HP"
+            )
             self.pressure += 1
             victim.hp = max(0, victim.hp - 1)
 
@@ -304,7 +310,7 @@ class Battle:
                 elif k in ("SP09", "F06"):
                     for lane, u in enumerate(a.row):
                         if u and (k == "F06" or u.k[0] == "C"):
-                            self.strike(lane)
+                            self.strike(lane, safe=k == "F06")
                 a.bin.append(k)
                 if k.startswith("SP"):
                     a.meter += 1
@@ -371,6 +377,8 @@ class Battle:
                         x.atk += 1
                     else:
                         x.heal(3)
+                elif k == "C03" and b.forts[j]:
+                    self.siege(b, j, self.power(p, i) * 3)
                 elif k == "C02" and not x:
                     a.row[i], a.row[j] = None, u
                     self.terrain(j)
@@ -406,23 +414,42 @@ class Battle:
         self.clean()
         return True
 
-    def strike(self, i):
+    def siege(self, side, lane, power):
+        loss = min(side.forts[lane], power)
+        side.forts[lane] -= loss
+        self.log.append(f"Башня {lane+1}: −{loss} HP")
+        if not side.forts[lane]:
+            self.log.append("Башня разрушена")
+            self.breach(side)
+
+    def strike(self, i, safe=False):
         p = self.turn
         a, b = self.s[p], self.s[1 - p]
         u = a.row[i]
         v = b.row[i]
         if u.k == "I03":
             return
-        if u.k != "B04":
+        if u.k not in ("B04", "I02"):
             v = next((t for t in b.units() if t.k in ("C05", "I03") and t.hp > 0), v)
         damage = 1
         if v:
-            damage = 0 if v.shield else min(max(0, v.hp), self.power(p, i))
-            v.hit(self.power(p, i))
+            if v.hp <= 0:
+                return
+            impact = resolve(u, v, self.power(p, i), self.r, safe)
+            damage = impact.damage
+            self.log.append(
+                f"{cards[v.k]['name']}: −{damage} HP"
+                + (" • крит" if impact.critical else "")
+            )
+            if impact.counter:
+                self.log.append("Ответ: −1 HP")
             if u.k == "B01":
                 v.poison = 3
             if u.k[0] == "I" and self.land[i] == 3 and self.r.random() < 0.1:
                 v.ice = True
+        elif b.forts[i]:
+            self.siege(b, i, self.power(p, i))
+            return
         else:
             self.breach(b)
         a.heal(

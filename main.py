@@ -531,6 +531,16 @@ class App:
             rect(x, 78, 214, 339, panel, 19)
             text(lands[l], x + 107, 245, 18, col, True, True)
             for p, y in [(1, 85), (0, 269)]:
+                if b.s[p].forts[j]:
+                    text(
+                        f"♜ {b.s[p].forts[j]}",
+                        x + 32 + 150 * p,
+                        245,
+                        16,
+                        gold,
+                        True,
+                        True,
+                    )
                 u = b.s[p].row[j]
                 box = rect(
                     x + 7,
