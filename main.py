@@ -1,3 +1,5 @@
+from ui.tutorial import LESSONS, training
+from ui.viewport import present, logical
 from ui.art import portrait, RARITY, Effects
 from core.economy import pack, salvage, forge, level
 import random
@@ -128,6 +130,7 @@ def scenery():
 
 class App:
     def __init__(self):
+        self.lesson = None
         self.p = read()
         self.scene = "home"
         self.note = (
@@ -190,6 +193,7 @@ class App:
             ]
         ):
             mascot(x, y, r, c, j)
+        self.button("Тренировка • 5 шагов", 805, 649, 310, lambda: self.fight(0, True))
         items = []
         if self.p:
             items = [
@@ -320,9 +324,10 @@ class App:
             56,
         )
 
-    def fight(self, i):
+    def fight(self, i, practice=False):
         self.go("battle")
-        self.b = Battle(i, self.p["hero"], self.p["deck"])
+        self.lesson = 0 if practice else None
+        self.b = training() if practice else Battle(i, self.p["hero"], self.p["deck"])
         self.effects = Effects()
         self.mode = "attack"
         self.offset = 0
@@ -565,7 +570,20 @@ class App:
     def act(self, *args):
         if self.b.turn or self.b.win is not None:
             return
+        if self.lesson is not None and args != LESSONS[self.lesson][0]:
+            self.note = "Повторите шаг. ПКМ отменяет выбор."
+            self.sel = None
+            return
         if self.b.act(*args):
+            if self.lesson is not None:
+                if self.b.turn:
+                    self.b.act("end")
+                self.lesson += 1
+                if self.lesson == len(LESSONS):
+                    self.lesson = None
+                    self.go("home")
+                    self.note = "Тренировка завершена. Вы готовы к кампании!"
+                    return
             self.sel = None
             self.note = ""
             self.offset = 0
@@ -615,7 +633,13 @@ class App:
             )
         text(info, 335, 49, 16, gold, w=590)
         self.button("Правила", 953, 12, 133, lambda: self.overlay("help"))
-        self.button("Сдаться", 1098, 12, 148, self.surrender)
+        self.button(
+            "В меню" if self.lesson is not None else "Сдаться",
+            1098,
+            12,
+            148,
+            self.surrender,
+        )
         for j, l in enumerate(b.land):
             x = 31 + 226 * j
             col = colors["CSBI"[l]]
@@ -804,6 +828,10 @@ class App:
                 "Флюп заменяет атаку. Выберите «Флюп», готового бойца с активным умением и цель.",
                 "Уничтожайте бойцов и атакуйте пустые дорожки: до 2 урона герою за ход.",
             ][min(3, b.round - 1)]
+        if self.lesson is not None:
+            _, tip, box = LESSONS[self.lesson]
+            self.hint = f"{self.lesson+1}/5   •   " + tip
+            pg.draw.rect(screen, mint, pg.Rect(box).inflate(6, 6), 3, border_radius=12)
         self.effects.draw(screen, text)
         if self.drag and self.sel:
             pg.draw.line(screen, gold, self.drag, mouse(), 3)
@@ -819,7 +847,12 @@ class App:
         self.note = ""
 
     def surrender(self):
-        self.b.win = 1
+        if self.lesson is not None:
+            self.lesson = None
+            self.go("home")
+            return
+        if self.b.win is None:
+            self.b.win = 1
 
     def update(self):
         if self.scene != "battle":
@@ -968,7 +1001,11 @@ class App:
                         return
                     if self.scene == "battle" and not self.sel and not self.b.turn:
                         self.drag = pos
+                    previous = self.scene
                     fn()
+                    if self.scene != previous:
+                        self.buttons = []
+                        self.drag = None
                     if self.sound and beep:
                         beep.play()
                     break
@@ -983,8 +1020,7 @@ class App:
 
 
 def mouse(pos=None):
-    x, y = pos or pg.mouse.get_pos()
-    return int(x * W / window.get_width()), int(y * H / window.get_height())
+    return logical(pos or pg.mouse.get_pos(), window.get_size())
 
 
 def init():
@@ -1020,6 +1056,6 @@ if __name__ == "__main__":
         app.draw()
         for e in pg.event.get():
             app.event(e)
-        pg.transform.scale(screen, window.get_size(), window)
+        present(screen, window)
         pg.display.flip()
         clock.tick(60)

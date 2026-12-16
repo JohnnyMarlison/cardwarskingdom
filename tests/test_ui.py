@@ -111,3 +111,46 @@ def test_portraits():
         if c["hp"]:
             img = m.portrait(k, m.colors[m.faction(k)])
             assert img.get_size() == (88, 72) and img.get_bounding_rect().width > 40
+
+
+def test_training(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    m.init()
+    app = m.App()
+
+    def gesture(pos, to=None):
+        app.draw()
+        app.event(m.pg.event.Event(m.pg.MOUSEBUTTONDOWN, pos=pos, button=1))
+        app.event(m.pg.event.Event(m.pg.MOUSEBUTTONUP, pos=to or pos, button=1))
+
+    gesture((890, 670))
+    gesture((1000, 450))
+    assert app.lesson == 0
+    gesture((102, 554), (100, 300))
+    gesture((100, 300), (100, 140))
+    gesture((780, 550), (100, 300))
+    gesture((1010, 450))
+    gesture((706, 455))
+    gesture((100, 300))
+    gesture((100, 300))
+    assert (
+        app.scene == "home"
+        and app.lesson is None
+        and not (tmp_path / "save.json").exists()
+    )
+
+
+def test_viewports():
+    m.init()
+    for size in (
+        (800, 600),
+        (1280, 720),
+        (1920, 1080),
+        (1024, 768),
+        (720, 1280),
+        (1600, 700),
+    ):
+        m.present(m.screen, m.pg.Surface(size))
+        x, y = m.logical((size[0] // 2, size[1] // 2), size)
+        assert abs(x - 640) < 3 and abs(y - 360) < 3
+    assert m.logical((5, 5), (800, 600)) == (-1, -1)
