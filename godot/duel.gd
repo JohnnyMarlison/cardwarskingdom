@@ -17,6 +17,7 @@ var practice := false
 var lesson := 0
 var recorded := false
 var delay := 0.65
+var guardians := preload("res://guardians.gd").new()
 var game: Battle
 var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
@@ -72,6 +73,7 @@ func _ready() -> void:
 	camera.v_offset = -0.8
 	add_child(panel)
 	add_child(audio)
+	add_child(guardians)
 	audio.enabled = not "--check-duel" in OS.get_cmdline_user_args()
 	hud.free()
 	panel.add_child(footer)
@@ -152,6 +154,7 @@ func start_match(chapter: int, training: bool) -> void:
 	else:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
+	guardians.setup(self, game.hero, game.chapter)
 	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
 	hub.hide()
 	panel.show()
@@ -200,7 +203,7 @@ func refresh_hand() -> void:
 			"◆ %d\n%s\n%s"
 			% [c.cost, label, "%d ATK  •  %d HP" % [c.atk, c.hp] if c.hp else "Заклинание"]
 		)
-		btn.tooltip_text = c.text
+		btn.tooltip_text = c.rarity + " • " + c.text
 		btn.button_down.connect(select_card.bind(i))
 		hand.add_child(btn)
 
@@ -233,12 +236,26 @@ func select_mode(mode: String) -> void:
 
 
 func refresh() -> void:
-	render_frame(game.frame())
+	var snapshot := game.frame()
+	render_frame(snapshot)
+	guardians.update_health(snapshot.hp)
+	hud.text = (
+		"%s   %d HP       •       РАУНД %d       •       %s   %d HP"
+		% [
+			board_content.heroes[game.hero],
+			snapshot.hp[0],
+			game.turn,
+			game.data.opponent,
+			snapshot.hp[1]
+		]
+	)
 	var a: Dictionary = game.sides[0]
 	resources.text = (
 		"Энергия %d   •   Урон герою %d/2   •   Флюп %d/5   •   Карт в руке: %d"
 		% [a.energy, game.pressure, a.meter, a.hand.size()]
 	)
+	if game.rush:
+		resources.text += "   •   Рывок"
 	if game.chapter == 7:
 		resources.text += "   •   Фаза %d/3" % game.phase
 	if game.cooldown > 0 and game.hero:
@@ -355,7 +372,7 @@ func _input(event: InputEvent) -> void:
 		source = -1
 		selection = ""
 		dragging = false
-		hint.text = "Выбор отменён"
+		hint.text = LESSON[lesson][3] if practice else "Выбор отменён"
 	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and dragging:
 		dragging = false
 		var target := cell(event.position)
@@ -450,6 +467,7 @@ func check_duel() -> void:
 		or not verify.profile(board_content)
 		or not verify.walkthrough(board_content)
 		or not verify.matches(board_content, n)
+		or (n == 100 and not verify.extended(board_content))
 	):
 		push_error("Campaign checks failed")
 		get_tree().quit(1)

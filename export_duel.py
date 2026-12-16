@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from bench_decks import DECKS
 from core.catalog import balance, cards, stages, starter, heroes, faction
 from core.profile import new, recipes, prices
 
@@ -12,6 +13,7 @@ def content():
     decks = [starter(0), stages[0][4].split()]
     return {
         "cards": cards,
+        "samples": {name: keys.split() * 2 for name, keys in DECKS.items()},
         "stages": stages,
         "balance": balance,
         "heroes": heroes,

@@ -5,9 +5,9 @@ permissions:
 jobs:
   scene:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Godot 4.4.1
         run: |
           curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
@@ -34,7 +34,7 @@ jobs:
       - name: Native campaign and balance
         run: |
           trap 'head -30 duel.log | while read -r line; do echo "::error title=Godot::$line"; done' ERR
-          timeout 135 "$RUNNER_TEMP/godot" --headless --path godot --quit-after 3 -- --check-duel --balance > duel.log 2>&1
+          timeout 240 "$RUNNER_TEMP/godot" --headless --path godot --quit-after 3 -- --check-duel --balance > duel.log 2>&1
           head -100 duel.log
           grep ^BALANCE duel.log | while read -r line; do echo "::notice title=Balance::$line"; done
           grep -q CAMPAIGN_OK duel.log
@@ -52,7 +52,7 @@ jobs:
           timeout 60 "$RUNNER_TEMP/godot" --headless --main-pack dist/Duel3D.pck --quit-after 3 -- --check-duel > pack.log 2>&1
           grep -q DUEL_OK pack.log
           ! grep -q 'ERROR:' pack.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Valley-Beta-Windows
           path: dist/Duel3D.*
@@ -62,7 +62,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 4
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: Valley-Beta-Windows
       - name: Run native EXE without Python
@@ -70,3 +70,24 @@ jobs:
           $p = Start-Process -FilePath .\Duel3D.exe -ArgumentList '--headless','--log-file',"$pwd\duel.log",'--','--check-duel' -PassThru -Wait
           Get-Content duel.log
           if ($p.ExitCode -ne 0 -or !(Select-String 'DUEL_OK 50' duel.log) -or (Select-String 'ERROR:' duel.log)) { exit 1 }
+
+  visual-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+      - name: Render menu, live board and campaign under Mesa
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          trap 'head -30 visual.log | while read -r line; do echo "::error title=Mesa::$line"; done' ERR
+          timeout 100 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot --quit-after 180 -- --check-input --capture > visual.log 2>&1
+          grep -q INPUT_OK visual.log
+          if grep -q 'ERROR:' visual.log; then false; fi
+          for name in menu duel campaign; do test -s "godot/$name.png"; done
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Beta-Screens
+          path: godot/*.png

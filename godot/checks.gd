@@ -31,14 +31,14 @@ func try_skill(g: Rules) -> bool:
 	return false
 
 
-func matches(db: Dictionary, n: int) -> bool:
-	for level in 8:
+func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption := "") -> bool:
+	for level in range(7 if start_seed else 0, 8):
 		var rounds := 0
 		var totals := []
 		for h in 3:
 			var wins := 0
 			for seed_value in n:
-				var g := Rules.new(db, seed_value, level, h)
+				var g := Rules.new(db, seed_value + start_seed, level, h, deck)
 				for i in g.sides[0].hand.size():
 					if g.act("play", i, 0):
 						break
@@ -54,6 +54,8 @@ func matches(db: Dictionary, n: int) -> bool:
 			totals.append(wins)
 		print(
 			"BALANCE ",
+			caption,
+			" ",
 			level + 1,
 			" rounds ",
 			snappedf(float(rounds) / (3 * n), 0.01),
@@ -62,7 +64,7 @@ func matches(db: Dictionary, n: int) -> bool:
 			" n ",
 			n
 		)
-		if n >= 50 and totals.min() == 0:
+		if deck.is_empty() and n >= 50 and totals.min() == 0:
 			return false
 	return true
 
@@ -153,4 +155,14 @@ func walkthrough(db: Dictionary) -> bool:
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(file + suffix)
 	print("CAMPAIGN_OK 3 x 8")
+	return true
+
+
+func extended(db: Dictionary) -> bool:
+	if not matches(db, 300, 100, [], "CONTROL"):
+		return false
+	for id in db.samples:
+		var deck: Array = db.samples[id]
+		if not matches(db, 100, 100, deck, id):
+			return false
 	return true
