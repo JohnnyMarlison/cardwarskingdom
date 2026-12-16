@@ -23,6 +23,8 @@ var angle := 0.0
 var tilt := 12.0
 var garden := preload("res://garden.gd").new()
 var smoke := false
+var shared_box := BoxMesh.new()
+var shared_orb := SphereMesh.new()
 var inks: Dictionary = {}
 
 
@@ -43,14 +45,11 @@ func shape(parent: Node3D, mesh: Mesh, at: Vector3, size: Vector3, color: String
 
 
 func cube(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
-	return shape(parent, BoxMesh.new(), at, size, color)
+	return shape(parent, shared_box, at, size, color)
 
 
 func orb(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radial_segments = 16
-	mesh.rings = 8
-	return shape(parent, mesh, at, size, color)
+	return shape(parent, shared_orb, at, size, color)
 
 
 func point(lane: int, side: int) -> Vector3:
@@ -58,6 +57,8 @@ func point(lane: int, side: int) -> Vector3:
 
 
 func landscape() -> void:
+	shared_orb.radial_segments = 16
+	shared_orb.rings = 8
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

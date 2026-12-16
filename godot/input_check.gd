@@ -49,4 +49,19 @@ func run(scene) -> bool:
 	await gesture(scene, Vector2(192, 461))
 	await snapshot(scene, "campaign")
 	await gesture(scene, Vector2(147, 525))
-	return not scene.hub.visible and not scene.practice and scene.game.chapter == 0
+	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
+		return false
+	# Exercise the real settlement route on an isolated in-memory profile.
+	scene.game.winner = 0
+	scene.game.turn = 7
+	scene.refresh()
+	scene.refresh()
+	if scene.model.p.wins != 1 or scene.model.p.stage != 1:
+		return false
+	await snapshot(scene, "reward")
+	await gesture(scene, Vector2(230, 526))
+	await gesture(scene, Vector2(190, 599))
+	await snapshot(scene, "collection")
+	await gesture(scene, Vector2(445, 184))
+	await snapshot(scene, "inspect")
+	return scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50

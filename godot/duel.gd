@@ -276,7 +276,7 @@ func refresh() -> void:
 		hint.text = "Ход соперника…"
 	if practice and lesson < LESSON.size():
 		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
-	if game.winner != -1 and not recorded and not checking and not practice:
+	if game.winner != -1 and not recorded and not practice:
 		recorded = true
 		var old_xp := int(model.p.xp)
 		var first: bool = game.chapter == model.p.stage
