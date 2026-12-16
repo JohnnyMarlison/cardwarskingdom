@@ -1,0 +1,116 @@
+extends RefCounted
+const Rules = preload("res://battle.gd")
+const Save = preload("res://campaign.gd")
+
+
+func try_skill(g: Rules) -> bool:
+	if g.active or g.skill_used:
+		return false
+	var side: Dictionary = g.sides[0]
+	if g.hero == 2:
+		for key in side.hand:
+			var card: Dictionary = g.data.cards[key]
+			if (
+				card.hp
+				and null in side.row
+				and side.energy < card.cost
+				and card.cost <= side.energy + 2
+			):
+				return g.act("hero")
+		return false
+	for unit in g.units(0):
+		var target = g.sides[1].row[unit.lane]
+		if unit.tired or not target or target.shield:
+			continue
+		if g.hero == 1 and unit.suit != "C":
+			continue
+		var gap: int = target.hp - g.power(unit)
+		if gap > 0 and gap <= 2 + g.hero:
+			return g.act("hero", 0, unit.lane)
+	return false
+
+
+func matches(db: Dictionary, n: int) -> bool:
+	for level in 8:
+		var rounds := 0
+		var totals := []
+		for h in 3:
+			var wins := 0
+			for seed_value in n:
+				var g := Rules.new(db, seed_value, level, h)
+				for i in g.sides[0].hand.size():
+					if g.act("play", i, 0):
+						break
+				for step in 800:
+					if g.winner != -1:
+						break
+					if not try_skill(g):
+						g.bot()
+				if g.winner == -1 or (level == 7 and g.turn < 21):
+					return false
+				rounds += g.turn
+				wins += int(g.winner == 0)
+			totals.append(wins)
+		print(
+			"BALANCE ",
+			level + 1,
+			" rounds ",
+			snappedf(float(rounds) / (3 * n), 0.01),
+			" wins ",
+			totals,
+			" n ",
+			n
+		)
+		if n >= 50 and totals.min() == 0:
+			return false
+	return true
+
+
+func cards(db: Dictionary) -> bool:
+	for key in db.cards:
+		var g := Rules.new(db, 55, 7)
+		var a: Dictionary = g.sides[0]
+		a.hand = ["C02"]
+		if not g.act("play", 0, 0):
+			return false
+		a.hand = [key]
+		a.energy = 10
+		g.sides[1].row[0] = g.sides[1].row[2]
+		g.sides[1].row[2] = null
+		if not g.act("play", 0, 1 if db.cards[key].hp else 0):
+			push_error("Unhandled card " + key)
+			return false
+		if a.energy != 10 - db.cards[key].cost:
+			return false
+	return true
+
+
+func profile(db: Dictionary) -> bool:
+	var path := "user://check-profile.json"
+	var model := Save.new(db, path)
+	for h in 3:
+		model.start(h)
+		if not model.valid_deck(model.p.deck, model.p.owned):
+			return false
+		for i in 8:
+			if model.finish(i, true, 20).is_empty():
+				return false
+			model = Save.new(db, path)
+			if model.p.stage != i + 1 or model.p.hero != h:
+				return false
+		var gold: int = model.p.gold
+		model.pack()
+		if model.p.gold != gold - 250:
+			return false
+		var count: int = model.p.owned.S02
+		model.craft(1)
+		if model.p.owned.S02 != count + 1:
+			return false
+		model.trade("C04", "gold")
+		model.trade("C04", "gold")
+		model.trade("C04", "salvage")
+		if model.p.owned.C04 != 1 or model.dirty:
+			return false
+	for suffix in ["", ".bak"]:
+		DirAccess.remove_absolute(path + suffix)
+	return true

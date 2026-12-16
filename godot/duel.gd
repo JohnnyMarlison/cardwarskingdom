@@ -281,7 +281,7 @@ func _process(delta: float) -> void:
 	if not locked() and selection == "" and target.x >= 0 and game.turn and target != previous_cell:
 		var hovered = game.sides[target.y].row[target.x]
 		hint.text = (
-			LANDS[target.x]
+			LANDS[game.land[target.x]]
 			+ (
 				"   •   " + game.data.cards[hovered.key].text
 				if hovered
@@ -303,6 +303,16 @@ func _process(delta: float) -> void:
 
 
 func check_duel() -> void:
+	var verify := preload("res://checks.gd").new()
+	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
+	if (
+		not verify.cards(board_content)
+		or not verify.profile(board_content)
+		or not verify.matches(board_content, n)
+	):
+		push_error("Campaign checks failed")
+		get_tree().quit(1)
+		return
 	for yaw in [-0.23, 0.0, 0.23]:
 		angle = yaw
 		aim()

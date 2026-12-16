@@ -28,8 +28,9 @@ jobs:
       - name: Native tutorial matches
         run: |
           trap 'head -30 duel.log | while read -r line; do echo "::error title=Godot::$line"; done' ERR
-          timeout 40 "$RUNNER_TEMP/godot" --headless --path godot -- --check-duel > duel.log 2>&1
+          timeout 135 "$RUNNER_TEMP/godot" --headless --path godot -- --check-duel --balance > duel.log 2>&1
           head -100 duel.log
+          grep ^BALANCE duel.log | while read -r line; do echo "::notice title=Balance::$line"; done
           grep -q DUEL_OK duel.log
           if grep -q 'ERROR:' duel.log; then false; fi
       - name: Export Windows demo
