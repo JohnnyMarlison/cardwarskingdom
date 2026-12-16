@@ -1,3 +1,4 @@
+from ui.art import portrait, RARITY, Effects
 from core.economy import pack, salvage, forge, level
 import random
 import pygame as pg
@@ -287,6 +288,14 @@ class App:
         pg.draw.lines(screen, gold, False, pts, 3)
         for i, (x, y) in enumerate(pts):
             locked = i > p["stage"]
+            if i == p["stage"]:
+                pg.draw.circle(
+                    screen,
+                    gold,
+                    (x, y),
+                    round(51 + 4 * math.sin(pg.time.get_ticks() / 280)),
+                    3,
+                )
             dot(x, y, 43, ink)
             dot(x, y, 37, edge if locked else gold if i == p["stage"] else mint)
             text(i + 1, x, y, 27, white if locked else ink, True, True)
@@ -314,6 +323,7 @@ class App:
     def fight(self, i):
         self.go("battle")
         self.b = Battle(i, self.p["hero"], self.p["deck"])
+        self.effects = Effects()
         self.mode = "attack"
         self.offset = 0
         self.next = 0
@@ -588,6 +598,7 @@ class App:
 
     def board(self):
         b = self.b
+        self.effects.observe(b, self.sound)
         a, e = b.s
         rect(0, 0, W, H, ink, 0)
         text(stages[b.level][0] + f"    ♥ {e.hp}/{e.cap}", 32, 33, 23, red, True, w=292)
@@ -639,7 +650,25 @@ class App:
                 if u:
                     v = cards[u.k]
                     tint = colors[faction(u.k)]
-                    mascot(x + 107, y + 59, 29, tint, int(u.k[-1]))
+                    bob = (
+                        round(2 * math.sin(pg.time.get_ticks() / 370 + j))
+                        if not u.tired
+                        else 0
+                    )
+                    effect = self.effects.active.get((p, j))
+                    if effect and effect[1] == "Ход":
+                        progress = min(1, (pg.time.get_ticks() - effect[0]) / 240)
+                        bob += round((14 if p else -14) * math.sin(math.pi * progress))
+                    screen.blit(portrait(u.k, tint), (x + 63, y + 23 + bob))
+                    for n, (on, c) in enumerate(
+                        [
+                            (u.shield, gold),
+                            (u.ice, colors["I"]),
+                            (u.poison, colors["B"]),
+                        ]
+                    ):
+                        if on:
+                            pg.draw.circle(screen, c, (x + 107, y + 59), 37 + 3 * n, 2)
                     text(v["name"], x + 107, y + 17, 16, white, True, True, 184)
                     text(
                         f"{b.power(p,j)} ATK     {u.hp} HP",
@@ -737,11 +766,12 @@ class App:
             y = 493 - 9 * sel
             col = colors[faction(k)]
             box = rect(x, y, 151, 155, panel, 15, gold if sel else col if ok else edge)
+            rect(x + 118, y + 12, 21, 6, RARITY[v["rarity"]], 3)
             dot(x + 23, y + 23, 16, col if ok else dim)
             text(v["cost"], x + 23, y + 23, 18, ink, True, True)
             text(v["name"], x + 75, y + 109, 16, white, True, True, 139)
             if v["hp"]:
-                mascot(x + 76, y + 56, 31, col, n)
+                screen.blit(portrait(k, col), (x + 32, y + 20))
                 label = f"{v['atk']} ATK   {v['hp']} HP"
             else:
                 text("✦", x + 75, y + 55, 54, col, True, True)
@@ -774,6 +804,7 @@ class App:
                 "Флюп заменяет атаку. Выберите «Флюп», готового бойца с активным умением и цель.",
                 "Уничтожайте бойцов и атакуйте пустые дорожки: до 2 урона герою за ход.",
             ][min(3, b.round - 1)]
+        self.effects.draw(screen, text)
         if self.drag and self.sel:
             pg.draw.line(screen, gold, self.drag, mouse(), 3)
             dot(*mouse(), 6, gold)

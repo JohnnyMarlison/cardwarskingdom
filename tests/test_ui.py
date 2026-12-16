@@ -103,3 +103,11 @@ def test_mouse_campaign(tmp_path, monkeypatch):
             break
         gesture(430, 460)
     assert m.App().p["stage"] == 8
+
+
+def test_portraits():
+    m.init()
+    for k, c in m.cards.items():
+        if c["hp"]:
+            img = m.portrait(k, m.colors[m.faction(k)])
+            assert img.get_size() == (88, 72) and img.get_bounding_rect().width > 40
