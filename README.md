@@ -1,6 +1,6 @@
-# Долина четырёх троп • Beta 1.0
+# Долина четырёх троп • Beta 1.2
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49922542041/artifacts/17057435922) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49922542041/artifacts/17057850270) • [Управление и проверки](docs/godot.md)
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49927981653/artifacts/17057679550) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49927981653/artifacts/17058623851) • [Управление и проверки](docs/godot.md)
 
 Распакуйте Duel3D.exe и Duel3D.pck рядом, запустите EXE и выберите «Тренировка». Python не нужен. Из исходников: открыть godot/project.godot в Godot 4.4.1 Standard и нажать F5.
 
