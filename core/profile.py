@@ -2,7 +2,7 @@ from collections import Counter
 from pathlib import Path
 import json
 from .economy import prices, buy, level
-from .game import cards, valid, starter, stages
+from .catalog import cards, valid, starter, stages
 
 recipes = [
     ("C01", "C01", 1, 100, "C02"),

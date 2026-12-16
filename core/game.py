@@ -1,55 +1,18 @@
-import json, random
-from .combat import resolve
-from pathlib import Path
-from collections import Counter
+import random
 from dataclasses import dataclass
-
-DATA = Path(__file__).resolve().parents[1] / "data"
-
-
-def load(name):
-    return json.loads((DATA / name).read_text(encoding="utf8"))
-
-
-cards = load("cards.json")
-stages = load("campaign.json")
-balance = load("balance.json")
-heroes = ["Финн", "Джейк", "BMO"]
-lands = ["Кукуруза", "Конфеты", "Болото", "Лёд"]
-
-
-def starter(h):
-    return (
-        "C02 S02 B03 I04 SP01 S05 C03 "
-        + ["N02 B01 S03", "C01 C05 S03", "I01 SP04 S04"][h]
-    ).split() * 2
-
-
-def cheap(k):
-    return cards[k]["hp"] and cards[k]["cost"] <= 3
-
-
-def faction(k):
-    if k.startswith("L"):
-        return "CSBI"[int(k[-1]) - 1]
-    if k.startswith("SP"):
-        return "NSCIBSBNCISN"[int(k[-2:]) - 1]
-    return k[0]
-
-
-def valid(deck, owned):
-    counts = Counter(faction(k) for k in deck if k in cards and faction(k) in "CSBI")
-    if len(counts) > 1 and max(counts.values()) > 8:
-        return False
-    return (
-        20 <= len(deck) <= 30
-        and all(
-            k in cards and n <= min(2, owned.get(k, 0))
-            for k, n in Counter(deck).items()
-        )
-        and sum(k.startswith("F") for k in deck) <= 1
-        and any(map(cheap, deck))
-    )
+from .catalog import (
+    cards,
+    stages,
+    balance,
+    heroes,
+    lands,
+    starter,
+    cheap,
+    faction,
+    valid,
+)
+from .combat import resolve
+from .ai import take_action
 
 
 @dataclass
@@ -65,6 +28,10 @@ class Unit:
     temp: int = 0
     bonus: int = 0
     spell_available: bool = True
+    extra_hp: int = 0
+
+    def strengthen(self, n):
+        self.atk = min(self.atk + n, cards[self.k]["atk"] + 4)
 
     def hit(self, n):
         if self.shield:
@@ -76,6 +43,8 @@ class Unit:
         self.hp = min(self.cap, self.hp + n)
 
     def grow(self, n):
+        n = min(n, 6 - self.extra_hp)
+        self.extra_hp += n
         self.hp += n
         self.cap += n
 
@@ -115,7 +84,11 @@ class Side:
 
 class Battle:
     def __init__(self, level, hero, deck, seed=None):
+        if not 0 <= level < len(stages) or not 0 <= hero < len(heroes):
+            raise ValueError("Invalid stage or hero")
         self.r = random.Random(seed)
+        factions = {faction(k) for k in deck} & set("CSBI")
+        self.specialty = next(iter(factions)) if len(factions) == 1 else None
         self.level = level
         self.hero = hero
         self.s = [Side(d, self.r) for d in (deck, stages[level][4].split())]
@@ -183,6 +156,7 @@ class Battle:
         p = self.turn
         a, b = self.s[p], self.s[1 - p]
         self.pressure = 0
+        self.extra_attack = False
         self.round += int(not p)
         a.energy = min(10, self.round)
         a.cd = max(0, a.cd - 1)
@@ -207,6 +181,16 @@ class Battle:
         self.rush = bool(
             p and self.rush_interval and self.round % self.rush_interval == 0
         )
+        if (
+            not p
+            and self.specialty
+            and (
+                self.round % 2 == 0
+                or not a.units()
+                or (self.specialty == "B" and not a.recovery)
+            )
+        ):
+            self.rush = True
         if self.level == 5:
             if self.r.randrange(2):
                 a.draw()
@@ -221,10 +205,17 @@ class Battle:
 
     def boom(self, a):
         for u in a.units():
-            u.temp += 3 * (u.k[0] == "C")
+            if u.k.startswith("C"):
+                u.temp = max(u.temp, 3)
 
     def act(self, kind, i=0, j=0):
-        if self.win != None or not 0 <= j < 4 or i < 0:
+        if (
+            self.win is not None
+            or type(i) is not int
+            or type(j) is not int
+            or not 0 <= j < 4
+            or i < 0
+        ):
             return False
         p = self.turn
         a, b = self.s[p], self.s[1 - p]
@@ -250,7 +241,7 @@ class Battle:
                 a.row[j] = Unit(
                     k, d["atk"], hp, hp, k not in ("I04", "S03"), k == "S02"
                 )
-                if self.rush:
+                if self.rush and (p or k[0] == self.specialty):
                     a.row[j].tired = False
                     self.rush = False
                     msg += " • рывок"
@@ -273,7 +264,7 @@ class Battle:
                 elif k == "SP03":
                     if x.k[0] != "C":
                         return False
-                    x.atk += 2
+                    x.strengthen(2)
                 elif k == "SP04":
                     y.ice = True
                 elif k == "SP05":
@@ -308,6 +299,9 @@ class Battle:
                         else:
                             u.shield = True
                 elif k in ("SP09", "F06"):
+                    if self.extra_attack:
+                        return False
+                    self.extra_attack = True
                     for lane, u in enumerate(a.row):
                         if u and (k == "F06" or u.k[0] == "C"):
                             self.strike(lane, safe=k == "F06")
@@ -345,8 +339,14 @@ class Battle:
                     return False
                 x.temp += 2
             elif self.hero == 1:
+                if not any(
+                    unit.k.startswith("C") and unit.temp < 3 for unit in a.units()
+                ):
+                    return False
                 self.boom(a)
             else:
+                if a.energy == 10:
+                    return False
                 a.energy = min(10, a.energy + 2)
             a.cd = 3 if self.hero else 999
             msg += heroes[self.hero]
@@ -374,7 +374,7 @@ class Battle:
             elif kind == "flip":
                 if k in ("C01", "S04") and x:
                     if k == "C01":
-                        x.atk += 1
+                        x.strengthen(1)
                     else:
                         x.heal(3)
                 elif k == "C03" and b.forts[j]:
@@ -401,10 +401,10 @@ class Battle:
                 elif k in ("S05", "C06"):
                     for v in a.units():
                         if k == "S05":
-                            v.atk += 1
+                            v.strengthen(1)
                             v.grow(1)
                         elif v.k[0] == "C":
-                            v.atk += 2
+                            v.strengthen(2)
                 else:
                     return False
             else:
@@ -459,60 +459,4 @@ class Battle:
         )
 
     def bot(self):
-        p = self.turn
-        a, b = self.s[p], self.s[1 - p]
-        for n in sorted(range(len(a.hand)), key=lambda n: -cards[a.hand[n]]["cost"]):
-            k = a.hand[n]
-            if k == "SP08":
-                continue
-
-            def priority(j):
-                target = b.row[j]
-                if not p or self.level < 2:
-                    return int(not target)
-                d = cards[k]
-                if d["hp"]:
-                    if not target:
-                        return 0
-                    if (
-                        (self.rush or k in ("S03", "I04"))
-                        and target.hp <= d["atk"]
-                        and not target.shield
-                    ):
-                        return -2
-                    return 1 if self.power(1 - p, j) >= d["hp"] else -1
-                if k in ("SP02", "SP06", "SP03", "SP11"):
-                    ally = a.row[j]
-                    return (
-                        -(ally.cap - ally.hp if k == "SP02" else ally.atk)
-                        if ally
-                        else 1
-                    )
-                return -target.atk if target else 0
-
-            for j in sorted(range(4), key=priority):
-                if p and self.level >= 2:
-                    ally, target = a.row[j], b.row[j]
-                    if k == "SP02" and ally and ally.hp == ally.cap:
-                        continue
-                    if k == "SP06" and ally and ally.shield:
-                        continue
-                    if k == "SP04" and target and (target.ice or target.k == "I03"):
-                        continue
-                    if k in ("SP09", "F02") and not any(
-                        u.k.startswith("C") for u in a.units()
-                    ):
-                        continue
-                    if k == "SP10" and not b.units():
-                        continue
-                if self.act("play", n, j):
-                    return
-        if p and self.level >= 6:
-            for j, u in enumerate(a.row):
-                if u and u.k == "C06" and self.act("flip", j, j):
-                    return
-        if not (p and self.level == 0 and self.round == 1):
-            for j in range(4):
-                if self.act("attack" if p and self.level < 2 else "drag", j, j):
-                    return
-        self.act("end")
+        take_action(self)

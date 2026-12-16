@@ -34,3 +34,44 @@ def test_progress():
     reward(p, 1, 10)
     reward(p, 0, 7)
     assert level(p) == 2 and p["echo"] == 10 and p["best"][0] == 7 and p["xp"] == 110
+
+
+def test_preserve_existing_on_replace_error(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    path = tmp_path / "save.json"
+    save(new(1), path)
+
+    def fail(*args):
+        raise OSError("disk error")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    import pytest
+
+    with pytest.raises(OSError):
+        save(new(2), path)
+    assert read(path) == new(1)
+
+
+def test_malformed_v2(tmp_path):
+    for key, value in [
+        ("xp", False),
+        ("echo", -1),
+        ("best", [1]),
+        ("deck", [{}]),
+        ("version", 3),
+    ]:
+        p = new(1)
+        p[key] = value
+        f = tmp_path / "save.json"
+        save(p, f)
+        assert read(f) is None
+
+
+def test_content_validation(monkeypatch):
+    from core import catalog
+    import pytest
+
+    monkeypatch.setattr(catalog, "balance", [[0, 1, 0]] * 8)
+    with pytest.raises(ValueError, match="tuning"):
+        catalog.validate_content()

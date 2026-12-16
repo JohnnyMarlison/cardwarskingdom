@@ -28,8 +28,8 @@ def use_skill(battle):
     return False
 
 
-def simulate(level, hero, seed, skills=True):
-    battle = Battle(level, hero, starter(hero), seed)
+def simulate(level, hero, seed, skills=True, deck=None):
+    battle = Battle(level, hero, starter(hero) if deck is None else deck, seed)
     index = next(i for i, k in enumerate(battle.s[0].hand) if cheap(k))
     battle.act("play", index, 0)
     for _ in range(800):

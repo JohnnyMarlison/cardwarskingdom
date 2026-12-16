@@ -132,6 +132,7 @@ class App:
     def __init__(self):
         self.lesson = None
         self.p = read()
+        self.unsaved = False
         self.scene = "home"
         self.note = (
             "Сохранение повреждено. Начните новую игру."
@@ -260,9 +261,17 @@ class App:
                 "Начать путь", x + 42, 507, 290, lambda h=h: self.begin(h), True
             )
 
+    def persist(self):
+        try:
+            save(self.p)
+        except OSError:
+            self.unsaved = True
+        else:
+            self.unsaved = False
+
     def begin(self, h):
         self.p = new(h)
-        save(self.p)
+        self.persist()
         self.go("map")
 
     def campaign(self):
@@ -338,7 +347,7 @@ class App:
         if not result:
             self.note = "Нужны ресурсы, открытая редкость или лишняя копия вне колоды."
             return
-        save(self.p)
+        self.persist()
         self.note = (
             "Набор: " + ", ".join(cards[c]["name"] for c in result)
             if not k
@@ -445,7 +454,7 @@ class App:
 
     def make(self, i):
         if craft(self.p, i):
-            save(self.p)
+            self.persist()
             self.note = "Создано: " + cards[recipes[i][-1]]["name"]
         else:
             self.note = "Проверьте рецепт, ресурсы и свободные копии."
@@ -497,6 +506,14 @@ class App:
             True,
         )
         self.button("Сохранить", 1030, 96, 215, self.keep, True)
+        text(
+            "Одна фракция: рывок в чётный ход или при пустом поле",
+            32,
+            636,
+            14,
+            mint,
+            w=438,
+        )
         for i, k in enumerate(keys[12 * self.page : 12 * self.page + 12]):
             x = 34 + i % 3 * 408
             y = 161 + i // 3 * 110
@@ -554,7 +571,7 @@ class App:
 
     def buy(self, k):
         if buy(self.p, k):
-            save(self.p)
+            self.persist()
             self.note = "Куплено: " + cards[k]["name"]
         else:
             self.note = "Недостаточно золота или не пройден нужный этап."
@@ -562,7 +579,7 @@ class App:
     def keep(self):
         if valid(self.draft, self.p["owned"]):
             self.p["deck"] = self.draft.copy()
-            save(self.p)
+            self.persist()
             self.go("map")
         else:
             self.note = "Нужно 20–30 карт, существо за 1–3, до 8 карт фракции в смешанной колоде и до 1 героической."
@@ -603,6 +620,8 @@ class App:
                 self.note = "Боец отдыхает до следующего хода."
             elif kind == "hero" and a.cd:
                 self.note = "Способность пока недоступна."
+            elif kind == "hero":
+                self.note = "Финн: выберите бойца. Джейк: нужна кукуруза. BMO: освободите энергию."
             elif kind == "flip":
                 self.note = "Проверьте, есть ли у бойца активный флюп, и выберите подходящую цель."
             else:
@@ -631,6 +650,8 @@ class App:
                 f"Фаза {b.phase}/3   •   Рывок каждый ход   •   Бум раз в {3 if b.phase==1 else 2} х."
                 + ("   •   Добор ×2" if b.phase == 3 else "")
             )
+        if b.specialty and not b.turn and b.rush:
+            info = "Одна фракция • первый профильный боец получит рывок"
         text(info, 335, 49, 16, gold, w=590)
         self.button("Правила", 953, 12, 133, lambda: self.overlay("help"))
         self.button(
@@ -872,7 +893,7 @@ class App:
                 )
             else:
                 self.p["losses"] += 1
-            save(self.p)
+            self.persist()
             self.go("result")
         elif b.turn and pg.time.get_ticks() >= self.next:
             b.bot()
@@ -883,9 +904,12 @@ class App:
             self.sound = not self.sound
         else:
             self.delay = 180 if self.delay == 440 else 440
-        Path("save.settings").write_text(
-            json.dumps(dict(sound=self.sound, fast=self.delay == 180))
-        )
+        try:
+            Path("save.settings").write_text(
+                json.dumps(dict(sound=self.sound, fast=self.delay == 180))
+            )
+        except OSError:
+            self.note = "Не удалось сохранить настройки."
 
     def draw(self):
         self.buttons = []
@@ -965,13 +989,25 @@ class App:
                     "08    Сила → дорожка: навык героя. Наведите курсор для описания. ПКМ — отмена.",
                     "09    Щит гасит удар. Яд: −1 HP три хода. Лёд: пропуск действия. Провокация отвлекает удары.",
                     "10    Кукуруза: +1 ATK, конфеты: +1 HP, болото: лечение, лёд: шанс заморозки для своей фракции.",
-                    "11    Победа открывает следующий бой. Повторы дают материалы и золото.",
+                    "11    Башня на четвёртой линии блокирует прямой удар. Разрушение: −1 HP герою.",
+                    "12    Одна фракция: рывок в чётный ход или без бойцов. Болото: также при исчерпанном лечении.",
+                    "13    Бонусы бойца: до +4 ATK и +6 HP постоянно. Одна массовая доп. атака за ход.",
                 ]
             ):
                 text(
-                    t, 94, 143 + 45 * i, 19, mint if i in (0, 5, 10) else white, w=1080
+                    t, 94, 132 + 39 * i, 19, mint if i in (0, 5, 10) else white, w=1080
                 )
-        if self.note or self.hint:
+        if self.unsaved:
+            self.button(
+                "Не удалось записать профиль. Проверьте права и нажмите для повтора.",
+                185,
+                666,
+                910,
+                self.persist,
+                h=42,
+                c=red,
+            )
+        elif self.note or self.hint:
             text(
                 self.note or self.hint,
                 640,
@@ -997,7 +1033,7 @@ class App:
             pos = mouse(e.pos)
             for box, fn in reversed(self.buttons):
                 if box.collidepoint(pos):
-                    if self.scene == "battle" and self.b.turn and pos[1] > 65:
+                    if self.scene == "battle" and self.b.turn and 65 < pos[1] < 666:
                         return
                     if self.scene == "battle" and not self.sel and not self.b.turn:
                         self.drag = pos

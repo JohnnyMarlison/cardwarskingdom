@@ -154,3 +154,19 @@ def test_viewports():
         x, y = m.logical((size[0] // 2, size[1] // 2), size)
         assert abs(x - 640) < 3 and abs(y - 360) < 3
     assert m.logical((5, 5), (800, 600)) == (-1, -1)
+
+
+def test_save_retry(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app = m.App()
+    original = m.save
+
+    def fail(p):
+        raise OSError("disk error")
+
+    monkeypatch.setattr(m, "save", fail)
+    app.begin(0)
+    assert app.unsaved
+    monkeypatch.setattr(m, "save", original)
+    app.persist()
+    assert not app.unsaved and m.read() == app.p

@@ -1,7 +1,7 @@
 """Collection progression. XP never modifies combat attributes."""
 
 import random
-from .game import cards
+from .catalog import cards
 
 prices = {"Common": (100, 0), "Rare": (240, 3), "Epic": (550, 6), "Legendary": (750, 8)}
 
