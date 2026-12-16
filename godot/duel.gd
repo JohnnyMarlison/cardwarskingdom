@@ -450,6 +450,9 @@ func check_duel() -> void:
 	hub._new_game(1)
 	hub.options()
 	hub.open_deck()
+	hub._inspect("C02")
+	for order in 4:
+		hub._sort()
 	for i in 8:
 		hub.scroll(1)
 	hub.lab()

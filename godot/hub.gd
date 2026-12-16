@@ -21,6 +21,7 @@ var panorama := TextureRect.new()
 var screen := Control.new()
 var settings := ConfigFile.new()
 var file := FileDialog.new()
+var order := 0
 var filter := 0
 
 
@@ -309,7 +310,8 @@ func collection() -> void:
 		236,
 		_cycle_filter
 	)
-	_label("20–30 карт, до 2 копий, до 8 на фракцию в смешанной колоде.", 310, 98, 647, 16)
+	_btn(["Каталог", "По цене", "По редкости", "По фракции"][order], 310, 91, 220, _sort)
+	_label("20–30 карт • до 2 копий • до 8 на фракцию в смеси", 552, 98, 435, 15)
 	_btn("Сохранить колоду", 1004, 91, 225, _keep, true)
 	var keys := []
 	for k in db.cards:
@@ -325,6 +327,8 @@ func collection() -> void:
 		if filter == 5 and not k.begins_with("L"):
 			continue
 		keys.append(k)
+	if order:
+		keys.sort_custom(_compare)
 	var pages := maxi(1, ceili(keys.size() / 6.0))
 	page = posmod(page, pages)
 	for i in 6:
@@ -345,7 +349,8 @@ func collection() -> void:
 			16,
 			Color(SUITS[db.factions[k]])
 		)
-		_label(c.text, 58, y + 31, 440, 14)
+		_label(c.text, 58, y + 31, 338, 14)
+		_btn("Осмотр", 401, y + 12, 96, _inspect.bind(k))
 		_btn("−", 510, y + 11, 42, _modify.bind(k, -1)).disabled = not draft.has(k)
 		_label("%d / %d" % [draft.count(k), stock], 562, y + 18, 71, 16)
 		_btn("+", 632, y + 11, 42, _modify.bind(k, 1)).disabled = (
@@ -418,3 +423,44 @@ func _combine(i: int) -> void:
 	var info := model.craft(i)
 	lab()
 	message.text = info
+
+
+func _sort() -> void:
+	order = (order + 1) % 4
+	page = 0
+	collection()
+
+
+func _compare(a: String, b: String) -> bool:
+	match order:
+		1:
+			return db.cards[a].cost < db.cards[b].cost
+		2:
+			return model.price(a)[0] > model.price(b)[0]
+		_:
+			return db.factions[a] < db.factions[b]
+
+
+func _miniature(k: String, at: Vector2, factor: float) -> void:
+	var tile := preload("res://folio.gd").new()
+	tile.configure(k, db.cards[k], Color(SUITS[db.factions[k]]), 0)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.pivot_offset = Vector2.ZERO
+	tile.position = at
+	tile.scale = Vector2.ONE * factor
+	screen.add_child(tile)
+
+
+func _inspect(k: String) -> void:
+	var c: Dictionary = db.cards[k]
+	reset("Книга коллекции", collection)
+	_miniature(k, Vector2(86, 180), 2.6)
+	_label(c.name, 576, 180, 656, 31, GOLD)
+	_label(c.rarity + "   •   Энергия %d" % c.cost, 576, 243, 636, 22, MINT)
+	var note := _label(c.text, 576, 314, 628, 21)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size.y = 122
+	_label(
+		"В колоде %d  /  В коллекции %d" % [draft.count(k), model.p.owned.get(k, 0)], 576, 465, 600
+	)
+	_btn("К колоде", 576, 534, 270, collection, true)
