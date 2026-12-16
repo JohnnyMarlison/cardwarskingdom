@@ -34,6 +34,7 @@ var previous_cell := Vector2i(-1, -1)
 var controls := []
 var flip_button: Button
 var hero_button: Button
+var meters: Array[ProgressBar] = []
 var next_ai := 0.0
 var board_content: Dictionary
 
@@ -83,6 +84,16 @@ func _ready() -> void:
 	hud.free()
 	panel.add_child(footer)
 	footer.hide()
+	for side in 2:
+		var meter := ProgressBar.new()
+		panel.add_child(meter)
+		meter.position = Vector2(26 + side * 1030, 57)
+		meter.size = Vector2(197, 13)
+		meter.show_percentage = false
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color("ff7261" if side else "56dfc8")
+		meter.add_theme_stylebox_override("fill", fill)
+		meters.append(meter)
 	hud = caption(Vector2(0, 10), 1280, 23)
 	resources = caption(Vector2(0, 49), 1280, 18)
 	resources.modulate = Color("94f4db")
@@ -225,11 +236,16 @@ func refresh() -> void:
 	var snapshot := game.frame()
 	render_frame(snapshot)
 	guardians.update_health(snapshot.hp)
+	for side in 2:
+		meters[side].max_value = game.data.hp[side]
+		meters[side].value = snapshot.hp[side]
+	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = (
-		"%s   %d HP       •       РАУНД %d       •       %s   %d HP"
+		"%s  %d HP      •      %s  %02d      •      %s  %d HP"
 		% [
 			board_content.heroes[game.hero],
 			snapshot.hp[0],
+			phase,
 			game.turn,
 			game.data.opponent,
 			snapshot.hp[1]
@@ -237,7 +253,7 @@ func refresh() -> void:
 	)
 	var a: Dictionary = game.sides[0]
 	resources.text = (
-		"Энергия %d   •   Урон герою %d/2   •   Флюп %d/5   •   Карт в руке: %d"
+		"Энергия %d   •   Урон %d/2   •   Флюп %d/5   •   Рука %d"
 		% [a.energy, game.pressure, a.meter, a.hand.size()]
 	)
 	if game.rush:
