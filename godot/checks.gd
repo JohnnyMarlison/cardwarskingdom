@@ -166,3 +166,30 @@ func extended(db: Dictionary) -> bool:
 		if not matches(db, 100, 100, deck, id):
 			return false
 	return true
+
+
+func lands(db: Dictionary) -> bool:
+	var g := Rules.new(db, 137)
+	for side in g.sides:
+		for k in side.deck:
+			if not db.cards[k].hp:
+				return false
+		for k in side.support:
+			if db.cards[k].hp:
+				return false
+	var a: Dictionary = g.sides[0]
+	g.turn = 3
+	a.energy = 5
+	g._spawn(0, "C02", 1)
+	g._spawn(1, "C02", 1)
+	var u: Dictionary = a.row[1]
+	a.hand = ["L01", "L02"]
+	if u.land != -1 or g.act("play", 0, 0) or a.energy != 5:
+		return false
+	if not g.act("play", 0, 1) or g.power(u) != u.atk + 1 or g.sides[1].row[1].land != -1:
+		return false
+	if not g.act("play", 0, 1) or g.power(u) != u.atk or a.used != ["L01"]:
+		return false
+	u.hp = 0
+	g._clean()
+	return a.used == ["L01", "L02"] and a.discard == ["C02"]

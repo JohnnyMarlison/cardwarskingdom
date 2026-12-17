@@ -40,6 +40,12 @@ func run(scene) -> bool:
 	await snapshot(scene, "showcase")
 	var from_px: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var to_px: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
+	await gesture(scene, Vector2(640, 601), to_px)
+	if scene.game.sides[0].row[0].land != -1:
+		return false
+	await gesture(scene, Vector2(640, 601), from_px)
+	if scene.game.sides[0].row[0].land != 0:
+		return false
 	await gesture(scene, from_px)
 	await snapshot(scene, "target")
 	await gesture(scene, to_px)

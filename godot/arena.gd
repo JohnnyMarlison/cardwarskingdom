@@ -164,7 +164,7 @@ func spirit(unit: Dictionary) -> Node3D:
 
 
 func render_frame(frame: Dictionary) -> void:
-	garden.sync(self, frame.get("land", [0, 1, 2, 3]), frame.get("forts", [0, 0]))
+	garden.sync(self, frame.get("land", [-1, -1, -1, -1]), frame.get("forts", [0, 0]))
 	var present := {}
 	for unit in frame.units:
 		var uid := int(unit.uid)

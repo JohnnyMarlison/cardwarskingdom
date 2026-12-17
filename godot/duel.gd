@@ -263,6 +263,10 @@ func _next_reserve() -> void:
 
 
 func refresh_hand() -> void:
+	if selection == "play":
+		selection = ""
+		source = -1
+		dragging = false
 	for node in hand.get_children():
 		hand.remove_child(node)
 		node.queue_free()
@@ -659,7 +663,8 @@ func check_duel() -> void:
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
 	if (
-		not verify.cards(board_content)
+		not verify.lands(board_content)
+		or not verify.cards(board_content)
 		or not verify.profile(board_content)
 		or not verify.walkthrough(board_content)
 		or not verify.matches(board_content, n)

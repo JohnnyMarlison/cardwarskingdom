@@ -41,6 +41,9 @@ func _draw() -> void:
 			font, center + Vector2(-22, 5), "%d HP" % u.hp, HORIZONTAL_ALIGNMENT_CENTER, 52, 13
 		)
 		var state := PackedStringArray()
+		if u.get("land", -1) >= 0:
+			var icon := preload("res://paintings.gd").find("L0%d" % (u.land + 1))
+			draw_texture_rect(icon, Rect2(center + Vector2(27, -14), Vector2(28, 28)), false)
 		if u.ice:
 			state.append("Лёд")
 		if u.poison:

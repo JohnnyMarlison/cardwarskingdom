@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/version="1.3.8-beta"
+config/version="1.4.0-beta"
 run/max_fps=60
 config/name="Долина четырёх троп"
 run/main_scene="res://duel.tscn"
