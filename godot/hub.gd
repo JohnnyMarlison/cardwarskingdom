@@ -149,7 +149,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   BETA 1.4", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   BETA 1.5", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -182,7 +182,7 @@ func options() -> void:
 		"Бойцы слева. Землю из руки дайте союзнику вместо старой. Первый призыв бесплатный.",
 		"Боец → ячейка напротив: атака. Перетащите его вверх для связанного заклинания.",
 		"Убийство или пустая линия: −1 HP герою, максимум 2 за ход. При 0 HP бой окончен.",
-		"Флюп заменяет атаку. Пять заклинаний дают бесплатную карту. ПКМ — отмена.",
+		"Флюп заменяет атаку. Пять заклинаний дают бесплатную карту. ПКМ — отмена. СКМ — осмотр.",
 		"Щит поглощает удар. Лёд пропускает действие, яд наносит 1 урон три хода.",
 		"Башня защищает четвёртую линию. При разрушении герой теряет 1 HP.",
 		"Одна фракция: рывок на чётных ходах или без бойцов. Болото — также без лечения.",
@@ -599,3 +599,60 @@ func _gallery(slot: int) -> void:
 	_btn("‹", 920, 442, 86, _gallery.bind(posmod(slot - 1, 5)))
 	_btn("›", 1023, 442, 86, _gallery.bind((slot + 1) % 5))
 	_btn("Пробный бой", 920, 515, 189, begin.bind(-1, false), true)
+
+
+func examine(board, u: Dictionary) -> void:
+	reset("Боец на поле", close_view)
+	_box(86, 142, 464, 445, Color("493657"))
+	var display := SubViewportContainer.new()
+	display.position = Vector2(90, 146)
+	screen.add_child(display)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(455, 430)
+	viewport.own_world_3d = true
+	viewport.transparent_bg = true
+	display.add_child(viewport)
+	var lens := Camera3D.new()
+	viewport.add_child(lens)
+	lens.position = Vector3(0, 2, 5)
+	lens.look_at(Vector3.UP)
+	lens.fov = 34
+	var light := DirectionalLight3D.new()
+	viewport.add_child(light)
+	light.rotation_degrees = Vector3(-40, -30, 0)
+	light.light_energy = 1.5
+	var actor := preload("res://puppet.gd").new()
+	viewport.add_child(actor)
+	actor.assemble(board, u)
+	actor.rotation.y = -0.45
+	var spin := actor.create_tween().set_loops()
+	spin.tween_property(actor, "rotation:y", 0.45, 3)
+	spin.tween_property(actor, "rotation:y", -0.45, 3)
+	_label(u.name, 600, 133, 630, 32, GOLD)
+	_label(
+		"Атака %d    •    Здоровье %d/%d" % [board.game.power(u), u.hp, u.cap],
+		600,
+		199,
+		610,
+		23,
+		MINT
+	)
+	var ability := _label(db.cards[u.key].text, 600, 251, 574, 20)
+	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ability.size.y = 90
+	if u.land >= 0:
+		var k: String = "L0%d" % (u.land + 1)
+		_miniature(k, Vector2(598, 354), 1.1)
+		_label(db.cards[k].name, 774, 383, 438, 24, GOLD)
+		var effect := _label(db.cards[k].text, 774, 435, 410, 19)
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		effect.size.y = 98
+	else:
+		_label("Земля не установлена", 600, 390, 555, 22, GOLD)
+	_btn("Вернуться в бой", 600, 592, 310, close_view, true)
+
+
+func close_view() -> void:
+	hide()
+	for child in screen.get_children():
+		child.queue_free()

@@ -53,7 +53,7 @@ func orb(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInsta
 
 
 func point(lane: int, side: int) -> Vector3:
-	return Vector3((lane - 1.5) * 2.8, 0.0, 1.65 if side == 0 else -1.65)
+	return Vector3((lane - 1.5) * 2.8, 0.0, 1.85 if side == 0 else -1.85)
 
 
 func landscape() -> void:

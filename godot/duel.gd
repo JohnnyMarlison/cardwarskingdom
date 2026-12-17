@@ -383,7 +383,7 @@ func refresh() -> void:
 		btn.disabled = locked() or game.turn == 0
 	hero_button.disabled = hero_button.disabled or game.skill_used
 	refresh_hand()
-	hint.text = "Выберите бойца и цель напротив. Перетаскивание даёт заклинание. ПКМ — отмена."
+	hint.text = "Боец → враг: атака. Перетаскивание даёт карту. ПКМ — отмена. СКМ — осмотр."
 	if game.turn == 0:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
 	if game.active == 1:
@@ -510,6 +510,17 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 
 func _input(event: InputEvent) -> void:
 	if hub.visible:
+		return
+	if (
+		event is InputEventMouseButton
+		and event.pressed
+		and event.button_index == MOUSE_BUTTON_MIDDLE
+		and not locked()
+		and not dragging
+	):
+		var spot := cell(event.position)
+		if spot.x >= 0 and game.sides[spot.y].row[spot.x]:
+			hub.examine(self, game.sides[spot.y].row[spot.x])
 		return
 	if (
 		event is InputEventMouseButton

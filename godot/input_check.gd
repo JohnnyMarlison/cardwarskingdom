@@ -46,6 +46,11 @@ func run(scene) -> bool:
 	await gesture(scene, Vector2(640, 601), from_px)
 	if scene.game.sides[0].row[0].land != 0:
 		return false
+	scene.hub.examine(scene, scene.game.sides[0].row[0])
+	await snapshot(scene, "equipped")
+	await gesture(scene, Vector2(712, 611))
+	if scene.hub.visible:
+		return false
 	await gesture(scene, from_px)
 	await snapshot(scene, "target")
 	await gesture(scene, to_px)

@@ -34,6 +34,9 @@ func _init(
 	hero = player
 	data = content.duplicate()
 	data.hp = content.balance[level].slice(0, 2)
+	# Offset the final opponent’s extra support draws without reducing minimum rounds.
+	if level == 7:
+		data.hp[0] += 4
 	data.opponent = content.stages[level][0]
 	data.decks = [
 		content.profiles[player].deck if deck.is_empty() else deck,
