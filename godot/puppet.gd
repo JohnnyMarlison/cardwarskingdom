@@ -79,7 +79,7 @@ func assemble(b, u: Dictionary) -> void:
 	blink = 1.1 + fmod(phase, 3.0)
 	expedition = u.get("expedition", false)
 	if expedition:
-		preload("res://harvest.gd").mount(self)
+		preload("res://harvest.gd").mount(self, u.get("mini", false))
 		return
 	if not expedition and key in ["C02", "S03", "I04", "B05"]:
 		featured(b)

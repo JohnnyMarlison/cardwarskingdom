@@ -30,6 +30,7 @@ const OUTER = [[300, 3000, 14], [5000, 16000, 6], [12000, 22000, 1]]
 const CENTER = [[10000, 25000, 10], [25000, 35000, 10], [35000, 55000, 3]]
 const MINES = [1, 1, 1, 1, 2, 2, 2, 2, 7, 8, 9, 10, 11, 11]
 const PASS_VALUE = 45000
+var grid := AStarGrid2D.new()
 var state: Dictionary = {}
 var pending := -1
 var file := "user://expedition4.cfg"
@@ -86,9 +87,9 @@ func start(f: int) -> void:
 		state.sites[BASE[i]] = 0
 		state.sites[GATE[i]] = 4
 		state.values[GATE[i]] = PASS_VALUE
-		state.guards[GATE[i]] = ARMY.pick_random().duplicate()
+		_guard(GATE[i], 5)
 		if i != f:
-			state.guards[BASE[i]] = ARMY[i].slice(0, 3)
+			state.guards[BASE[i]] = ARMY[i].slice(0, randi_range(2, 4))
 	for q in 5:
 		var pool := []
 		for i in W * W:
@@ -102,6 +103,7 @@ func start(f: int) -> void:
 					pool.append(i)
 		pool.shuffle()
 		_populate(q, pool)
+	_prepare_grid()
 	reveal(state.pos)
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
@@ -140,7 +142,12 @@ func _populate(q: int, pool: Array) -> void:
 func _guard(id: int, count: int) -> void:
 	var team: Array = ARMY.pick_random().duplicate()
 	team.shuffle()
-	state.guards[id] = team.slice(0, count)
+	var size := (
+		randi_range(4, 5)
+		if count == 5
+		else (randi_range(1, 2) if count == 2 else randi_range(2, 4))
+	)
+	state.guards[id] = team.slice(0, size)
 
 
 func town() -> int:
@@ -168,17 +175,27 @@ func load_game() -> void:
 		if not state.is_empty() and not state.has("rare"):
 			state.rare = [0, 0, 0, 0]
 		pending = state.get("pending", -1)
+		if not state.is_empty():
+			_prepare_grid()
 
 
-func route(a: int, b: int) -> Array:
-	var grid := AStarGrid2D.new()
+func _prepare_grid() -> void:
+	grid = AStarGrid2D.new()
 	grid.region = Rect2i(0, 0, W, W)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for i in W * W:
 		if (zone(i) == 5 and i not in GATE) or i in state.walls:
 			grid.set_point_solid(cell(i))
-	if grid.is_point_solid(cell(b)):
+	for town_id in state.towns:
+		var q := zone(town_id)
+		var dest: int = MID if q == 4 else BASE[q]
+		for step in route(town_id, dest):
+			state.roads[step] = true
+
+
+func route(a: int, b: int) -> Array:
+	if b < 0 or b >= W * W or grid.is_point_solid(cell(b)):
 		return []
 	var result := []
 	for p in grid.get_id_path(cell(a), cell(b)).slice(1):

@@ -1,13 +1,14 @@
 extends SubViewport
 ## Orthographic diorama. Stretch depth to keep projected ground squares aligned with input.
 const DEPTH = 1.25
-const PALETTE = ["9ea950", "cf8392", "497a59", "a4c9dc", "daae69", "26597a"]
+const PALETTE = ["9ea950", "cf8392", "497a59", "665a82", "daae69", "26597a"]
 const ROOFS = ["aa3830", "953572", "314d46", "346799"]
 const BARK = "593830"
 const IVORY = "ffdfa1"
 const STEEL = "495066"
 var camera := Camera3D.new()
 var batches := [[], [], [], []]
+var sentries: Dictionary = {}
 var origin := Vector3.ZERO
 
 
@@ -34,12 +35,31 @@ func _lighting(extent: Vector2) -> void:
 	add_child(sun)
 
 
-func setup(trip, extent: Vector2) -> void:
+func setup(trip, extent: Vector2, board) -> void:
 	_lighting(extent)
 	for i in trip.state.seen:
 		var c: Vector2i = trip.cell(i)
 		origin = Vector3(c.x + .5, 0, (c.y + .5) * DEPTH)
 		terrain(trip, i)
+		if i in trip.state.guards and i != trip.state.bot:
+			var key: String = trip.state.guards[i][0]
+			var unit := preload("res://puppet.gd").new()
+			add_child(unit)
+			unit.assemble(
+				board,
+				{
+					"uid": i,
+					"key": key,
+					"suit": key[0],
+					"expedition": key in preload("res://grimoire.gd").BOOK,
+					"mini": true
+				}
+			)
+			unit.set_physics_process(false)
+			unit.position = origin + Vector3(.235, .07, .42)
+			unit.rotation_degrees = Vector3(-18, -22, 0)
+			unit.scale = Vector3.ONE * .29
+			sentries[i] = unit
 	_flush()
 
 
@@ -73,6 +93,9 @@ func _flush() -> void:
 
 func frame(focus: Vector2, zoom: float) -> void:
 	camera.size = size.y / zoom
+	var bounds := Rect2(focus - Vector2(size) / (zoom * 2), Vector2(size) / zoom).grow(1)
+	for unit in sentries.values():
+		unit.visible = bounds.has_point(Vector2(unit.position.x, unit.position.z / DEPTH))
 	camera.position = Vector3(focus.x, 32, focus.y * DEPTH + 24)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -90,11 +113,20 @@ func terrain(trip, i: int) -> void:
 	var color := Color(PALETTE[q]).darkened((i * 31 % 9) * .009)
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
 	if i in s.roads or i in trip.GATE:
-		var east: bool = trip.cell(i).y == 27
-		part(0, "cfaa7c", 0, .012, 0, 1 if east else .42, .024, .48 if east else DEPTH)
-		for j in 4:
-			var t := j * .25 - .375
-			part(0, "a78367", t if east else .1, .03, .1 if east else t, .14, .03, .1)
+		part(3, "cfaa7c", 0, .012, 0, .43, .035, .5)
+		for delta in [-56, -55, -54, -1, 1, 54, 55, 56]:
+			var other: int = i + delta
+			if other not in s.roads and other not in trip.GATE and other not in s.towns:
+				continue
+			var dir: Vector2i = trip.cell(other) - trip.cell(i)
+			if dir.length_squared() > 2:
+				continue
+			if dir.x and dir.y and (i + dir.x in s.roads or i + 55 * dir.y in s.roads):
+				continue
+			for j in range(1, 4):
+				var t := j / 6.0
+				part(3, "d4b387", dir.x * t, .016, dir.y * t * DEPTH, .39, .034, .46)
+				part(0, "a37f5d", dir.x * t + .06, .036, dir.y * t * DEPTH, .11, .026, .09)
 	elif q == 0 and (i in s.walls or (i % 7 == 1 and i not in s.sites)):
 		for j in 6 if i in s.walls else 3:
 			var x: float = (j % 3 - 1) * .28
@@ -141,7 +173,7 @@ func terrain(trip, i: int) -> void:
 	if i in s.sites and (i not in s.taken or s.sites[i] < 3 or s.sites[i] >= 7):
 		landmark(s.sites[i], s, i)
 	if i in s.guards:
-		walker(.34, .38, "c53b30", .58)
+		part(3, "ad2037", .235, .039, .42, .52, .056, .48)
 	if i == s.pos or i == s.bot:
 		walker(-.14, .34, "00e7de" if i == s.pos else "ff392c", 1.0)
 
@@ -149,12 +181,34 @@ func terrain(trip, i: int) -> void:
 func landmark(k: int, s: Dictionary, i: int) -> void:
 	match k:
 		0, 4:
-			var roof: String = ROOFS[s.factions[s.towns.find(i)]] if k == 0 else "873445"
+			var faction: int = s.factions[s.towns.find(i)] if k == 0 else -1
+			var roof: String = ROOFS[faction] if k == 0 else "873445"
+			if k == 4:
+				for j in 7:
+					part(0, STEEL, (j - 3) * .12, .27, 0, .07, .54, .1)
+				for d in [-1, 1]:
+					part(0, "96352b", 0, .22 + d * .13, 0, .98, .085, .16)
+				return
+			for j in 7:
+				part(0, IVORY, (j - 3) * .12, .48, .135, .076, .13, .11)
 			part(0, "c8a077", 0, .23, -.12, .82, .46, .65)
 			for x in [-.31, .31, 0.0]:
 				var h := .86 if x == 0 else .54
 				part(3, IVORY, x, h * .5, -.2, .32, h, .32)
-				part(1, roof, x, h + .18, -.2, .43, .41, .43)
+				match faction:
+					0:
+						part(2, "ffc333", x, h + .15, -.2, .31, .5, .31)
+						for d in [-1, 1]:
+							part(1, "6c9936", x + d * .117, h + .095, -.15, .19, .33, .21)
+					1:
+						part(2, "ff90ad", x, h + .098, -.2, .42, .33, .42)
+						part(2, "c9255a", x, h + .28, -.2, .13, .15, .13)
+					2:
+						part(1, roof, x, h + .11, -.2, .53, .29, .53)
+						part(1, "8eae52", x, h + .22, -.2, .41, .19, .41)
+					3:
+						part(1, "332152", x, h + .23, -.2, .42, .52, .42)
+						part(2, "72efff", x, h + .51, -.2, .13, .19, .13)
 				part(0, STEEL, x, h - .12, -.04, .06, .14, .04)
 			part(0, BARK, 0, .15, .22, .22, .3, .06)
 		3:
@@ -163,12 +217,42 @@ func landmark(k: int, s: Dictionary, i: int) -> void:
 			part(2, "ffe276", 0, .73, 0, .13, .13, .13)
 		5:
 			part(3, STEEL, 0, .08, 0, .54, .16, .54)
-			part(1, "bc65ff", 0, .43, 0, .44, .59, .44)
+			match s.loot[i]:
+				0:
+					for j in 12:
+						part(
+							2,
+							"ffc338",
+							cos(j * TAU / 12) * .2,
+							.4 + sin(j * TAU / 12) * .2,
+							0,
+							.125,
+							.125,
+							.125
+						)
+					part(2, "df234c", 0, .65, 0, .18, .19, .18)
+				1:
+					part(3, "47cc90", 0, .31, 0, .48, .28, .48)
+					part(3, IVORY, 0, .46, 0, .31, .05, .31)
+				2:
+					part(1, "bc65ff", 0, .43, 0, .44, .59, .44)
+					for x in [-.23, .23]:
+						part(1, "eeaaff", x, .36, 0, .18, .38, .18)
+				3:
+					part(0, "365de2", 0, .36, 0, .51, .11, .54)
+					for x in [-.12, .12]:
+						part(0, IVORY, x, .45, 0, .21, .09, .47)
 		6:
 			part(0, "99432c", 0, .19, 0, .58, .38, .43)
 			for x in [-.2, .2]:
 				part(0, "ffcf49", x, .2, 0, .06, .42, .46)
 			part(0, IVORY, 0, .21, .23, .11, .11, .05)
+		1:
+			part(0, BARK, 0, .24, -.1, .72, .48, .59)
+			part(1, "bd5233", 0, .64, -.1, 1, .46, .89)
+			for j in 3:
+				part(3, "804420", -.25 + .145 * j, .12, .29, .154, .24, .154)
+				part(3, IVORY, -.25 + .145 * j, .25, .29, .126, .03, .126)
 		_:
 			part(2, "746260", 0, .13, -.1, .93, .84, .77)
 			part(0, "2c2235", 0, .18, .24, .35, .36, .14)
@@ -189,7 +273,16 @@ func landmark(k: int, s: Dictionary, i: int) -> void:
 				"ab77ed",
 				"ffb31a"
 			][k]
-			part(1, gem, 0, .64, 0, .3, .32, .3)
+			match k:
+				7:
+					part(2, gem, 0, .61, 0, .36, .38, .36)
+					part(3, STEEL, 0, .82, 0, .15, .13, .15)
+				2, 11:
+					for j in 3:
+						part(0, gem, (j - 1) * .14, .61 + .09 * (j % 2), 0, .17, .16, .28)
+				_:
+					for j in 3:
+						part(1, gem, (j - 1) * .14, .63, 0, .2, .33 + .22 * (j % 2), .23)
 	if i in s.taken:
 		part(2, "65fff4", .35, .5, .12, .15, .15, .15)
 

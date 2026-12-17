@@ -1,11 +1,12 @@
 extends Control
 signal travel(id: int)
 const Trip = preload("res://journey.gd")
-const COLORS = ["abc35a", "e3a1ad", "579781", "b6e2ed", "efc680", "31637a"]
+const COLORS = ["abc35a", "e3a1ad", "579781", "7962a0", "efc680", "31637a"]
 const ROOFS = ["b0442f", "ac377c", "395952", "467bbc"]
 const INK = Color("28283e")
 const GOLD = Color("ffda76")
 const MINI = Rect2(741, 441, 121, 121)
+var board
 var trip: Trip
 var path: Array = []
 var focus := Vector2.ZERO
@@ -19,7 +20,7 @@ var hovered := -1
 
 func center_on(id: int) -> void:
 	add_child(world)
-	world.setup(trip, size)
+	world.setup(trip, size, board)
 	add_child(inspect)
 	inspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inspect.add_theme_font_override("font", preload("res://lettering.gd").face())
@@ -81,13 +82,13 @@ func _gui_input(event: InputEvent) -> void:
 		path = trip.route(s.pos, id) if id in s.seen else []
 		tooltip_text = "Не разведано" if id not in s.seen else ""
 		if id in s.seen and id in s.sites:
-			tooltip_text = Trip.SITES[s.sites[id]]
+			tooltip_text = report(id)
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				if id in s.seen and id != s.pos:
-					travel.emit(id)
+					_request(id)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				scale_px = clampf(
 					scale_px + (6 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -6), 30, 72
@@ -95,30 +96,105 @@ func _gui_input(event: InputEvent) -> void:
 				pan(Vector2.ZERO)
 
 
+func _request(id: int) -> void:
+	var s := trip.state
+	var prev: int = s.pos
+	var left: int = s.moves
+	for step in trip.route(prev, id):
+		left -= 141 if trip.cell(prev).distance_squared_to(trip.cell(step)) == 2 else 100
+		if left < 0:
+			break
+		if step in s.guards or step == s.bot:
+			if step not in s.seen or s.army.is_empty():
+				break
+			var dialog := ConfirmationDialog.new()
+			dialog.title = "Разведка • на пути противник"
+			dialog.dialog_text = report(step) + "\n\nПогибшие бойцы покинут отряд. Вступить в бой?"
+			dialog.ok_button_text = "В бой"
+			dialog.cancel_button_text = "Отмена"
+			add_child(dialog)
+			dialog.confirmed.connect(travel.emit.bind(id))
+			dialog.canceled.connect(dialog.queue_free)
+			dialog.popup_centered()
+			return
+		prev = step
+	travel.emit(id)
+
+
 func report(id: int) -> String:
 	var s := trip.state
-	var text: String = ["Колосья", "Карамель", "Трясина", "Ледники", "Пески", "Граница"][trip.zone(
-		id
-	)]
+	var text: String = [
+		"Кукурузные поля", "Карамель", "Трясина", "Тёмная пустошь", "Пески", "Граница"
+	][trip.zone(id)]
 	if id in s.sites:
-		text = Trip.SITES[s.sites[id]]
+		var kind: int = s.sites[id]
+		text = Trip.SITES[kind]
+		if kind == 0:
+			text += " • " + Trip.REALMS[trip.faction(s.towns.find(id))]
 		if id in s.taken:
 			text += "  •  Посещено"
-		elif s.sites[id] == 5:
-			text += "\n" + Trip.RELICS[s.loot[id]]
-		elif s.sites[id] == 6:
-			text += "\nЗолото: %d" % maxi(25, roundi(s.values[id] / 50.0))
+		if kind == 0:
+			text += "\nДоход: 150 золота в день"
+		elif kind == 11:
+			text += "\nДоход: 100 золота в день"
+		elif kind in [1, 2, 7, 8, 9, 10]:
+			text += "\nДоход: +1 в день"
+		elif id not in s.taken:
+			match kind:
+				3:
+					text += "\nЗнание +1"
+				4:
+					text += "\nПроход в пески • 350 золота"
+				5:
+					var n: int = s.loot[id]
+					text += (
+						"\n%s • %s +%d"
+						% [
+							Trip.RELICS[n],
+							["Атака", "Защита", "Чары", "Знание"][n],
+							2 if s.values[id] >= 25000 else 1
+						]
+					)
+				6:
+					text += "\nЗолото: %d" % maxi(25, roundi(s.values[id] / 50.0))
 	if id == s.bot:
 		return text + "\nВражеский герой • 4–5 бойцов"
 	if id in s.guards:
+		var key: String = s.guards[id][0]
 		var count: int = s.guards[id].size()
-		text += (
-			"\nОхрана: "
-			+ ("1–2 бойца" if count <= 2 else ("2–4 бойца" if count <= 4 else "4–5 бойцов"))
+		var estimate := (
+			"1–2 бойца"
+			if count <= 2
+			else ("4–5 бойцов" if count == 5 or (count == 4 and id in Trip.GATE) else "2–4 бойца")
 		)
+		text += (
+			"\nДозорный: "
+			+ preload("res://grimoire.gd").NAMES.get(key, board.game.data.cards[key].name)
+		)
+		text += "\nОхрана: " + estimate
 	elif id in s.sites:
 		text += "\nБез охраны"
 	return text
+
+
+func _markers(start: Vector2) -> void:
+	var s := trip.state
+	for i in s.sites:
+		if i not in s.seen:
+			continue
+		var p: Vector2 = (Vector2(trip.cell(i)) + Vector2.ONE * .5 - start) * scale_px
+		if not Rect2(Vector2.ZERO, size).grow(scale_px).has_point(p):
+			continue
+		if i in s.guards or i == s.bot:
+			var at := p + Vector2(.33, .31) * scale_px
+			draw_circle(at, 9, INK)
+			draw_circle(at, 7, Color("cb2336"))
+			draw_line(at + Vector2.UP * 5, at + Vector2.DOWN, Color.WHITE, 2, true)
+			draw_circle(at + Vector2.DOWN * 4, 1.25, Color.WHITE)
+		if i in s.taken and s.sites[i] not in [3, 4, 5, 6]:
+			var at := p + Vector2(-.32, .31) * scale_px
+			draw_circle(at, 6, INK)
+			draw_circle(at, 4, Color.AQUAMARINE)
 
 
 func _draw() -> void:
@@ -142,6 +218,7 @@ func _draw() -> void:
 		draw_circle(p, 3, Color.GREEN_YELLOW if budget >= 0 else Color.SALMON)
 		if i in s.guards or i == s.bot:
 			break
+	_markers(start)
 	draw_rect(MINI, INK)
 	var unit := MINI.size.x / Trip.W
 	for i in s.seen:
@@ -149,6 +226,15 @@ func _draw() -> void:
 			Rect2(MINI.position + Vector2(trip.cell(i)) * unit, Vector2.ONE * (unit + .3)),
 			Color(COLORS[trip.zone(i)])
 		)
+	for id in s.towns + Trip.GATE:
+		if id in s.seen:
+			draw_circle(
+				MINI.position + Vector2(trip.cell(id)) * unit,
+				2.3,
+				Color.RED if id in Trip.GATE and id in s.guards else GOLD
+			)
+	if s.bot in s.seen:
+		draw_circle(MINI.position + Vector2(trip.cell(s.bot)) * unit, 3, Color.RED)
 	draw_rect(Rect2(MINI.position + start * unit, size / scale_px * unit), Color.WHITE, false, 1)
 	draw_circle(MINI.position + Vector2(trip.cell(s.pos)) * unit, 3, Color.CYAN)
 	draw_rect(MINI, GOLD, false, 2)
