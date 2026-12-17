@@ -6,7 +6,7 @@ varying vec3 local;
 void vertex(){local = VERTEX;}
 void fragment(){
     float edge = smoothstep(0.12,0.23,abs(dot(NORMAL,VIEW)));
-    float grain = fract(sin(dot(floor(local*115.0),vec3(17.2,91.7,41.1)))*4375.3);
+    float grain = 0.5;
     float fibres = sin(local.z*89.0+sin(local.x*2.6+local.z*4.0)*2.5);
     vec3 base = pigment.rgb*(0.96+grain*0.08+(timber ? fibres*0.09 : 0.0));
     ALBEDO = mix(vec3(0.069,0.036,0.048),base,edge);

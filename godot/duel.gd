@@ -49,6 +49,7 @@ var next_ai := 0.0
 var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
+var zoom_angle := 36.0
 var board_content: Dictionary
 
 
@@ -187,6 +188,8 @@ func _ready() -> void:
 	hub.launch.connect(start_match)
 	hub.preferences.connect(apply_options)
 	hub.setup(model)
+	get_viewport().size_changed.connect(fit_window)
+	fit_window()
 	if input_test:
 		var driver := preload("res://input_check.gd").new()
 		if await driver.run(self):
@@ -447,7 +450,7 @@ func command(kind: String, i: int, j: int) -> void:
 		var end := camera.unproject_position(
 			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07"] else 0)
 		)
-		fly.tween_property(tile, "position", end - tile.pivot_offset, 0.26)
+		fly.tween_property(tile, "position", end - panel.offset - tile.pivot_offset, 0.26)
 		fly.tween_property(tile, "scale", Vector2.ONE * 0.32, 0.26)
 		fly.tween_property(tile, "modulate:a", 0, 0.14).set_delay(0.15)
 		fly.chain().tween_callback(tile.queue_free)
@@ -539,9 +542,10 @@ func _input(event: InputEvent) -> void:
 		and event.pressed
 		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 	):
-		camera.fov = clampf(
-			camera.fov + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 33, 41
+		zoom_angle = clampf(
+			zoom_angle + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 33, 41
 		)
+		fit_window()
 		badges.sync(self, badges.roster)
 		return
 	if locked() or not event is InputEventMouseButton:
@@ -875,3 +879,16 @@ func _announce(title: String, enemy: bool) -> void:
 	)
 	banner_motion.tween_interval(0.38)
 	banner_motion.tween_property(banner, "modulate:a", 0.0, 0.19)
+
+
+func fit_window() -> void:
+	var area := get_viewport().get_visible_rect().size
+	var inset := (area - Vector2(1280, 720)) * 0.5
+	panel.offset = inset
+	hub.offset = inset
+	hub.village.position = -inset
+	hub.village.get_child(0).size = Vector2i(area.ceil())
+	badges.position = -inset
+	path_arrow.position = -inset
+	camera.fov = rad_to_deg(2 * atan(tan(deg_to_rad(zoom_angle) * 0.5) * area.y / 720))
+	badges.sync(self, badges.roster)

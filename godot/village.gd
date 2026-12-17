@@ -21,6 +21,7 @@ func build(b) -> void:
 	sky.background_mode = Environment.BG_COLOR
 	sky.background_color = Color("84d7ee")
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color = Color("fff2df")
 	sky.ambient_light_energy = 0.45
 	lens.environment = sky
 	var sun := DirectionalLight3D.new()
