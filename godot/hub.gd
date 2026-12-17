@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
+const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
 const GOLD = Color("ffc66b")
@@ -249,44 +250,62 @@ func _new_game(h: int) -> void:
 	campaign()
 
 
-func campaign() -> void:
+func campaign(page: int = -1) -> void:
 	reset("Путь к чемпиону", home)
 	var p := model.p
 	message.text = (
 		"Победы %d   /   Поражения %d   •   Раунды %d   •   Опыт %d/100"
 		% [p.wins, p.losses, p.rounds, int(p.xp) % 100]
 	)
-	var route := [
-		Vector2(147, 525),
-		Vector2(211, 372),
-		Vector2(479, 508),
-		Vector2(610, 417),
-		Vector2(519, 242),
-		Vector2(753, 331),
-		Vector2(1090, 390),
-		Vector2(990, 181)
-	]
-	for i in 8:
-		var pt: Vector2 = route[i]
-		var title := "%02d   %s" % [i + 1, db.stages[i][0]]
-		var stop := _btn(
-			title, int(pt.x) - 115, int(pt.y) - 22, 230, begin.bind(i, false), i == p.stage
+	panorama.texture = cover
+	_box(0, 90, 1280, 556, Color("19112acd"))
+	if page < 0:
+		page = int(p.stage >= 4)
+	var colors := ["41c7bc", "efa543", "fa91c1", "9670c5", "64bdfa", "bf87ff", "a3c956", "f37542"]
+	for n in 4:
+		var i := page * 4 + n
+		var x := 99 + n * 278
+		var poster := preload("res://poster.gd").new()
+		poster.hue = Color(colors[i])
+		poster.current = i == p.stage
+		poster.sealed = i > p.stage
+		poster.portrait = Art.find(["H2", "C04", "S04", "B04", "I05", "S01", "C06", "H1"][i])
+		poster.position = Vector2(x, 122)
+		poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		screen.add_child(poster)
+		if poster.sealed:
+			poster.modulate = Color("ada4be")
+		_label(db.stages[i][0], x, 130, 248, 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var status := (
+			"Этап %d  •  %s"
+			% [i + 1, "Пройден" if i < p.stage else ("Ваш бой" if poster.current else "Закрыт")]
 		)
-		stop.disabled = i > p.stage
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color("21212be6")
-		plate.border_color = Color("827462")
-		plate.set_border_width_all(2)
-		stop.add_theme_stylebox_override("disabled", plate)
-		stop.add_theme_color_override("font_disabled_color", Color("c6bda8"))
-		stop.tooltip_text = (
-			db.stages[i][1]
-			+ "\n"
-			+ ("Рекорд: %d" % p.best[i] if p.best[i] else "Приз: " + db.cards[db.stages[i][3]].name)
+		var banner := _label(status, x, 351, 248, 19, Color("422031"))
+		banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var prize: String = (
+			"Рекорд: %d ходов" % p.best[i]
+			if p.best[i]
+			else "Приз: " + db.cards[db.stages[i][3]].name
 		)
-		if i == p.stage:
-			_box(int(pt.x) - 64, int(pt.y) - 50, 128, 29, Color("302419"))
-			_label("В БОЙ", int(pt.x) - 25, int(pt.y) - 51, 90, 16, GOLD)
+		_label(prize, x, 400, 248, 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if poster.sealed:
+			_label("Пройди этап %d" % i, x + 93, 463, 146, 16, GOLD)
+		else:
+			var stop := _btn(
+				"В бой!" if poster.current else "Повторить",
+				x + 30,
+				454,
+				188,
+				begin.bind(i, false),
+				true
+			)
+			stop.tooltip_text = "Кукурузная колода" if i == 1 else db.stages[i][1]
+	if page:
+		_btn("‹", 20, 296, 59, campaign.bind(0))
+	else:
+		_btn("›", 1201, 296, 59, campaign.bind(1))
+	var pages := _label("%d / 2" % (page + 1), 580, 530, 120, 17, GOLD)
+	pages.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_btn("Колода и магазин", 54, 580, 350, open_deck, true)
 	_btn("Лаборатория", 423, 580, 300, lab)
 	_btn("Набор • 250 золота", 744, 580, 460, _purchase_pack)
@@ -553,7 +572,7 @@ func _gallery(slot: int) -> void:
 	var c: Dictionary = db.cards[k]
 	_box(58, 104, 513, 509, Color("342639"))
 	var portrait := TextureRect.new()
-	portrait.texture = preload("res://paintings.gd").find(k)
+	portrait.texture = Art.find(k)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.size = Vector2(454, 454)
 	portrait.position = Vector2(88, 131)
