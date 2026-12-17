@@ -144,7 +144,8 @@ func spirit(unit: Dictionary) -> Node3D:
 		stand.texture = art
 		stand.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		stand.pixel_size = 0.0038
-		stand.position.y = 1.12 if unit.key != "I04" else 1.42
+		stand.offset.y = 265
+		stand.position.y = 0.34 if unit.key == "I04" else 0.03
 		stand.flip_h = unit.side == 1
 		stand.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		body.add_child(stand)
@@ -185,9 +186,11 @@ func spirit(unit: Dictionary) -> Node3D:
 			. set_trans(Tween.TRANS_BACK)
 			. set_ease(Tween.EASE_OUT)
 		)
-		var idle := body.create_tween().set_loops()
-		idle.tween_property(body, "rotation:z", 0.045, 0.76)
-		idle.tween_property(body, "rotation:z", -0.04, 0.76)
+		var idle := body.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		if art:
+			idle.tween_interval(0.07 * (int(unit.uid) % 5) + 0.01)
+		idle.tween_property(body, "scale:x", 1.035, 0.53)
+		idle.tween_property(body, "scale:x", 1.0, 0.59)
 	return root
 
 
@@ -225,11 +228,17 @@ func render_frame(frame: Dictionary) -> void:
 				root.get_node("Body/Rig").set("swing", 1.0)
 			var actor: Node3D = root.get_node("Body")
 			var tween := actor.create_tween()
+			tween.set_trans(Tween.TRANS_SINE)
+			tween.tween_property(actor, "scale:y", 0.8, 0.09)
+			tween.parallel().tween_property(actor, "position:z", -0.14 if unit.side else 0.14, 0.09)
+			tween.tween_property(actor, "scale:y", 1.1, 0.14)
+			tween.parallel()
 			var dest := point(frame.get("impact", unit.lane), 1 - int(unit.side)) - pos
-			tween.tween_property(actor, "position:z", -dest.z * 0.06, 0.09)
+
 			tween.tween_property(actor, "position", dest * 0.84 + Vector3.UP * 0.28, 0.14)
-			tween.tween_interval(0.06)
+			tween.tween_property(actor, "scale:y", 0.9, 0.06)
 			tween.tween_property(actor, "position", Vector3.ZERO, 0.19)
+			tween.parallel().tween_property(actor, "scale:y", 1.0, 0.19).set_trans(Tween.TRANS_BACK)
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
 			var hit := root.create_tween()

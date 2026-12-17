@@ -25,6 +25,7 @@ var names: Array[Label] = []
 var game: Battle
 var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
+var badges := preload("res://formation.gd").new()
 var hand := Control.new()
 var hint: Label
 var resources: Label
@@ -85,6 +86,8 @@ func _ready() -> void:
 	camera.v_offset = -0.8
 	add_child(panel)
 	panel.add_child(path_arrow)
+	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(badges)
 	path_arrow.width = 8
 	path_arrow.default_color = Color("8143c9")
 	path_arrow.joint_mode = Line2D.LINE_JOINT_ROUND
@@ -286,6 +289,9 @@ func select_mode(mode: String) -> void:
 func refresh() -> void:
 	var snapshot := game.frame()
 	render_frame(snapshot)
+	for node in figures.values():
+		node.get_node("Stats").hide()
+	badges.sync(self, snapshot.units)
 	for side in 2:
 		if meters[side].value > snapshot.hp[side]:
 			portraits[side].scale = Vector2(1.15, 0.81)
@@ -438,6 +444,7 @@ func _input(event: InputEvent) -> void:
 		camera.fov = clampf(
 			camera.fov + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 33, 41
 		)
+		badges.sync(self, badges.roster)
 		return
 	if locked() or not event is InputEventMouseButton:
 		return
@@ -478,9 +485,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if hub.visible:
 		return
+	var old_view := camera.global_transform
 	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
 	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.23, 0.23)
 	aim()
+	if camera.global_transform != old_view:
+		badges.sync(self, badges.roster)
 	var target := cell(get_viewport().get_mouse_position())
 	if (
 		not practice
