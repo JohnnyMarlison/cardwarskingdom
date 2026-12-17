@@ -322,3 +322,38 @@ func budget(db: Dictionary) -> bool:
 		return false
 	ai.bot()
 	return ai.last_action == "play" and ai.last_card == "SP03" and ai.sides[1].meter == 1
+
+
+func roads(db: Dictionary) -> bool:
+	var trip := preload("res://journey.gd").new()
+	trip.file = ""
+	for q in 4:
+		trip.start(q)
+		var base := 6 * q
+		trip.move(base + 1)
+		trip.move(base)
+		trip.move(base + 2)
+		trip.move(base)
+		trip.rest()
+		for i in 3:
+			trip.build()
+			trip.hire(i + 2)
+		if trip.state.army.size() != 5:
+			return false
+		for step in [1, 3, 4]:
+			trip.move(base + step)
+		if trip.pending != base + 4:
+			return false
+		var battle = trip.encounter(db)
+		if battle.sides[0].roster.size() != 5 or battle.sides[1].roster.size() != 3:
+			return false
+		trip.resolve(true)
+		trip.move(base + 5)
+		trip.rest()
+		trip.move(24)
+		if trip.pending != 24:
+			return false
+		trip.resolve(true)
+		if trip.state.pos != 24 or trip.state.traits[q] < 2:
+			return false
+	return true

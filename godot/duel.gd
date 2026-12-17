@@ -457,6 +457,7 @@ func refresh() -> void:
 		recorded = true
 		if hub.trip.pending >= 0:
 			panel.hide()
+			guide.clear()
 			hub.trip.resolve(game.winner == 0)
 			hub._world()
 			return
@@ -805,7 +806,9 @@ func check_duel() -> void:
 	practice = false
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
-	for test in ["budget", "elimination", "cycles", "targeting", "lands", "cards", "profile"]:
+	for test in [
+		"roads", "budget", "elimination", "cycles", "targeting", "lands", "cards", "profile"
+	]:
 		if not verify.call(test, board_content):
 			push_error("Campaign check failed: " + test)
 			get_tree().quit(1)

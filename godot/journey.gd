@@ -22,7 +22,7 @@ func start(f: int) -> void:
 		"pos": 6 * f,
 		"day": 1,
 		"moves": 4,
-		"gold": 850,
+		"gold": 900,
 		"wood": 2,
 		"ore": 2,
 		"army": ARMY[f].slice(0, 2),
