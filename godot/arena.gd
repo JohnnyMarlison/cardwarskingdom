@@ -124,7 +124,6 @@ func spirit(unit: Dictionary) -> Node3D:
 	root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(root)
 	root.position = point(int(unit.lane), int(unit.side))
-	var hue: String = COLORS[unit.suit]
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = shared_orb
 	shadow.scale = Vector3(1.42, 0.015, 0.68)
@@ -138,36 +137,11 @@ func spirit(unit: Dictionary) -> Node3D:
 	var body := Node3D.new()
 	body.name = "Body"
 	root.add_child(body)
-	var art := preload("res://paintings.gd").find(unit.get("key", ""))
-	if art:
-		var stand := Sprite3D.new()
-		stand.texture = art
-		stand.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		stand.pixel_size = 0.0038
-		stand.offset.y = 265
-		stand.position.y = 0.34 if unit.key == "I04" else 0.03
-		stand.flip_h = unit.side == 1
-		stand.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		body.add_child(stand)
-		if not smoke:
-			var breathe := stand.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-			breathe.tween_property(stand, "scale:y", 1.06, 0.52)
-			breathe.tween_property(stand, "scale:y", 0.98, 0.58)
-	else:
-		body.rotation.y = 0.28 if unit.side == 0 else -0.28
-		if unit.get("key", "") in ["C03", "C06", "I03", "S02", "S01"]:
-			cube(body, Vector3.UP * 0.87, Vector3(1.28, 1.13, 0.96), hue)
-		else:
-			orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
-		orb(body, Vector3(0, 0.94, 0.37), Vector3(1.09, 0.82, 0.63), "162841")
-		for s in [-1, 1]:
-			orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
-			var ear := orb(body, Vector3(s * 0.38, 1.38, 0), Vector3(0.3, 0.65, 0.3), hue)
-			ear.rotation.z = -s * 0.55
-		var rig := preload("res://puppet.gd").new()
-		rig.name = "Rig"
-		body.add_child(rig)
-		rig.assemble(self, body, unit, hue)
+	body.rotation.y = PI if unit.side == 0 else 0.0
+	var rig := preload("res://puppet.gd").new()
+	rig.name = "Rig"
+	body.add_child(rig)
+	rig.assemble(self, unit)
 	var label := Label3D.new()
 	label.name = "Stats"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -186,11 +160,6 @@ func spirit(unit: Dictionary) -> Node3D:
 			. set_trans(Tween.TRANS_BACK)
 			. set_ease(Tween.EASE_OUT)
 		)
-		var idle := body.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-		if art:
-			idle.tween_interval(0.07 * (int(unit.uid) % 5) + 0.01)
-		idle.tween_property(body, "scale:x", 1.035, 0.53)
-		idle.tween_property(body, "scale:x", 1.0, 0.59)
 	return root
 
 
@@ -205,6 +174,9 @@ func render_frame(frame: Dictionary) -> void:
 		var root: Node3D = figures[uid]
 		var stats: Label3D = root.get_node("Stats")
 		var resting: bool = unit.get("tired", false)
+		var rig = root.get_node("Body/Rig")
+		rig.frozen = bool(unit.ice)
+		rig.tired = resting
 		var tags := PackedStringArray()
 		if unit.shield:
 			tags.append("Щит")
@@ -235,12 +207,15 @@ func render_frame(frame: Dictionary) -> void:
 			tween.parallel()
 			var dest := point(frame.get("impact", unit.lane), 1 - int(unit.side)) - pos
 
+			rig.heading = atan2(dest.x, dest.z) - (PI if unit.side == 0 else 0.0)
+			rig.heading = wrapf(rig.heading, -PI, PI)
 			tween.tween_property(actor, "position", dest * 0.84 + Vector3.UP * 0.28, 0.14)
 			tween.tween_property(actor, "scale:y", 0.9, 0.06)
 			tween.tween_property(actor, "position", Vector3.ZERO, 0.19)
 			tween.parallel().tween_property(actor, "scale:y", 1.0, 0.19).set_trans(Tween.TRANS_BACK)
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
+			rig.velocity -= 4.5 / rig.mass
 			var hit := root.create_tween()
 			hit.tween_property(root.get_node("Body"), "rotation:z", 0.21, 0.11)
 			hit.tween_property(root.get_node("Body"), "rotation:z", 0, 0.23)

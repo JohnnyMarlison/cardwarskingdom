@@ -546,7 +546,35 @@ func _process(delta: float) -> void:
 		refresh()
 
 
+func check_models() -> bool:
+	var count := 0
+	for key in board_content.cards:
+		if not board_content.cards[key].hp:
+			continue
+		for side in 2:
+			var piece := spirit({"key": key, "suit": key[0], "side": side, "uid": count, "lane": 0})
+			var actor: Node3D = piece.get_node("Body")
+			var rig = actor.get_node("Rig")
+			var forward := point(0, 1 - side) - point(0, side)
+			var ok: bool = (
+				actor.basis.z.dot(forward) > 0 and rig.get_bone_count() >= 7 and rig.key == key
+			)
+			rig.velocity = -4.5 / rig.mass
+			for tick in 120:
+				rig._physics_process(1.0 / 60.0)
+			ok = ok and absf(rig.lean) < 0.01
+			piece.free()
+			if not ok:
+				return false
+			count += 1
+	return count == 48
+
+
 func check_duel() -> void:
+	if not check_models():
+		push_error("Model orientation or recoil failed")
+		get_tree().quit(1)
+		return
 	hub.heroes()
 	hub._new_game(1)
 	hub.options()
