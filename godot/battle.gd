@@ -36,6 +36,13 @@ func _init(
 	hero = player
 	data = content.duplicate()
 	data.hp = content.balance[level].slice(0, 2)
+	# Cross-lane focus fire accelerates mid-campaign eliminations.
+	if level in [2, 3, 4, 5]:
+		var delta: Vector2i = {
+			2: Vector2i(1, 1), 3: Vector2i(4, 0), 4: Vector2i(1, 3), 5: Vector2i(1, 1)
+		}[level]
+		data.hp[0] += delta.x
+		data.hp[1] += delta.y
 	# Offset the final opponent’s extra support draws without reducing minimum rounds.
 	if level == 7:
 		data.hp[0] += 4

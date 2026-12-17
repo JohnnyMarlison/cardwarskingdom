@@ -89,6 +89,8 @@ func _ready() -> void:
 	var input_test := "--check-input" in OS.get_cmdline_user_args()
 	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
+	board_content.cards.C05.text = "Провокация: перехват атаки по пустой линии"
+	board_content.cards.I03.text = "Не атакует • перехват прорыва • броня 1"
 	var effects := {
 		"SP01": "%s урона цели",
 		"SP05": "%s урона и яд",
