@@ -19,8 +19,8 @@ float patch(vec2 p) {
 void fragment() {
     float shade = patch(ground*.76) * .68 + patch(ground*4.)*.22 + patch(ground*16.)*.1;
     vec3 base = grass.rgb * mix(vec3(.54,.74,.76),vec3(1.16,1.06,.87),shade);
-    float distance_to_edge = length(ground * vec2(.125,.167));
-    float inlay = abs(distance_to_edge - .86);
-    base = mix(base,vec3(.87,.71,.31),.42*(1.-smoothstep(.003,.009,inlay)));
-    ALBEDO = base;
+    float outskirts = smoothstep(.62,1.16,length(ground*vec2(.129,.161))+.21*(shade-.5));
+    float path = smoothstep(.56,.79,shade) * (1.-smoothstep(.25,2.2,abs(abs(ground.y)-2.83)));
+    base = mix(base,vec3(.43,.31,.135),path*.52);
+    ALBEDO = mix(base, base*vec3(.45,.65,.72),outskirts);
 }

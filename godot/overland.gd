@@ -107,12 +107,66 @@ func part(kind: int, hue, x, y, z, w, h, d) -> void:
 	)
 
 
+func _border(p: Vector2i, gate: bool) -> void:
+	var horizontal := absi(p.x) == 11
+	var along := p.y if horizontal else p.x
+	if absi(p.x) > 11 or absi(p.y) > 11:
+		var h := .54 + .31 * sin(p.x * .78 + p.y * .53) + .21 * cos(p.y * 1.73)
+		h = maxf(.34, h)
+		part(1, "544c62", -.11, h * .45, .06, 1.12, h, 1.24)
+		part(1, "918598", .19, h * .58, -.14, .83, h * 1.16, .94)
+		if h > .64:
+			part(1, "fff5e2", .19, h * .999, -.14, .26, h * .36, .294)
+		part(2, "68606e", .32, .1, .32, .35, .36, .36)
+		return
+	# The four channels meet at the corners of the central island.
+	if absi(along) < 11:
+		for side in [-1, 1]:
+			var shore := float(side) * .462
+			part(
+				0,
+				"8a775f",
+				shore if horizontal else 0,
+				.015,
+				0 if horizontal else shore * DEPTH,
+				.095 if horizontal else 1,
+				.065,
+				DEPTH if horizontal else .12
+			)
+	if gate:
+		for j in range(-3, 4):
+			var t := j * .15
+			part(
+				0,
+				"b17547" if j % 2 else "d89358",
+				t if horizontal else 0,
+				.052,
+				0 if horizontal else t * DEPTH,
+				.139 if horizontal else .63,
+				.083,
+				.79 if horizontal else .171
+			)
+		for j in [-1, 1]:
+			for k in [-1, 1]:
+				part(3, BARK, j * .31, .127, k * .39, .089, .284, .089)
+		return
+	for j in 3:
+		var x := .25 * sin(along * 2.37 + j * 4.22)
+		part(2, "61bfc4" if j % 2 else "88ded9", x, .013, (j - 1) * .32, .22, .021, .048)
+
+
 func terrain(trip, i: int) -> void:
 	var s: Dictionary = trip.state
 	var q: int = trip.zone(i)
-	var color := Color(PALETTE[q]).darkened((i * 31 % 9) * .009)
+	var p: Vector2i = trip.cell(i) - trip.cell(trip.MID)
+	var wash := .105 + .055 * sin(p.x * .56 + p.y * .8) + .04 * cos(p.y * 1.45 - p.x * .45)
+	var color := Color(PALETTE[q]).darkened(wash)
+	if q == 5 and maxi(absi(p.x), absi(p.y)) > 11:
+		color = Color("514c57")
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
-	if i in s.roads or i in trip.GATE:
+	if q == 5:
+		_border(p, i in trip.GATE)
+	elif i in s.roads:
 		part(3, "cfaa7c", 0, .012, 0, .43, .035, .5)
 		for delta in [-56, -55, -54, -1, 1, 54, 55, 56]:
 			var other: int = i + delta
@@ -139,25 +193,21 @@ func terrain(trip, i: int) -> void:
 	elif i in s.walls:
 		for j in 3:
 			var x := j * .29 - .29
-			var z := .19 if j == 1 else -.14
+			var z := (.19 if j == 1 else -.14) + .09 * sin(i + j)
+			var crown := .82 + .18 * cos(i * 1.32 + j * 2.75)
 			part(3, BARK, x, .2, z, .09, .4, .09)
 			for k in 3:
 				part(
 					1,
 					["4d7427", "ba386f", "114936", "487784", "9d5b28"][q],
 					x,
-					.4 + .16 * k,
+					.33 + .18 * k * crown,
 					z,
-					.5 - .09 * k,
-					.5,
+					.52 - .09 * k,
+					.56 * crown,
 					.5 - .09 * k
 				)
-	elif q == 5:
-		if i % 7 < 4:
-			part(1, "71677a", 0, .45, 0, 1.12, .95, 1.2)
-			part(1, "f4ecda", 0, .83, 0, .31, .27, .34)
-		else:
-			part(2, "6baabb", 0, .01, 0, .65, .04, .09)
+
 	else:
 		for j in 5:
 			part(

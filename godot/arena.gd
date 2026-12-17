@@ -80,18 +80,11 @@ func landscape() -> void:
 	camera.size = 10.3
 	aim()
 	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.3, 65), "658448")
-	for i in 3:
-		var ground := shape(
-			self,
-			CylinderMesh.new(),
-			Vector3(0, -0.08 + i * 0.02, 0),
-			Vector3(22 - i * 3, 0.014, 16 - i * 2),
-			["78924d", "89a454", "99af5e"][i]
-		)
-		var turf := ShaderMaterial.new()
-		turf.shader = preload("res://turf.gdshader")
-		turf.set_shader_parameter("grass", Color(["668446", "89a454", "a4bd64"][i]))
-		ground.material_override = turf
+	var ground := shape(self, BoxMesh.new(), Vector3(0, -.055, 0), Vector3(28, .044, 22), "749550")
+	var turf := ShaderMaterial.new()
+	turf.shader = preload("res://turf.gdshader")
+	turf.set_shader_parameter("grass", Color("809b54"))
+	ground.material_override = turf
 	_meadow()
 	var mill := Node3D.new()
 	add_child(mill)
