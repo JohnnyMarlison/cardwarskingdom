@@ -1,6 +1,7 @@
 # gdlint: disable=max-returns
 extends RefCounted
 ## Campaign duel. No nodes, input, timers or animation dependencies.
+const SPELL_SHIFT = {"SP01": 0, "SP05": -1, "SP07": -1, "SP10": -2, "SP12": -1, "F01": 1, "F04": -1}
 const EARTH = ["L01", "L02", "L03", "L04"]
 const SPECIALS = [["F01", "F06"], ["F02", "F04"], ["F03", "F05"]]
 const LINK = {"N": "SP01", "S": "SP06", "C": "SP03", "B": "SP07", "I": "SP04"}
@@ -354,11 +355,11 @@ func _buff(u: Dictionary, n: int) -> void:
 	u.atk = mini(int(data.cards[u.key].atk) + 4, u.atk + n)
 
 
-func spell_power() -> int:
+func spell_damage(key: String) -> int:
 	var best := 0
 	for caster in units(active):
 		best = maxi(best, caster.magic)
-	return best if best else 3
+	return maxi(1, (best if best else 3) + int(SPELL_SHIFT[key]))
 
 
 func _cast(key: String, x, y, lane: int) -> bool:
@@ -368,7 +369,7 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		return false
 	match key:
 		"SP01":
-			_hit(y, spell_power())
+			_hit(y, spell_damage(key))
 		"SP02":
 			x.hp = mini(x.cap, x.hp + 4)
 		"SP03":
@@ -380,10 +381,10 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		"SP06":
 			x.shield = true
 		"SP07":
-			_hit(y, maxi(1, spell_power() - 1))
+			_hit(y, spell_damage(key))
 			_heal_hero(2)
 		"F01":
-			_hit(y, spell_power() + 1)
+			_hit(y, spell_damage(key))
 		"L01", "L02", "L03", "L04":
 			if not x or x.land == EARTH.find(key):
 				return false
@@ -391,7 +392,7 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			x.land = EARTH.find(key)
 			_terrain(lane)
 		"SP05":
-			_hit(y, maxi(1, spell_power() - 1))
+			_hit(y, spell_damage(key))
 			y.poison = 3
 		"SP08":
 			_release_land(x)
@@ -403,12 +404,12 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			var options := units(1 - active)
 			if options.is_empty():
 				return false
-			_hit(options[rng.randi_range(0, options.size() - 1)], maxi(1, spell_power() - 1))
+			_hit(options[rng.randi_range(0, options.size() - 1)], spell_damage(key))
 		"F02":
 			_boom()
 		"SP10", "F04":
 			for u in units(1 - active):
-				_hit(u, maxi(1, spell_power() - (2 if key == "SP10" else 1)))
+				_hit(u, spell_damage(key))
 				if key == "SP10":
 					u.ice = true
 		"F03", "F05":

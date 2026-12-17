@@ -17,7 +17,7 @@ var hub := preload("res://hub.gd").new()
 var model: Save
 var checking := false
 var showcase := false
-var path_arrow := Line2D.new()
+var path_arrow := preload("res://aim_path.gd").new()
 var practice := false
 var lesson := 0
 var recorded := false
@@ -89,6 +89,17 @@ func _ready() -> void:
 	var input_test := "--check-input" in OS.get_cmdline_user_args()
 	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
+	var effects := {
+		"SP01": "%s урона цели",
+		"SP05": "%s урона и яд",
+		"SP07": "%s урона, лечение 2",
+		"SP10": "%s всем и лёд",
+		"SP12": "%s случайному врагу",
+		"F01": "%s урона цели",
+		"F04": "%s всем врагам"
+	}
+	for k in effects:
+		board_content.cards[k].text = effects[k] % "Магия"
 	game = Battle.new(board_content, randi())
 	replay = {"opponent": board_content.opponent, "frames": []}
 	landscape()
@@ -99,9 +110,6 @@ func _ready() -> void:
 	panel.add_child(path_arrow)
 	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(badges)
-	path_arrow.width = 8
-	path_arrow.default_color = Color("8143c9")
-	path_arrow.joint_mode = Line2D.LINE_JOINT_ROUND
 	add_child(audio)
 	add_child(border)
 	audio.enabled = not "--check-duel" in OS.get_cmdline_user_args()
@@ -313,7 +321,7 @@ func refresh_hand() -> void:
 		for n in tray.size():
 			var i: int = tray[n]
 			var key: String = game.sides[0].hand[i]
-			var c: Dictionary = board_content.cards[key]
+			var c: Dictionary = _hand_info(key)
 			var btn := Folio.new()
 			var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
 			var spread: float = n - (tray.size() - 1) * 0.5
@@ -336,6 +344,13 @@ func refresh_hand() -> void:
 			slots[i] = btn
 
 
+func _hand_info(key: String) -> Dictionary:
+	var c: Dictionary = board_content.cards[key].duplicate()
+	if key in Battle.SPELL_SHIFT:
+		c.text = c.text.replace("Магия", str(game.spell_damage(key)))
+	return c
+
+
 func select_card(i: int) -> void:
 	if locked():
 		return
@@ -343,7 +358,7 @@ func select_card(i: int) -> void:
 	source = i
 	dragging = true
 	origin = get_viewport().get_mouse_position()
-	var c: Dictionary = game.data.cards[game.sides[0].hand[i]]
+	var c: Dictionary = _hand_info(game.sides[0].hand[i])
 	hint.text = c.name + " • " + c.text + " • Выберите цель"
 
 
@@ -386,7 +401,7 @@ func refresh() -> void:
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
 	resources.text = (
-		"Стамина %d   •   Мана %d   •   Флюп %d/5   •   Рука %d"
+		"Стамина %d  •  Мана %d  •  Флюп %d/5  •  Рука %d"
 		% [a.stamina, a.energy, a.meter, _indices(false).size()]
 	)
 	if game.rush:
@@ -629,16 +644,8 @@ func _process(delta: float) -> void:
 		)
 		var delta_px := (end_px - origin_px).normalized()
 		var tip := end_px - delta_px * 32
-		var wing := delta_px.orthogonal() * 14
-		path_arrow.points = PackedVector2Array(
-			[
-				origin_px + delta_px * 40,
-				tip,
-				tip - delta_px * 16 + wing,
-				tip,
-				tip - delta_px * 16 - wing
-			]
-		)
+		if lane == source or game.sides[1].row[lane]:
+			path_arrow.points = PackedVector2Array([origin_px + delta_px * 40, tip])
 	marker.visible = target.x >= 0 and not locked() and selection in ["play", "flip"]
 	if marker.visible:
 		marker.position = point(target.x, target.y) + Vector3.UP * 0.04
