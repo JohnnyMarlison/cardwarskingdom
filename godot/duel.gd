@@ -235,7 +235,7 @@ func _ready() -> void:
 
 
 func restart() -> void:
-	start_match(-1 if showcase else game.chapter, practice)
+	start_match(-2 if hub.trip.pending >= 0 else (-1 if showcase else game.chapter), practice)
 
 
 func apply_options(music: bool, quality: int, fast: bool) -> void:
@@ -250,7 +250,10 @@ func apply_options(music: bool, quality: int, fast: bool) -> void:
 func leave() -> void:
 	panel.hide()
 	guide.clear()
-	if practice or showcase:
+	if hub.trip.pending >= 0:
+		hub.trip.resolve(false)
+		hub._world()
+	elif practice or showcase:
 		hub.home()
 	else:
 		hub.campaign()
@@ -278,7 +281,10 @@ func start_match(chapter: int, training: bool) -> void:
 	path_arrow.clear_points()
 	lesson = 0
 	recorded = false
-	if showcase:
+	if chapter == -2:
+		game = hub.trip.encounter(board_content)
+		chapter = game.chapter
+	elif showcase:
 		game = Battle.new(board_content, 137)
 		game.turn = 4
 		game.sides[0].energy = 7
@@ -449,6 +455,11 @@ func refresh() -> void:
 		return
 	if game.winner != -1 and not recorded and not practice:
 		recorded = true
+		if hub.trip.pending >= 0:
+			panel.hide()
+			hub.trip.resolve(game.winner == 0)
+			hub._world()
+			return
 		var old_xp := int(model.p.xp)
 		var first: bool = game.chapter == model.p.stage
 		var result := model.finish(game.chapter, game.winner == 0, game.turn)

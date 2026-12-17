@@ -13,6 +13,7 @@ const MINT = Color("bbd69c")
 const SUITS = {
 	"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff", "F": "ffcd61"
 }
+var trip := preload("res://journey.gd").new()
 var model: Save
 var db: Dictionary
 var page := 0
@@ -31,6 +32,9 @@ var filter := 0
 
 func setup(profile: Save) -> void:
 	model = profile
+	if profile.path == "":
+		trip.file = ""
+	trip.load_game()
 	db = model.db
 	layer = 5
 	add_child(village)
@@ -119,7 +123,7 @@ func reset(title: String, back: Callable = Callable()) -> void:
 	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
 	message = _label("", 48, 664, 1185, 17, MINT)
 	var p := model.p
-	if not p.is_empty():
+	if not p.is_empty() and title != "Четыре дороги":
 		_label(db.heroes[p.hero], 706, 36, 106, 18)
 		var icons := preload("res://wallet.gd").new()
 		icons.position = Vector2(815, 36)
@@ -141,7 +145,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.7 RC11", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.8 alpha", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -149,6 +153,7 @@ func home() -> void:
 	_btn("Импорт профиля Alpha v2", 85, 459, 390, _confirm_import)
 	_btn("Выйти", 85, 517, 390, _quit_game)
 	message.text = "Начните с тренировки: она не влияет на профиль."
+	_btn("Путешествие   •   Четыре дороги", 636, 445, 483, _expedition, true)
 	_btn("Пробный бой   •   Кукурузная долина", 636, 503, 483, begin.bind(-1, false), true)
 	_btn("Полевой альбом   /   5 иллюстраций", 636, 561, 483, _gallery.bind(0))
 	if model.recovered:
@@ -868,3 +873,107 @@ func preview(key: String, info: Dictionary) -> void:
 	reset("Карта", close_view)
 	card_detail(key, info)
 	screen.get_child(-1).tree_exiting.connect(hide, CONNECT_ONE_SHOT)
+
+
+func _expedition() -> void:
+	if trip.state.is_empty():
+		_choose_realm()
+	else:
+		_world()
+
+
+func _choose_realm() -> void:
+	reset("Родной замок", home)
+	for i in 4:
+		var x := 63 + i * 295
+		_box(x, 155, 264, 380, Color("233246"))
+		_miniature("L0%d" % (i + 1), Vector2(x + 40, 175), 1.4)
+		_btn(trip.REALMS[i], x + 16, 465, 232, _found.bind(i), true)
+	message.text = "Выбор замка заменит старое путешествие. Кампания не изменится."
+
+
+func _found(i: int) -> void:
+	trip.start(i)
+	_world()
+
+
+func _travel(action: Callable) -> void:
+	action.call()
+	if trip.pending >= 0:
+		begin(-2, false)
+	else:
+		_world()
+
+
+func _world() -> void:
+	reset("Четыре дороги", home)
+	var s := trip.state
+	var map := preload("res://atlas.gd").new()
+	map.trip = trip
+	map.position = Vector2(14, 77)
+	screen.add_child(map)
+	for i in 25:
+		var site := Button.new()
+		site.flat = true
+		site.position = map.position + map.point(i) - Vector2.ONE * 29
+		site.size = Vector2.ONE * 58
+		site.tooltip_text = (
+			"Сокровищница" if i == 24 else trip.REALMS[floori(i / 6.0)] + " • " + trip.SITES[i % 6]
+		)
+		site.pressed.connect(_travel.bind(trip.move.bind(i)))
+		screen.add_child(site)
+	_box(900, 78, 365, 581, Color("19394a"))
+	_label(
+		"День %d   •   Ходы %d/4   •   Замки %d/4" % [s.day, s.moves, trip.castles()],
+		918,
+		92,
+		340,
+		18,
+		GOLD
+	)
+	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 918, 128, 340, 18)
+	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
+	for i in s.army.size():
+		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47)
+	if s.pos != 24 and s.pos % 6 == 0:
+		var q := floori(s.pos / 6.0)
+		var level: int = s.levels[q]
+		_label(trip.REALMS[q] + "   •   Замок %d/3" % level, 920, 302, 310, 21, GOLD)
+		if level < 3:
+			_btn(
+				["Казармы", "Башня", "Цитадель"][level] + " • 200 з. + 1 дерево + 1 руда",
+				914,
+				340,
+				335,
+				_travel.bind(trip.build)
+			)
+		for j in 2 + level:
+			var key: String = trip.ARMY[q][j]
+			var hire := _btn(
+				db.cards[key].name + (" • в строю" if key in s.army else " • 150 з."),
+				916,
+				390 + 32 * j,
+				331,
+				_travel.bind(trip.hire.bind(j))
+			)
+			hire.size.y = 30
+			hire.disabled = key in s.army or s.army.size() >= 5 or s.gold < 150
+	else:
+		var info := _label(
+			"Л — лесопилка     Р — рудник\nО — обсерватория    ! — охрана\nА — артефакт\n\nВаши артефакты:",
+			918,
+			308,
+			334,
+			18
+		)
+		info.size.y = 150
+		for q in 4:
+			if 6 * q + 5 in s.taken:
+				_label(trip.RELICS[q], 920, 442 + q * 24, 315, 17, GOLD)
+	_btn("Завершить день", 914, 551, 337, _travel.bind(trip.rest), true)
+	_btn("Новое путешествие", 914, 603, 337, _choose_realm)
+	message.text = (
+		"Победа! Все четыре замка ваши."
+		if trip.castles() == 4
+		else trip.note + "   •   Нажмите на соседнюю золотую точку."
+	)
