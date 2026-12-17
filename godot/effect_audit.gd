@@ -1,0 +1,211 @@
+# gdlint: disable=max-returns
+extends RefCounted
+const Rules = preload("res://battle.gd")
+const BOOK = Rules.Book
+
+# Fixed baseline: two allies, two foes; 4 physical, 4 magic, 10/20 HP.
+# Expected outcomes are independent of the effect implementation.
+const EXPECT = {
+	"Primal Rage": {"temp": 10, "aim": 1},
+	"Cornish Rage": {"counter": 1, "temp": 0},
+	"Cornlands": {"land": 0, "power": 5},
+	"Cripple Seeds": {"enemy.slow": 2, "enemy.land": -1},
+	"Ghost of Maize": {"enemy.shield": false, "enemy.armor": 0, "enemy.aim": 0, "enemy.counter": 0},
+	"Toxic Toughness": {"temp": 6, "toxic": 1},
+	"Frenzy Ring": {"haste": 3, "tired": false},
+	"Brazenness": {"haste": 2, "tired": false, "temp": 4, "hp": 5},
+	"Lucky Penny": {"temp": 4, "draw": 1},
+	"Lost Kung Fu Manual": {"temp": 4},
+	"Underdogs": {"temp": 4},
+	"Genie's Wish": {"temp": 2, "counter": 1},
+	"BFFs": {"temp": 2},
+	"Maize Arrow": {"aim": 1},
+	"Legion of Pops": {"temp": 4},
+	"Ring of Damage": {"hp": 8, "armor": 2, "aim": 2},
+	"Gang Up": {"aim": 1, "temp": 0},
+	"Hoe of Ro": {"enemy.hp": 36, "enemy.armor": 3, "enemy.land": -1},
+	"Homefield Advantage":
+	{"aim": 2, "haste": 2, "ally.aim": 2, "ally.haste": 2, "ally.tired": false},
+	"Wizard Rawk": {"refund": 2},
+	"Abraca Amadeus": {"enemy.hp": 36},
+	"Cave of Solitude": {"armor": 2, "magic_now": 5},
+	"Glowing Green Shot": {"armor": 2, "enemy.hp": 36},
+	"Crystal Skin": {"shield": true},
+	"Portal To Nowhere": {"reflect": 1, "draw": 1},
+	"Blue Comet": {"enemy.hp": 32},
+	"Elf Blood": {"shield": true, "enemy.hp": 36},
+	"Illusory Anchor": {"enemy.slow": 2, "enemy.weak": 2, "enemy.silence": 2},
+	"Arcane Shield": {"shield": true, "land": -1},
+	"Blood Transfusion": {"draw": 2, "shield": false},
+	"Magic Ring": {"enemy.shield": false, "enemy.weak": 2},
+	"Infant Scholar": {"wisdom": 2},
+	"Ghost Thief": {"regen": 4, "draw": 1},
+	"School House": {"armor": 5, "refund": 1, "draw": 1},
+	"Elven Bullying": {"enemy.hp": 36},
+	"Blue Eye Ring": {"draw": 1, "enemy.hp": 36},
+	"SP01": {"enemy.hp": 36},
+	"SP02": {"hp": 14},
+	"SP03": {"atk": 6},
+	"SP04": {"enemy.ice": true},
+	"SP05": {"enemy.hp": 37, "enemy.poison": 3},
+	"SP06": {"shield": true},
+	"SP07": {"hp": 12, "enemy.hp": 37},
+	"SP08": {"hp": 12, "poison": 0, "ice": false},
+	"SP09": {"enemy.hp": 36, "other.hp": 36},
+	"SP10": {"enemy.hp": 38, "other.hp": 38, "enemy.ice": true, "other.ice": true},
+	"SP11": {"hp": 13, "cap": 23},
+	"SP12": {"combined": 77},
+	"L01": {"power": 5},
+	"L02": {"cap": 21, "hp": 11},
+	"L03": {"land": 2},
+	"L04": {"land": 3},
+	"F01": {"enemy.hp": 35},
+	"F02": {"temp": 5, "ally.temp": 3},
+	"F03": {"hp": 15, "ally.hp": 15},
+	"F04": {"enemy.hp": 37, "other.hp": 37},
+	"F05": {"shield": true, "ally.shield": true},
+	"F06": {"hp": 10, "enemy.hp": 36, "other.hp": 36}
+}
+
+
+func fixture(db: Dictionary, p: int, k: String) -> Rules:
+	var g := Rules.new(db, 71)
+	g.active = p
+	g.turn = 2
+	for i in 2:
+		g._spawn(p, "C02", i)
+		g._spawn(1 - p, "C01", i)
+		var x: Dictionary = g.sides[p].row[i]
+		x.atk = 4
+		x.magic = 4
+		x.hp = 10
+		x.cap = 20
+		var y: Dictionary = g.sides[1 - p].row[i]
+		y.hp = 40
+		y.cap = 40
+	g.sides[p].hand = [k]
+	g.sides[p].energy = 9
+	return g
+
+
+func verify(db: Dictionary, p: int, k: String) -> bool:
+	var g := fixture(db, p, k)
+	var a: Dictionary = g.sides[p]
+	var x: Dictionary = a.row[0]
+	var y: Dictionary = g.sides[1 - p].row[0]
+	var z: Dictionary = g.sides[1 - p].row[1]
+	match k:
+		"Ghost of Maize", "Magic Ring":
+			y.shield = true
+			y.armor = 2
+			y.aim = 2
+			y.counter = 1
+		"Portal To Nowhere":
+			x.shield = true
+		"Arcane Shield":
+			x.land = 0
+		"Cripple Seeds", "Hoe of Ro":
+			y.land = 3
+		"SP08":
+			x.ice = true
+			x.poison = 3
+		"SP03":
+			x.atk = db.cards.C02.atk
+		"L02":
+			x.suit = "S"
+		"L03":
+			x.suit = "B"
+		"L04":
+			x.suit = "I"
+		"F02":
+			x.temp = 2
+		"F06":
+			y.counter = 1
+			y.reflect = 1
+	if not g.act("play", 0, 0):
+		return false
+	var expected: Dictionary = EXPECT[k].duplicate()
+	if k == "SP03":
+		expected.atk = db.cards.C02.atk + 2
+	if (
+		a.hand.size() != expected.get("draw", 0)
+		or a.meter != int(not k in Rules.SPECIALS[0] + Rules.SPECIALS[1])
+	):
+		return false
+	if a.energy != 9 - int(db.cards[k].cost) + int(expected.get("refund", 0)):
+		return false
+	var values: Dictionary = x.duplicate()
+	values.draw = a.hand.size()
+	values.refund = a.energy - 9 + int(db.cards[k].cost)
+	values.power = g.power(x)
+	values.magic_now = BOOK.magic(x)
+	values.combined = y.hp + z.hp
+	for field in expected:
+		var parts: String = field.get_slice(".", 0)
+		var source: Dictionary = {"enemy": y, "other": z, "ally": a.row[1]}.get(parts, values)
+		if source.get(field.get_slice(".", field.count("."))) != expected[field]:
+			push_error("Effect %s: %s expected %s" % [k, field, expected[field]])
+			return false
+	return true
+
+
+func boundaries(db: Dictionary, p: int) -> bool:
+	var g := fixture(db, p, "Elven Bullying")
+	g.sides[1 - p].row[1] = null
+	if not g.act("play") or g.sides[1 - p].row[0].hp != 32:
+		return false
+	g = fixture(db, p, "Wizard Rawk")
+	g.turn = 1
+	var snapshot := g.sides.duplicate(true)
+	if g.act("play") or snapshot != g.sides:
+		return false
+	g = fixture(db, p, "Illusory Anchor")
+	var y: Dictionary = g.sides[1 - p].row[0]
+	y.magic = 4
+	y.atk = 4
+	if not g.act("play"):
+		return false
+	for i in 3:
+		if not g.act("end"):
+			return false
+		var value := 3 if i < 2 else 4
+		if y.tired != (i < 2) or BOOK.magic(y) != value or g.power(y) != value:
+			return false
+		if not g.act("end"):
+			return false
+	g = fixture(db, p, "Cave of Solitude")
+	var x: Dictionary = g.sides[p].row[0]
+	g.sides[p].hand.append("Cave of Solitude")
+	if not g.act("play") or not g.act("play") or BOOK.magic(x) != 5:
+		return false
+	for i in 4:
+		g.act("end")
+	if BOOK.magic(x) != 4 or x.armor != 0:
+		return false
+	for hp in [7, 8]:
+		g = fixture(db, p, "Blood Transfusion")
+		x = g.sides[p].row[0]
+		x.hp = hp
+		if not g.act("play") or x.shield != (hp == 7):
+			return false
+	for spell in ["BFFs", "Gang Up"]:
+		g = fixture(db, p, spell)
+		g.sides[p].deployed = true
+		if not g.act("play") or g.sides[p].row[0].temp != (6 if spell == "BFFs" else 4):
+			return false
+	return true
+
+
+func run(db: Dictionary) -> bool:
+	for k in db.cards:
+		if not db.cards[k].hp and k not in EXPECT:
+			return false
+	for p in 2:
+		for k in EXPECT:
+			if not verify(db, p, k):
+				push_error("Effect audit failed: %s side %d" % [k, p])
+				return false
+		if not boundaries(db, p):
+			return false
+	print("EFFECTS_OK ", EXPECT.size(), " x 2")
+	return true

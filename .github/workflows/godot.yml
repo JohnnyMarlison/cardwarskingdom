@@ -40,6 +40,7 @@ jobs:
           head -100 duel.log
           grep ^BALANCE duel.log | while read -r line; do echo "::notice title=Balance::$line"; done
           grep -q CAMPAIGN_OK duel.log
+          grep -q EFFECTS_OK duel.log
           grep -q DUEL_OK duel.log
           if grep -q 'ERROR:' duel.log; then false; fi
       - name: Export Windows campaign

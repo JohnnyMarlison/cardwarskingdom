@@ -133,7 +133,7 @@ static func roster(cards: Dictionary, deck: Array) -> Array:
 
 func _reward(u: Dictionary) -> void:
 	var side: Dictionary = sides[u.side]
-	side.origins[side.hand.size()] = {"key": u.key, "magic": u.magic, "uid": u.uid}
+	side.origins[side.hand.size()] = {"key": u.key, "magic": Book.magic(u), "uid": u.uid}
 	side.hand.append(data.cards[u.key].get("book", POOLS[u.key])[u.next_card])
 	u.next_card = (u.next_card + 1) % 5
 
@@ -218,7 +218,7 @@ func units(p: int) -> Array:
 func _boom() -> void:
 	for u in units(active):
 		if u.suit == "C":
-			u.temp = maxi(u.temp, 3)
+			u.temp += 3
 
 
 func _release_land(u: Dictionary) -> void:
@@ -243,11 +243,12 @@ func _clean() -> void:
 				return
 
 
-func _hit(u: Dictionary, damage: int) -> void:
+func _hit(u: Dictionary, damage: int, magical := false, aimed := false) -> void:
 	if u.shield:
 		u.shield = false
 	else:
-		u.hp -= maxi(1, damage - int(u.get("armor", 0) > 0))
+		var protected_hit: bool = u.get("armor", 0) > 0 or (magical and u.get("wisdom", 0) > 0)
+		u.hp -= maxi(1, damage - int(protected_hit and not aimed))
 
 
 func _begin() -> void:
@@ -321,15 +322,17 @@ func strike(u: Dictionary, safe: bool = false, lane: int = -1) -> void:
 			(
 				maxi(1, power(u) - int(target.key == "I03" and not u.get("aim", 0)))
 				* (2 if critical else 1)
-			)
+			),
+			false,
+			u.get("aim", 0) > 0
 		)
 		damage = before - maxi(0, target.hp)
 		if not safe and u.key != "I02" and target.key == "S01" and target.hp > 0 and not target.ice:
 			_hit(u, 1)
-		if target.hp > 0 and target.get("counter", 0):
+		if not safe and target.hp > 0 and target.get("counter", 0):
 			_hit(u, power(target))
-		if target.hp > 0 and target.get("reflect", 0):
-			_hit(u, target.magic)
+		if not safe and target.hp > 0 and target.get("reflect", 0):
+			_hit(u, Book.magic(target), true)
 		if u.key == "B01" or u.get("toxic", 0):
 			target.poison = 3
 		if u.suit == "I" and u.land == 3 and rng.randf() < 0.1:
@@ -360,7 +363,7 @@ func spell_damage(key: String, index: int = -1, owner: int = -1) -> int:
 		return maxi(1, sides[side].origins[index].magic + SPELL_SHIFT[key])
 	var best := 0
 	for caster in units(side):
-		best = maxi(best, caster.magic)
+		best = maxi(best, Book.magic(caster))
 	return maxi(1, (best if best else 3) + int(SPELL_SHIFT[key]))
 
 
@@ -373,24 +376,27 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 		return false
 	match key:
 		"SP01":
-			_hit(y, spell_damage(key, index))
+			_hit(y, spell_damage(key, index), true)
 		"SP02":
 			x.hp = mini(x.cap, x.hp + 4)
 		"SP03":
 			if x.suit != "C":
 				return false
-			x.atk = mini(int(data.cards[x.key].atk) + (2 if x.attack_cost == 1 else 4), x.atk + 2)
+			x.atk = maxi(
+				x.atk,
+				mini(int(data.cards[x.key].atk) + (2 if x.attack_cost == 1 else 4), x.atk + 2)
+			)
 		"SP04":
 			y.ice = true
 		"SP06":
 			x.shield = true
 		"SP07":
-			_hit(y, spell_damage(key, index))
+			_hit(y, spell_damage(key, index), true)
 			var allies := units(active)
 			allies.sort_custom(func(l, r): return l.hp - l.cap < r.hp - r.cap)
 			allies[0].hp = mini(allies[0].cap, allies[0].hp + 2)
 		"F01":
-			_hit(y, spell_damage(key, index))
+			_hit(y, spell_damage(key, index), true)
 		"L01", "L02", "L03", "L04":
 			if not x or x.land == EARTH.find(key):
 				return false
@@ -398,7 +404,7 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 			x.land = EARTH.find(key)
 			_terrain(lane)
 		"SP05":
-			_hit(y, spell_damage(key, index))
+			_hit(y, spell_damage(key, index), true)
 			y.poison = 3
 		"SP08":
 			x.poison = 0
@@ -410,12 +416,12 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 			var options := units(1 - active)
 			if options.is_empty():
 				return false
-			_hit(options[rng.randi_range(0, options.size() - 1)], spell_damage(key, index))
+			_hit(options[rng.randi_range(0, options.size() - 1)], spell_damage(key, index), true)
 		"F02":
 			_boom()
 		"SP10", "F04":
 			for u in units(1 - active):
-				_hit(u, spell_damage(key, index))
+				_hit(u, spell_damage(key, index), true)
 				if key == "SP10":
 					u.ice = true
 		"F03", "F05":
@@ -425,7 +431,7 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 				else:
 					u.shield = true
 		"SP09", "F06":
-			if extra:
+			if extra or (key == "SP09" and not units(active).any(func(v): return v.suit == "C")):
 				return false
 			extra = true
 			for u in sides[active].row:
@@ -468,9 +474,9 @@ func _play(index: int, lane: int) -> bool:
 	else:
 		if not _cast(key, a.row[lane], sides[1 - active].row[lane], lane, index):
 			return false
-		if not key in EARTH:
+		if key not in EARTH and key != "Cornlands":
 			a.used.append(key)
-	if key.length() != 3 or not key.begins_with("F"):
+	if key not in ["F01", "F02", "F03", "F04", "F05", "F06"]:
 		a.meter += 1
 		if a.meter == 5:
 			a.meter = 0
@@ -562,6 +568,7 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			for u in a.row:
 				if u:
 					u.temp = 0
+					Book.finish(u)
 			active = 1 - active
 			_begin()
 		"attack", "drag", "flip":
@@ -755,6 +762,7 @@ func frame() -> Dictionary:
 			if u:
 				var view: Dictionary = u.duplicate()
 				view.atk = power(u)
+				view.magic = Book.magic(u)
 				units.append(view)
 	return {
 		"side": last_side,

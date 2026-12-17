@@ -40,14 +40,14 @@ const BOOK = {
 const HOSTILE = ["Cripple Seeds", "Ghost of Maize", "Hoe of Ro", "Illusory Anchor", "Magic Ring"]
 const SPELLS = {
 	"Primal Rage": [5, "+250% атаки и меткость до конца хода"],
-	"Cornish Rage": [1, "Контрудар и +100% атаки"],
+	"Cornish Rage": [1, "Контрудар до следующего хода"],
 	"Cornlands": [4, "Кукурузная земля: +1 атаки кукурузным"],
 	"Cripple Seeds": [0, "Замедление на 2 хода, снять землю"],
 	"Ghost of Maize": [2, "Снять щит, броню, меткость и контрудар"],
 	"Toxic Toughness": [1, "+150% атаки и яд при ударе"],
 	"Frenzy Ring": [1, "Ускорение на 3 хода"],
 	"Brazenness": [2, "Ускорение на 2 хода, +100% атаки, потеря 25% HP"],
-	"Lucky Penny": [1, "+100% атаки, взять карту"],
+	"Lucky Penny": [3, "+100% атаки, взять карту"],
 	"Lost Kung Fu Manual": [2, "+100% атаки"],
 	"Underdogs": [2, "+50% атаки за каждого врага"],
 	"Genie's Wish": [2, "Контрудар и +50% атаки"],
@@ -55,12 +55,12 @@ const SPELLS = {
 	"Maize Arrow": [1, "Меткость: игнорировать броню"],
 	"Legion of Pops": [2, "+50% атаки за союзника на поле"],
 	"Ring of Damage": [2, "Меткость и броня на 2 хода, потеря 10% HP"],
-	"Gang Up": [2, "Меткость, после призыва всем +100% атаки"],
+	"Gang Up": [1, "Меткость, после призыва всем +100% атаки"],
 	"Hoe of Ro": [2, "Урон 10% HP, броня на 3 хода, снять землю"],
 	"Homefield Advantage": [2, "Всем меткость и ускорение на 2 хода"],
 	"Wizard Rawk": [1, "+1 энергии за союзника, кроме первого хода"],
 	"Abraca Amadeus": [4, "Магический удар союзника"],
-	"Cave of Solitude": [2, "Броня на 2 хода, +15% магии"],
+	"Cave of Solitude": [2, "Броня и +15% магии на 2 хода"],
 	"Glowing Green Shot": [5, "Защита на 2 хода и магический удар"],
 	"Crystal Skin": [2, "Щит"],
 	"Portal To Nowhere": [3, "Магический ответный удар; со щитом взять карту"],
@@ -73,7 +73,7 @@ const SPELLS = {
 	"Infant Scholar": [1, "Магическая броня на 2 хода"],
 	"Ghost Thief": [1, "Взять карту, регенерация на 4 хода"],
 	"School House": [2, "Защита на 5 ходов, +1 энергии и карта"],
-	"Elven Bullying": [4, "Магический удар, ×2 если союзник один"],
+	"Elven Bullying": [4, "Магический удар, второй удар, если враг один"],
 	"Blue Eye Ring": [5, "Взять карту и магический удар"]
 }
 
@@ -105,16 +105,29 @@ static func tick(u: Dictionary) -> void:
 		u.tired = true
 	if u.get("haste", 0) > 0:
 		u.tired = false
-	for flag in [
-		"haste", "slow", "regen", "armor", "counter", "aim", "toxic", "weak", "silence", "reflect"
-	]:
+	for flag in ["haste", "slow", "regen", "armor", "counter", "aim", "toxic", "reflect", "wisdom"]:
 		if u.get(flag, 0) > 0:
 			u[flag] -= 1
+
+
+static func finish(u: Dictionary) -> void:
+	for flag in ["weak", "silence", "focus"]:
+		if u.get(flag, 0) > 0:
+			u[flag] -= 1
+
+
+static func magic(u: Dictionary) -> int:
+	var value: int = u.magic
+	if u.get("focus", 0) > 0:
+		value = ceili(value * 1.15)
+	return maxi(1, value - int(u.get("silence", 0) > 0))
 
 
 static func cast(g, k: String, x, y) -> bool:
 	var side: Dictionary = g.sides[g.active]
 	var allies: Array = g.units(g.active)
+	if k not in SPELLS:
+		return false
 	if k in HOSTILE:
 		if not y:
 			return false
@@ -151,19 +164,18 @@ static func cast(g, k: String, x, y) -> bool:
 			return g._cast("L01", x, y, x.lane, -1)
 		"Primal Rage":
 			percent = 250
-			x.aim = 1
+			x.aim = maxi(x.get("aim", 0), 1)
 		"Cornish Rage":
-			percent = 100
 			x.counter = 1
 		"Toxic Toughness":
 			percent = 150
 			x.toxic = 1
 		"Frenzy Ring":
 			x.tired = false
-			x.haste = 3
+			x.haste = maxi(x.get("haste", 0), 3)
 		"Brazenness":
 			x.tired = false
-			x.haste = 2
+			x.haste = maxi(x.get("haste", 0), 2)
 			percent = 100
 			x.hp -= ceili(x.cap * .25)
 		"Lucky Penny":
@@ -179,34 +191,34 @@ static func cast(g, k: String, x, y) -> bool:
 		"BFFs":
 			percent = 150 if side.get("deployed", false) else 50
 		"Maize Arrow":
-			x.aim = 1
+			x.aim = maxi(x.get("aim", 0), 1)
 		"Legion of Pops":
 			percent = 50 * allies.size()
 		"Ring of Damage":
-			x.aim = 2
-			x.armor = 2
+			x.aim = maxi(x.get("aim", 0), 2)
+			x.armor = maxi(x.get("armor", 0), 2)
 			x.hp -= ceili(x.cap * .1)
 		"Gang Up":
-			x.aim = 1
+			x.aim = maxi(x.get("aim", 0), 1)
 			if side.get("deployed", false):
 				for u in allies:
 					u.temp += u.atk
 		"Homefield Advantage":
 			for u in allies:
-				u.aim = 2
-				u.haste = 2
+				u.aim = maxi(u.get("aim", 0), 2)
+				u.haste = maxi(u.get("haste", 0), 2)
 				u.tired = false
 		"Wizard Rawk":
 			if g.turn == 1:
 				return false
-			side.energy += allies.size()
+			side.energy = mini(10 + int(SPELLS[k][0]), side.energy + allies.size())
 		"Abraca Amadeus":
 			hits = 1
 		"Cave of Solitude":
-			x.armor = 2
-			x.magic = ceili(x.magic * 1.15)
+			x.armor = maxi(x.get("armor", 0), 2)
+			x.focus = 2
 		"Glowing Green Shot":
-			x.armor = 2
+			x.armor = maxi(x.get("armor", 0), 2)
 			hits = 1
 		"Crystal Skin":
 			x.shield = true
@@ -227,16 +239,16 @@ static func cast(g, k: String, x, y) -> bool:
 			if x.hp * 5 < x.cap * 2:
 				x.shield = true
 		"Infant Scholar":
-			x.armor = 2
+			x.wisdom = 2
 		"Ghost Thief":
 			draws = 1
 			x.regen = 4
 		"School House":
-			x.armor = 5
+			x.armor = maxi(x.get("armor", 0), 5)
 			side.energy += 1
 			draws = 1
 		"Elven Bullying":
-			hits = 2 if allies.size() == 1 else 1
+			hits = 2 if g.units(1 - g.active).size() == 1 else 1
 		"Blue Eye Ring":
 			draws = 1
 			hits = 1
@@ -246,5 +258,5 @@ static func cast(g, k: String, x, y) -> bool:
 	for n in hits:
 		var foe = g.defender_for(x)
 		if foe:
-			g._hit(foe, maxi(1, x.magic - int(x.get("silence", 0) > 0)))
+			g._hit(foe, magic(x), true)
 	return true
