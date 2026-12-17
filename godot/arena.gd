@@ -79,29 +79,39 @@ func landscape() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.3
 	aim()
-	cube(self, Vector3(0, -0.68, 0), Vector3(12.6, 0.8, 7.9), "59332c")
-	cube(self, Vector3(0, -0.36, 0), Vector3(12.7, 0.1, 8), "edb969")
-	cube(self, Vector3(0, -0.22, 0), Vector3(12.5, 0.2, 7.8), "754634")
-	for lane in range(4):
-		for side in range(2):
-			var pos := point(lane, side)
-			cube(self, pos + Vector3.DOWN * 0.12, Vector3(2.65, 0.23, 3.02), BIOMES[lane])
-			cube(self, pos, Vector3(2.26, 0.03, 2.65), "39485d")
-			for sign_x in [-1, 1]:
-				for sign_z in [-1, 1]:
-					var mark := pos + Vector3(sign_x * 1.08, 0.041, sign_z * 1.25)
-					cube(self, mark, Vector3(0.17, 0.045, 0.17), "ffdc92").rotation.y = PI / 4
-	# Wide planks continue past the widest camera framing.
-	for i in range(-10, 11):
-		cube(
-			self,
-			Vector3(0, -1.25, i * 1.86),
-			Vector3(40, 0.32, 1.83),
-			["683e31", "754634", "59332c"][posmod(i, 3)]
-		)
-	for x in [-6.0, 6.0]:
-		for z in [-3.5, 3.5]:
-			orb(self, Vector3(x, -0.1, z), Vector3(0.32, 0.16, 0.32), "edb969")
+	var grass := Image.new()
+	if grass.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://meadow.art")) != OK:
+		push_error("Meadow texture missing")
+	grass.generate_mipmaps()
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(28, 25)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(grass)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	floor_mesh.material = mat
+	var field := MeshInstance3D.new()
+	field.mesh = floor_mesh
+	field.position.y = -0.06
+	add_child(field)
+	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.28, 65), "849243")
+	var mill := Node3D.new()
+	add_child(mill)
+	mill.position = Vector3(-6, 0, -4.9)
+	shape(mill, CylinderMesh.new(), Vector3.UP, Vector3(1.55, 1.2, 1.55), "ffe2a2")
+	var roof := CylinderMesh.new()
+	roof.top_radius = 0
+	shape(mill, roof, Vector3.UP * 2.65, Vector3(2, 0.62, 2), "b7563a")
+	var rotor := Node3D.new()
+	mill.add_child(rotor)
+	rotor.position = Vector3(0, 2, 1)
+	for i in 4:
+		var blade := Node3D.new()
+		rotor.add_child(blade)
+		blade.rotation.z = i * PI / 2
+		cube(blade, Vector3.UP * 0.83, Vector3(0.12, 1.66, 0.12), "784436")
+		cube(blade, Vector3(0.18, 1.13, 0), Vector3(0.31, 1.03, 0.07), "fff4ce")
+	if not smoke:
+		rotor.create_tween().set_loops().tween_property(rotor, "rotation:z", TAU, 14).as_relative()
 
 
 func aim() -> void:
@@ -184,12 +194,16 @@ func render_frame(frame: Dictionary) -> void:
 		var root: Node3D = figures[uid]
 		var stats: Label3D = root.get_node("Stats")
 		var resting: bool = unit.get("tired", false)
-		var state := (
-			"Щит" if unit.shield else ("Лёд" if unit.ice else ("Яд" if unit.poison else ""))
-		)
+		var tags := PackedStringArray()
+		if unit.shield:
+			tags.append("Щит")
+		if unit.ice:
+			tags.append("Лёд")
+		if unit.poison:
+			tags.append("Яд %d" % unit.poison)
 		if resting:
-			state += " • отдых"
-		stats.text = "%s\n%d ATK   %d HP   %s" % [unit.name, unit.atk, unit.hp, state]
+			tags.append("Сон")
+		stats.text = "%d АТК   %d HP" % [unit.atk, unit.hp] + "\n" + " · ".join(tags)
 		var pos := point(int(unit.lane), int(unit.side))
 		root.position = pos
 		if (
@@ -201,11 +215,13 @@ func render_frame(frame: Dictionary) -> void:
 		):
 			if root.has_node("Body/Rig"):
 				root.get_node("Body/Rig").set("swing", 1.0)
-			var tween := root.create_tween()
-			tween.tween_property(
-				root, "position", pos + Vector3(0, 0.34, -1 if unit.side == 0 else 1), 0.19
-			)
-			tween.tween_property(root, "position", pos, 0.26)
+			var actor: Node3D = root.get_node("Body")
+			var tween := actor.create_tween()
+			var dest := point(frame.get("impact", unit.lane), 1 - int(unit.side)) - pos
+			tween.tween_property(actor, "position:z", -dest.z * 0.06, 0.09)
+			tween.tween_property(actor, "position", dest * 0.84 + Vector3.UP * 0.28, 0.14)
+			tween.tween_interval(0.06)
+			tween.tween_property(actor, "position", Vector3.ZERO, 0.19)
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
 			var hit := root.create_tween()
@@ -217,6 +233,8 @@ func render_frame(frame: Dictionary) -> void:
 	for uid in figures.keys():
 		if not present.has(uid):
 			var gone: Node3D = figures[uid]
+			if not smoke and gone.has_meta("hp"):
+				float_number(gone.position, -int(gone.get_meta("hp")))
 			figures.erase(uid)
 			if smoke:
 				gone.queue_free()

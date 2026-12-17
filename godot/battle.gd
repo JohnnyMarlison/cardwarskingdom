@@ -23,6 +23,7 @@ var serial := 0
 var rng := RandomNumberGenerator.new()
 var last_action := "deploy"
 var last_side := 0
+var impact := -1
 var last_lane := 0
 
 
@@ -260,6 +261,7 @@ func strike(u: Dictionary, safe: bool = false) -> void:
 			if defender.hp > 0 and defender.key in ["C05", "I03"]:
 				target = defender
 				break
+	impact = target.lane if target else u.lane
 	var damage := 1
 	if target:
 		if target.hp <= 0:
@@ -587,6 +589,7 @@ func frame() -> Dictionary:
 		"forts": forts,
 		"action": last_action,
 		"lane": last_lane,
+		"impact": impact if last_action in ["drag", "attack"] and impact >= 0 else last_lane,
 		"turn": turn,
 		"hp": [sides[0].hp, sides[1].hp],
 		"units": units

@@ -19,10 +19,12 @@ func sync(board, biomes: Array, hp: Array) -> void:
 		for side in 2:
 			var center: Vector3 = board.point(lane, side)
 			var biome: int = biomes[lane]
-			board.cube(plot, center, Vector3(2.65, 0.035, 3.02), board.BIOMES[biome])
-			board.cube(plot, center, Vector3(2.29, 0.055, 2.7), GROUND[biome])
-			for i in 6:
-				var pos := center + Vector3(1.2 if i % 2 else -1.2, 0.04, (i / 2 - 1) * 0.97)
+			board.shape(
+				plot, CylinderMesh.new(), center, Vector3(2.02, 0.018, 1.62), board.BIOMES[biome]
+			)
+			board.shape(plot, CylinderMesh.new(), center, Vector3(1.9, 0.024, 1.5), GROUND[biome])
+			for i in 2:
+				var pos := center + Vector3(1.2 if i % 2 else -1.2, 0.04, 0.13)
 				var height := 0.26 + (i * 17 + lane * 3) % 5 * 0.055
 				match biome:
 					0:

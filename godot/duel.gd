@@ -76,7 +76,8 @@ func _ready() -> void:
 	game = Battle.new(board_content, randi())
 	replay = {"opponent": board_content.opponent, "frames": []}
 	landscape()
-	camera.size = 11.4
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 36
 	camera.v_offset = -0.8
 	add_child(panel)
 	add_child(audio)
@@ -362,8 +363,8 @@ func _input(event: InputEvent) -> void:
 		and event.pressed
 		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
 	):
-		camera.size = clampf(
-			camera.size + (-0.4 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.4), 10.8, 13.2
+		camera.fov = clampf(
+			camera.fov + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 33, 41
 		)
 		return
 	if locked() or not event is InputEventMouseButton:
@@ -544,7 +545,7 @@ func feedback() -> void:
 	if game.last_action == "end":
 		return
 	if game.last_action in ["drag", "attack"]:
-		pos = point(game.last_lane, 1 - game.last_side)
+		pos = point(game.impact, 1 - game.last_side)
 	if game.last_action in ["play", "flip", "hero"]:
 		var ring := TorusMesh.new()
 		ring.inner_radius = 0.87
