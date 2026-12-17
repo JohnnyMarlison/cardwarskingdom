@@ -1,5 +1,6 @@
 extends Skeleton3D
 ## Rigid skin segments. Model space +Z is forward. All forces are presentation only.
+const Contour = preload("res://contour.gd")
 const INK = "292035"
 const MILK = "fff2cf"
 # width, height, depth, palette, gait
@@ -220,10 +221,43 @@ func featured(b) -> void:
 	var torso := joint("spine", Vector3.UP * height)
 	if key == "C02":
 		height = 1.04
-		taper(b, torso, Vector3.ZERO, Vector3(0.68, 0.4, 0.49), "ad5937", 0.69)
+		b.shape(
+			torso,
+			Contour.skin(
+				"armor",
+				[
+					[-0.39, 0, 0, 0],
+					[-0.31, 0.38, 0.29, 0],
+					[-0.18, 0.34, 0.25, 0],
+					[0.08, 0.46, 0.36, 0.05],
+					[0.24, 0.48, 0.34, 0.02],
+					[0.35, 0.31, 0.26, 0],
+					[0.39, 0, 0, 0]
+				]
+			),
+			Vector3.ZERO,
+			Vector3.ONE,
+			"ad5937"
+		)
 		taper(b, torso, Vector3.DOWN * 0.28, Vector3(0.97, 0.14, 0.74), "56333a", 0.35)
 		var helm := joint("visor", Vector3.UP * 0.63, 0)
-		taper(b, helm, Vector3.ZERO, Vector3(0.81, 0.31, 0.72), "ffcb47", 0.34)
+		b.shape(
+			helm,
+			Contour.skin(
+				"helm",
+				[
+					[-0.33, 0, 0, 0],
+					[-0.24, 0.39, 0.33, 0],
+					[0.06, 0.37, 0.32, 0],
+					[0.19, 0.35, 0.31, 0],
+					[0.29, 0.21, 0.21, 0],
+					[0.32, 0, 0, 0]
+				]
+			),
+			Vector3.ZERO,
+			Vector3.ONE,
+			"ffcb47"
+		)
 		b.cube(helm, Vector3(0, 0, 0.33), Vector3(0.58, 0.2, 0.1), INK)
 		var crest := joint("plume", Vector3.UP * 0.26, 1)
 		taper(b, crest, Vector3.UP * 0.16, Vector3(0.29, 0.26, 0.35), "439952", 0.01).rotation.x = -0.53
@@ -253,12 +287,36 @@ func featured(b) -> void:
 			b.cube(boot, Vector3(0, -0.61, 0.08), Vector3(0.29, 0.22, 0.4), "482b34")
 	elif key == "S03":
 		height = 0.64
-		b.cube(torso, Vector3.ZERO, Vector3(0.72, 0.53, 1.14), "c52354")
-		for z in [-0.38, 0, 0.38]:
-			b.cube(torso, Vector3(0, 0, z), Vector3(0.75, 0.56, 0.12), MILK)
+		var coat := Contour.skin(
+			"coat",
+			[
+				[-0.65, 0, 0, 0],
+				[-0.53, 0.31, 0.28, 0],
+				[-0.35, 0.37, 0.32, 0],
+				[-0.18, 0.32, 0.29, 0],
+				[0.08, 0.27, 0.24, 0.02],
+				[0.35, 0.36, 0.33, 0],
+				[0.52, 0.31, 0.29, -0.06],
+				[0.68, 0, 0, -0.22]
+			]
+		)
+		b.shape(torso, coat, Vector3.ZERO, Vector3.ONE, "d93663").rotation.x = PI / 2
+		for z in [-0.32, 0.32]:
+			b.orb(torso, Vector3(0, 0, z), Vector3(0.74, 0.68, 0.14), MILK)
 		var muzzle := joint("sniffer", Vector3(0, 0.24, 0.64), 0)
-		b.cube(muzzle, Vector3.ZERO, Vector3(0.63, 0.52, 0.5), "fc5578")
-		b.cube(muzzle, Vector3(0, -0.09, 0.32), Vector3(0.45, 0.25, 0.4), MILK)
+		var snout := Contour.skin(
+			"snout",
+			[
+				[-0.26, 0, 0, 0],
+				[-0.21, 0.28, 0.22, 0],
+				[0, 0.35, 0.29, 0],
+				[0.19, 0.31, 0.25, 0],
+				[0.27, 0.21, 0.18, 0],
+				[0.3, 0, 0, 0]
+			]
+		)
+		b.shape(muzzle, snout, Vector3.ZERO, Vector3.ONE, "fc5578")
+		b.orb(muzzle, Vector3(0, -0.09, 0.31), Vector3(0.47, 0.3, 0.46), MILK)
 		b.orb(muzzle, Vector3(0, 0, 0.52), Vector3(0.17, 0.14, 0.1), INK)
 		var brush := joint("candy_tail", Vector3(0, 0, -0.51), 0)
 		var tuft := taper(
@@ -280,7 +338,23 @@ func featured(b) -> void:
 			taper(b, paw, Vector3.DOWN * 0.19, Vector3(0.27, 0.25, 0.27), "9e2049", 0.26)
 	else:
 		height = 1.29
-		taper(b, torso, Vector3.ZERO, Vector3(0.33, 0.47, 0.4), "523a99", 1.04)
+		b.shape(
+			torso,
+			Contour.skin(
+				"bat",
+				[
+					[-0.55, 0, 0, -0.21],
+					[-0.25, 0.14, 0.16, -0.12],
+					[0.02, 0.31, 0.24, 0],
+					[0.22, 0.39, 0.29, 0],
+					[0.4, 0.28, 0.24, 0],
+					[0.49, 0, 0, 0]
+				]
+			),
+			Vector3.ZERO,
+			Vector3.ONE,
+			"523a99"
+		)
 		b.orb(torso, Vector3(0, 0.16, 0.15), Vector3(0.67, 0.58, 0.43), MILK)
 		eyes.append(b.orb(torso, Vector3(0, 0.17, 0.35), Vector3(0.17, 0.16, 0.09), "23459d"))
 		for d in [-1, 1]:

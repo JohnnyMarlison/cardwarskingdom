@@ -94,8 +94,18 @@ func effect(kind: String) -> AudioStreamWAV:
 		var wave := sin(angle) + 0.24 * sin(2.01 * angle) + float(p[4]) * noise.randf_range(-1, 1)
 		if kind in ["ice", "shield", "heal"]:
 			wave += 0.38 * sin(angle * 1.5)
+		var seconds := float(i) / clip.mix_rate
+		if kind == "thump":
+			wave += (
+				0.55 * sin(TAU * 83 * seconds) * exp(-6 * t)
+				+ noise.randf_range(-1, 1) * exp(-31 * t)
+			)
+		elif kind in ["ice", "shield", "heal", "hero"]:
+			wave += 0.33 * sin(angle * 2.006) * sin(PI * t) + 0.22 * sin(angle * 0.5)
+		else:
+			wave += 0.24 * sin(angle * 0.501) + 0.16 * sin(angle * 1.993) * sin(TAU * t)
 		var env := minf(1, t * 35) * pow(1 - t, 2)
-		samples.encode_s16((i + delay) * 2, int(11800 * wave * env))
+		samples.encode_s16((i + delay) * 2, int(17300 * tanh(0.69 * wave * env)))
 	clip.data = samples
 	notes[kind] = clip
 	return clip
