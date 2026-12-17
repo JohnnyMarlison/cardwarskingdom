@@ -82,6 +82,8 @@ func run(scene) -> bool:
 	await gesture(scene, Vector2(1225, 315))
 	await gesture(scene, Vector2(48, 315))
 	await gesture(scene, Vector2(217, 476))
+	await snapshot(scene, "versus")
+	await gesture(scene, Vector2(957, 610))
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
 		return false
 	# Exercise the real settlement route on an isolated in-memory profile.

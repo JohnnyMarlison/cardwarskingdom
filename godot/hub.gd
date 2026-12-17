@@ -19,9 +19,7 @@ var music := true
 var quality := 1
 var fast := false
 var message: Label
-var cover: Texture2D
-var route_map: Texture2D
-var panorama := TextureRect.new()
+var village := preload("res://village.gd").new()
 var screen := Control.new()
 var settings := ConfigFile.new()
 var file := FileDialog.new()
@@ -33,15 +31,8 @@ func setup(profile: Save) -> void:
 	model = profile
 	db = model.db
 	layer = 5
-	var img := Image.new()
-	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://valley.art")) == OK:
-		route_map = ImageTexture.create_from_image(img)
-	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://home.art")) == OK:
-		cover = ImageTexture.create_from_image(img)
-	panorama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	panorama.size = Vector2(1280, 720)
-	panorama.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(panorama)
+	add_child(village)
+	village.build(get_parent())
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(file)
@@ -112,7 +103,7 @@ func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := fal
 
 func reset(title: String, back: Callable = Callable()) -> void:
 	show()
-	panorama.texture = cover if title == "ДОЛИНА ЧЕТЫРЁХ ТРОП" else route_map
+	village.frame(title == "ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	for c in screen.get_children():
 		c.hide()
 		c.queue_free()
@@ -120,7 +111,7 @@ func reset(title: String, back: Callable = Callable()) -> void:
 		_box(0, 0, 1280, 90, Color("161725e3"))
 		_box(0, 648, 1280, 72, Color("161725ed"))
 	else:
-		_box(0, 0, 1280, 720, Color("21151bf9"))
+		_box(0, 0, 1280, 720, Color("21151bdc"))
 	if back.is_valid():
 		_btn("‹ Назад", 44, 31, 124, back)
 	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
@@ -257,8 +248,7 @@ func campaign(page: int = -1) -> void:
 		"Победы %d   /   Поражения %d   •   Раунды %d   •   Опыт %d/100"
 		% [p.wins, p.losses, p.rounds, int(p.xp) % 100]
 	)
-	panorama.texture = cover
-	_box(0, 90, 1280, 556, Color("19112acd"))
+	_box(0, 90, 1280, 556, Color("19112a99"))
 	if page < 0:
 		page = int(p.stage >= 4)
 	var colors := ["41c7bc", "efa543", "fa91c1", "9670c5", "64bdfa", "bf87ff", "a3c956", "f37542"]
@@ -273,6 +263,8 @@ func campaign(page: int = -1) -> void:
 		poster.position = Vector2(x, 122)
 		poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		screen.add_child(poster)
+		poster.modulate.a = 0
+		poster.create_tween().tween_property(poster, "modulate:a", 1.0, 0.18 + n * 0.04)
 		if poster.sealed:
 			poster.modulate = Color("ada4be")
 		_label(db.stages[i][0], x, 130, 248, 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -292,12 +284,7 @@ func campaign(page: int = -1) -> void:
 			_label("Пройди этап %d" % i, x + 93, 463, 146, 16, GOLD)
 		else:
 			var stop := _btn(
-				"В бой!" if poster.current else "Повторить",
-				x + 30,
-				454,
-				188,
-				begin.bind(i, false),
-				true
+				"В бой!" if poster.current else "Повторить", x + 30, 454, 188, versus.bind(i), true
 			)
 			stop.tooltip_text = "Кукурузная колода" if i == 1 else db.stages[i][1]
 	if page:
@@ -656,3 +643,44 @@ func close_view() -> void:
 	hide()
 	for child in screen.get_children():
 		child.queue_free()
+
+
+func versus(i: int) -> void:
+	reset("Перед боем", campaign.bind(int(i >= 4)))
+	for side in 2:
+		var x := 73 + side * 605
+		_box(x, 126, 530, 435, Color("8a3545" if side else "176082"))
+		var who: String = db.stages[i][0] if side else db.heroes[model.p.hero]
+		_label(who, x + 12, 141, 506, 28, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var face := TextureRect.new()
+		face.texture = Art.find(
+			(
+				["H2", "C04", "S04", "B04", "I05", "S01", "C06", "H1"][i]
+				if side
+				else "H%d" % model.p.hero
+			)
+		)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.size = Vector2(218, 218)
+		face.position = Vector2(x + 156, 196)
+		screen.add_child(face)
+		var cards: Array = Array(db.stages[i][4].split(" ")) if side else model.p.deck
+		var shown := []
+		for k in cards:
+			if not db.cards[k].hp or k in shown:
+				continue
+			var tile := TextureRect.new()
+			tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tile.texture = Art.find(k)
+			tile.tooltip_text = db.cards[k].name + " • " + db.cards[k].text
+			tile.position = Vector2(x + 27 + shown.size() * 97, 444)
+			tile.size = Vector2(85, 85)
+			_box(tile.position.x - 3, 441, 91, 91, Color("30283a"))
+			screen.add_child(tile)
+			shown.append(k)
+			if shown.size() == 5:
+				break
+	_label("VS", 601, 292, 100, 42, GOLD)
+	_btn("Колода", 130, 587, 290, open_deck)
+	_btn("Начать бой", 847, 587, 310, begin.bind(i, false), true)
+	message.text = "Кукурузная колода" if i == 1 else db.stages[i][1]
