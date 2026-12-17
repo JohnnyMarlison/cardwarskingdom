@@ -672,7 +672,10 @@ func check_models() -> bool:
 
 
 func check_duel() -> void:
-	if not check_models():
+	if (
+		not check_models()
+		or not audio.FOLEY.keys().all(func(k): return not audio.effect(k).data.is_empty())
+	):
 		push_error("Model orientation or recoil failed")
 		get_tree().quit(1)
 		return
@@ -818,11 +821,30 @@ func feedback() -> void:
 		if history.get_child_count() > 5:
 			history.get_child(5).free()
 	var pos := point(game.last_lane, game.last_side)
-	audio.cue(game.last_action, pos)
+	var sound := game.last_action
+	if sound == "play" and game.last_card != "" and not board_content.cards[game.last_card].hp:
+		pos = point(
+			game.last_lane,
+			(
+				1 - game.last_side
+				if game.last_card in ["SP01", "SP04", "SP05", "SP07", "F01"]
+				else game.last_side
+			)
+		)
+		sound = (
+			"land"
+			if game.last_card.begins_with("L")
+			else (
+				{"SP02": "heal", "SP04": "ice", "SP05": "poison", "SP06": "shield", "SP11": "heal"}
+				. get(game.last_card, "spell")
+			)
+		)
+	audio.cue(sound, pos)
 	if game.last_action == "end":
 		return
 	if game.last_action in ["drag", "attack"]:
 		pos = point(game.impact, 1 - game.last_side)
+		audio.cue("thump", pos)
 		for j in 8:
 			var axis := Vector3(cos(j * PI / 4), 0, sin(j * PI / 4))
 			var puff := orb(self, pos + Vector3.UP * 0.48, Vector3.ONE * 0.01, "ffedbc")
