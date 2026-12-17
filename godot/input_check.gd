@@ -1,5 +1,6 @@
 # gdlint: disable=max-returns
 extends RefCounted
+const Atlas = preload("res://atlas.gd")
 
 
 ## Feed normal viewport input, not direct state changes. Run in an isolated profile.
@@ -43,7 +44,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
 	var inspected := false
 	for node in scene.hub.screen.get_children():
-		if node.get_script() == preload("res://atlas.gd"):
+		if node.get_script() == Atlas:
 			inspected = (
 				node.inspect.visible
 				and node.inspect.text.contains("Замок")
@@ -52,6 +53,17 @@ func run(scene) -> bool:
 	if not inspected:
 		return false
 	await snapshot(scene, "atlas")
+	var trip = scene.hub.trip
+	var gate: int = trip.GATE[0]
+	trip.reveal(gate)
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	for node in scene.hub.screen.get_children():
+		if node.get_script() == Atlas:
+			node.center_on(gate)
+			if not node.world.sentries.has(gate) or not node.report(gate).contains("Дозорный"):
+				return false
+	await snapshot(scene, "pass")
 	scene.hub._town()
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))

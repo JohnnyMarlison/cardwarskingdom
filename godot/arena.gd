@@ -81,22 +81,18 @@ func landscape() -> void:
 	aim()
 	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.3, 65), "658448")
 	for i in 3:
-		shape(
+		var ground := shape(
 			self,
 			CylinderMesh.new(),
 			Vector3(0, -0.08 + i * 0.02, 0),
 			Vector3(22 - i * 3, 0.014, 16 - i * 2),
 			["78924d", "89a454", "99af5e"][i]
 		)
-	for i in 75:
-		var at := Vector3(sin(i * 73.1) * 8, 0, cos(i * 53.9) * 5)
-		if absf(at.x) < 5 and absf(at.z) < 3:
-			continue
-		for j in 3:
-			var blade := orb(
-				self, at + Vector3(j * 0.05, 0, 0), Vector3(0.05, 0.23, 0.05), "506e37"
-			)
-			blade.rotation.z = (1 - j) * 0.52
+		var turf := ShaderMaterial.new()
+		turf.shader = preload("res://turf.gdshader")
+		turf.set_shader_parameter("grass", Color(["668446", "89a454", "a4bd64"][i]))
+		ground.material_override = turf
+	_meadow()
 	var mill := Node3D.new()
 	add_child(mill)
 	mill.position = Vector3(-6, 0, -4.9)
@@ -372,3 +368,39 @@ func terrain(root: Node3D, biome: int) -> void:
 				orb(patch, at + Vector3.UP * 0.08, Vector3(0.17, 0.18, 0.17), "ffa1c5")
 			3:
 				cube(patch, at, Vector3(0.23, 0.6, 0.2), "a5f3ff").rotation.z = side * 0.42
+
+
+func _meadow() -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	var leaf := SphereMesh.new()
+	leaf.radial_segments = 6
+	leaf.rings = 3
+	batch.mesh = leaf
+	batch.instance_count = 320 * 4
+	var n := 0
+	for i in 320:
+		var theta := i * 2.39996
+		var r := .79 + .27 * sin(i * 31.43) * sin(i * 31.43)
+		var pos := Vector3(cos(theta) * 8 * r, 0, sin(theta) * 6 * r)
+		for j in 4:
+			var bloom := j == 3 and i % 4 == 0
+			var dims := Vector3(.115, .041, .115) if bloom else Vector3(.062, .105, .047)
+			var basis := (
+				Basis(Vector3.UP, j * 1.76) * Basis(Vector3.BACK, .68) * Basis.from_scale(dims)
+			)
+			batch.set_instance_transform(
+				n, Transform3D(basis, pos + Vector3.UP * (.134 if bloom else .041))
+			)
+			batch.set_instance_color(
+				n, Color("ffda65" if bloom else ["597e38", "80a943", "54763d", "9cc953"][j])
+			)
+			n += 1
+	var grass := MultiMeshInstance3D.new()
+	grass.multimesh = batch
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	grass.material_override = mat
+	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grass)

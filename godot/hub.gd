@@ -110,6 +110,7 @@ func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := fal
 
 func reset(title: String, back: Callable = Callable()) -> void:
 	show()
+	village.visible = title in ["ДОЛИНА ЧЕТЫРЁХ ТРОП", "Путь к чемпиону"]
 	village.frame(title == "ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	for c in screen.get_children():
 		c.hide()

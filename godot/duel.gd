@@ -220,6 +220,9 @@ func _ready() -> void:
 	add_child(hub)
 	hub.launch.connect(start_match)
 	hub.preferences.connect(apply_options)
+	var battle_layers := camera.cull_mask
+	hub.visibility_changed.connect(func(): camera.cull_mask = 0 if hub.visible else battle_layers)
+	camera.cull_mask = 0
 	hub.setup(model)
 	get_viewport().size_changed.connect(fit_window)
 	fit_window()
