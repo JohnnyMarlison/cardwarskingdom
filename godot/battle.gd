@@ -163,7 +163,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 	var c: Dictionary = data.cards[key]
 	var hp := int(c.hp)
 	if p == 1:
-		hp += [0, 0, 2, 3, 0, 0, 0, 0][chapter]
+		hp += [0, 0, 2, 3, 0, 1, -2, -2][chapter]
 	serial += 1
 	sides[p].row[lane] = {
 		"side": p,

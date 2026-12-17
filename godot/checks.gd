@@ -270,6 +270,15 @@ func elimination(db: Dictionary) -> bool:
 		g.sides[1].row[3].hp = 1
 		if not g.act("attack", 0, 3) or g.winner != 0 or g.act("end"):
 			return false
+	for key in ["SP08", "SP01", "F04"]:
+		var duel := Rules.new(db, 1)
+		duel._spawn(0, "C01", 0)
+		duel._spawn(1, "C01", 0)
+		duel._begin()
+		duel.sides[1].row[0].hp = 1
+		duel.sides[0].hand = [key, "C01"]
+		if not duel.act("play", 0, 0) or duel.winner != int(key == "SP08"):
+			return false
 	var poison := Rules.new(db, 1)
 	poison._spawn(0, "C01", 0)
 	poison._spawn(1, "C01", 0)

@@ -161,9 +161,16 @@ func _ready() -> void:
 		meter.show_percentage = false
 		for state in ["background", "fill"]:
 			var style := StyleBoxFlat.new()
-			style.bg_color = Color("100e17") if state == "background" else Color("65d588")
+			style.bg_color = Color("100e17") if state == "background" else Color("ffbf58")
 			style.set_corner_radius_all(6)
 			meter.add_theme_stylebox_override(state, style)
+		for notch in range(1, 5):
+			var seam := ColorRect.new()
+			seam.color = Color("292337")
+			seam.size = Vector2(3, 14)
+			seam.position = Vector2(116.0 * notch / 5 - 1.5, 0)
+			seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			meter.add_child(seam)
 		meters.append(meter)
 	hud = caption(Vector2(0, 10), 1280, 23)
 	resources = caption(Vector2(390, 479), 500, 18)
@@ -821,11 +828,10 @@ func check_duel() -> void:
 
 func feedback() -> void:
 	var verbs := {
-		"attack": "Удар",
+		"attack": "Удар + карта",
 		"drag": "Удар + карта",
 		"flip": "Приём",
 		"play": "Карта",
-		"hero": "Сила",
 		"end": "Конец хода"
 	}
 	if game.last_action == "end":
@@ -856,8 +862,12 @@ func feedback() -> void:
 		frame.add_theme_stylebox_override("panel", style)
 		frame.add_child(tile)
 		if not tile.texture:
-			var mark := Label.new()
-			mark.text = game.last_card
+			var mark := Folio.new()
+			mark.configure(game.last_card, card, Color("ffda87"), 0)
+			mark.pivot_offset = Vector2.ZERO
+			mark.scale = Vector2.ONE * 0.37
+			mark.position = Vector2(-1, 1)
+			tile.clip_contents = true
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tile.add_child(mark)
 		history.add_child(frame)
@@ -900,11 +910,11 @@ func feedback() -> void:
 			)
 			burst.tween_property(puff, "scale", Vector3.ONE * 0.01, 0.14)
 			burst.tween_callback(puff.queue_free)
-	if game.last_action in ["play", "flip", "hero"]:
+	if game.last_action in ["play", "flip"]:
 		var ring := TorusMesh.new()
 		ring.inner_radius = 0.87
 		ring.outer_radius = 1.0
-		var tone: String = {"play": "6deada", "flip": "c493ff", "hero": "ffcf5b"}[game.last_action]
+		var tone: String = {"play": "6deada", "flip": "c493ff"}[game.last_action]
 		var wave := shape(self, ring, pos + Vector3.UP * 0.24, Vector3.ONE * 0.12, tone)
 		var pulse := wave.create_tween()
 		pulse.tween_property(wave, "scale", Vector3(1.31, 0.25, 1.31), 0.34)
