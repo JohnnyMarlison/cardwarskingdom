@@ -65,11 +65,6 @@ func _draw() -> void:
 	var g = board.game
 	var enough: bool = cost <= g.sides[0].energy
 	var ink := Color("271939")
-	var at: Vector2 = board.panel.offset + Vector2(137, 498)
-	var font := preload("res://lettering.gd").face(true)
-	draw_circle(at, 26, ink)
-	draw_circle(at, 22, Color("8050d8") if enough else Color("ca3d44"))
-	draw_string(font, at + Vector2(-25, 7), "−%d" % cost, HORIZONTAL_ALIGNMENT_CENTER, 50, 19)
 	for i in trail.size():
 		draw_circle(
 			trail[i] + Vector2(sin(clock * 10 + i) * 7, 0), i * 0.55, Color(0.8, 0.55, 1, i / 15.0)

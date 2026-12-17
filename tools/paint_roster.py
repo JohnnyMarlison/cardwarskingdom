@@ -11,7 +11,7 @@ from harvest import ROOT
 def render(key):
     src = "guardian" if key == "C06" else "fighter" + key
     parts = json.loads((ROOT / "godot" / f"{src}1.art").read_text())
-    dog = key in ("C01", "C02", "I04", "S03", "B02", "B04")
+    dog = key in ("C01", "C02", "I04", "B02", "B04")
     pivot = {
         "neck": (0, 0.29, 0.52 if dog else 0.04),
         "tail": (0, 0, -0.48),

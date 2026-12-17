@@ -234,6 +234,9 @@ func _physics_process(dt: float) -> void:
 			else sin(phase) * 0.13 + sin(PI * swing) * 0.9
 		)
 		set_bone_pose_rotation(3 + i, Quaternion(Vector3.BACK, (1 - 2 * i) * flap))
+	if key in ["S03", "S04"]:
+		flap = sin(phase * (3.3 if key == "S03" else 1.85)) * .54
+		pose(3 + i, Vector3.UP, (1 - 2 * i) * flap)
 	if expedition and key == "C06":
 		pose(4, Vector3.RIGHT, -.08 + .045 * sin(phase - .4) + sin(PI * swing) * 1.24)
 	if expedition and key == "C03":

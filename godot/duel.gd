@@ -96,6 +96,8 @@ func _ready() -> void:
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
 	for key in board_content.cards:
 		var card: Dictionary = board_content.cards[key]
+		if key in Battle.Book.FRONTIER:
+			card.name = Battle.Book.FRONTIER[key]
 		card.text = card.text.replace("Флюп:", "Приём:")
 		if card.hp:
 			card.cost = ceili(card.cost / 2.0)
@@ -164,11 +166,11 @@ func _ready() -> void:
 		names.append(caption(at + Vector2(0, 98), 136, 14))
 		var fan := preload("res://backs.gd").new()
 		fan.enemy = side == 1
-		fan.position = Vector2(68, 151)
+		fan.position = Vector2(68, 151 if side else 185)
 		badge.add_child(fan)
 		fans.append(fan)
 	hud = caption(Vector2(0, 10), 1280, 23)
-	resources.position = Vector2(161, 490)
+	resources.position = Vector2(23, 490)
 	resources.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(resources)
 	hint = caption(Vector2(20, 49), 1240, 17)
@@ -310,7 +312,12 @@ func start_match(chapter: int, training: bool) -> void:
 	else:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
-	border.grow(self, chapter)
+	var region: int = [0, 0, 1, 2, 3, 1, 2, 3][chapter]
+	if hub.trip.pending >= 0 and not training and not showcase:
+		region = hub.trip.zone(hub.trip.pending)
+		if region > 3:
+			region = hub.trip.state.home
+	border.grow(self, region)
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][chapter])
@@ -363,11 +370,13 @@ func refresh_hand() -> void:
 				btn.reserve = true
 				btn.pivot_offset = Vector2.ZERO
 				btn.scale = Vector2.ONE * .66
-				btn.position = Vector2(13 + n % 2 * 94, 82 + floori(n / 2.0) * 132) - hand.position
+				btn.resting = .29 + .025 * n
+				btn.rotation = btn.resting
+				btn.position = Vector2(23, 74 + n * 62) - hand.position
 			else:
 				var spacing := minf(101, 610.0 / maxi(1, tray.size() - 1))
 				btn.position = Vector2(
-					55 + (n - (tray.size() - 1) * .5) * spacing, spread * spread * .48 - 1
+					(n - (tray.size() - 1) * .5) * spacing, spread * spread * .48 - 1
 				)
 			btn.disabled = locked()
 			btn.button_down.connect(select_card.bind(i))

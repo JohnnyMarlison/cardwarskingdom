@@ -98,6 +98,10 @@ func run(scene) -> bool:
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return false
 	await snapshot(scene, "showcase")
+	for biome in [1, 2, 3]:
+		scene.border.grow(scene, biome)
+		await snapshot(scene, "realm%d" % biome)
+	scene.border.grow(scene, 0)
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
 	if not scene.hub.visible:
 		return false

@@ -579,7 +579,7 @@ func _gallery(slot: int) -> void:
 	var c: Dictionary = db.cards[k]
 	_box(58, 104, 513, 509, Color("342639"))
 	var portrait := TextureRect.new()
-	portrait.texture = Art.find(k)
+	portrait.texture = Art.card_face(k, c)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.size = Vector2(454, 454)
 	portrait.position = Vector2(88, 131)
@@ -960,7 +960,7 @@ func _setup(row: int, index: int) -> void:
 		pick.pressed.connect(_setup.bind(0, i))
 		screen.add_child(pick)
 		_btn(
-			["Кукуруза", "Карамель", "Трясина", "Пустошь"][i],
+			["Кукуруза", "Империя сласти", "Трясина", "Пустошь"][i],
 			x,
 			254,
 			181,

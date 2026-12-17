@@ -21,6 +21,9 @@ var paused := false
 var elapsed := 0.0
 var angle := 0.0
 var tilt := 12.0
+var turf := ShaderMaterial.new()
+var mill := Node3D.new()
+var grass := MultiMeshInstance3D.new()
 var garden := preload("res://garden.gd").new()
 var smoke := false
 var shared_box := BoxMesh.new()
@@ -81,12 +84,10 @@ func landscape() -> void:
 	aim()
 	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.3, 65), "658448")
 	var ground := shape(self, BoxMesh.new(), Vector3(0, -.055, 0), Vector3(28, .044, 22), "749550")
-	var turf := ShaderMaterial.new()
 	turf.shader = preload("res://turf.gdshader")
 	turf.set_shader_parameter("grass", Color("809b54"))
 	ground.material_override = turf
 	_meadow()
-	var mill := Node3D.new()
 	add_child(mill)
 	mill.position = Vector3(-6, 0, -4.9)
 	shape(mill, CylinderMesh.new(), Vector3.UP, Vector3(1.55, 1.2, 1.55), "ffe2a2")
@@ -399,7 +400,6 @@ func _meadow() -> void:
 				n, Color("ffda65" if bloom else ["597e38", "80a943", "54763d", "9cc953"][j])
 			)
 			n += 1
-	var grass := MultiMeshInstance3D.new()
 	grass.multimesh = batch
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true

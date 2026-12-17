@@ -1,7 +1,7 @@
 extends SubViewport
 ## Orthographic diorama. Stretch depth to keep projected ground squares aligned with input.
 const DEPTH = 1.25
-const PALETTE = ["74904c", "b27081", "3e704d", "564974", "bc9255", "26597a"]
+const PALETTE = ["74904c", "de83a6", "3e704d", "564974", "bc9255", "26597a"]
 const ROOFS = ["aa3830", "953572", "314d46", "346799"]
 const BARK = "593830"
 const IVORY = "ffdfa1"
@@ -191,6 +191,26 @@ func terrain(trip, i: int) -> void:
 			part(2, "ffbe30", x, h, z, .13, .24, .13)
 			for side in [-1, 1]:
 				part(1, "7da632", x + .065 * side, h * .54, z, .12, h * .82, .13)
+	elif q == 1 and i in s.walls:
+		for j in 3:
+			var x := j * .29 - .29
+			var z := .16 * cos(j * 3.0)
+			var h := .4 + .18 * sin(i + j)
+			part(3, "d85c86", x, h * .5, z, .39, h, .39)
+			part(2, "fff2d7", x, h, z, .43, .19, .43)
+			part(2, "bf285a", x, h + .12, z, .15, .16, .15)
+		part(3, "fff6eb", 0, .45, 0, .051, .89, .051)
+		part(2, "fa417a", 0, .87, 0, .37, .37, .12)
+		part(2, "ffefcf", 0, .87, .05, .24, .24, .09)
+	elif q == 3 and i in s.walls:
+		for j in 4:
+			var x := j * .201 - .32
+			var h := .53 + .22 * cos(j + i)
+			part(1, "74c5df" if j % 2 else "8676ca", x, h * .5, .18 * sin(j + i), .33, h, .37)
+	elif q == 2 and i % 4 == 1 and i not in s.sites and i not in s.walls:
+		part(2, "246264", 0, .012, 0, .92, .034, .76)
+		part(3, "76a747", .21, .034, 0, .31, .02, .28)
+		part(2, "ffd8eb", .23, .09, 0, .12, .1, .15)
 	elif i in s.walls:
 		for j in 3:
 			var x := j * .29 - .29

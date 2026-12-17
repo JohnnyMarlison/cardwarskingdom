@@ -46,9 +46,9 @@ static func load_parts(key: String, detail: int) -> Dictionary:
 
 static func mount(r, mini := false) -> void:
 	var parts := load_parts(r.key, int(quality > 0 and not mini))
-	var dog: bool = r.key in ["C01", "C02", "I04", "S03", "B02", "B04"]
+	var dog: bool = r.key in ["C01", "C02", "I04", "B02", "B04"]
 	r.height = .61 if dog else (1.15 if r.key == "C06" else .98)
-	r.gait = "trot" if dog else ("float" if r.key == "I05" else "march")
+	r.gait = "trot" if dog else ("float" if r.key in ["I05", "S03", "S04"] else "march")
 	var joints := {
 		"spine": Vector3.UP * r.height,
 		"neck": Vector3(0, .29, .52 if dog else .04),

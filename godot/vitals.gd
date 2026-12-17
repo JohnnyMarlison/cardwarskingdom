@@ -21,36 +21,15 @@ func preview(value: int) -> void:
 
 
 func _draw() -> void:
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("231c33f7")
-	frame.set_corner_radius_all(14)
-	frame.border_color = Color("66dfd5")
-	frame.set_border_width_all(3)
-	draw_style_box(frame, Rect2(0, 0, 142, 158))
-	var font := Letters.face()
-	var valid := cost <= energy
-	var hue := Color("86f2de") if valid else Color("ff8779")
-	var amount := (
-		str(energy)
-		if cost < 0
-		else ("%d → %d" % [energy, energy - cost] if valid else "Нужно %d" % cost)
-	)
-	draw_string(font, Vector2(7, 23), "Энергия", HORIZONTAL_ALIGNMENT_CENTER, 128, 15, hue)
-	draw_string(font, Vector2(7, 50), amount, HORIZONTAL_ALIGNMENT_CENTER, 128, 23, hue)
-	for i in 10:
-		var color := Color("453956")
-		if i < energy:
-			color = Color("ffbb55") if cost >= 0 and i >= energy - cost else hue
-		draw_rect(Rect2(12 + i * 12, 59, 9, 12), color)
+	var font := Letters.face(true)
+	var at := Vector2(14, 12)
+	draw_circle(at, 33, Color("221332"))
+	draw_circle(at, 30, Color("62dfff" if cost <= energy else "ff5843"))
+	draw_circle(at, 26, Color("43156a"))
+	draw_circle(at + Vector2(-11, -15), 6, Color("ab73d9"))
+	draw_string(font, at + Vector2(-27, 10), str(energy), HORIZONTAL_ALIGNMENT_CENTER, 54, 29)
+	draw_rect(Rect2(6, 132, 124, 20), Color("14132e"))
+	draw_rect(Rect2(8, 134, 120 * meter / 5.0, 16), Color("ca863b"))
 	draw_string(
-		font,
-		Vector2(14, 95),
-		"Флоп    %d / 5" % meter,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		118,
-		16,
-		Color("ffd880")
+		Letters.face(), Vector2(8, 147), "Флоп  %d/5" % meter, HORIZONTAL_ALIGNMENT_CENTER, 120, 13
 	)
-	for i in 5:
-		draw_rect(Rect2(12 + i * 24, 103, 21, 7), Color("ffd880") if i < meter else Color("51435e"))
-	draw_string(font, Vector2(14, 139), "В руке     %d" % cards, HORIZONTAL_ALIGNMENT_LEFT, 117, 16)

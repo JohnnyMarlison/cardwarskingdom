@@ -274,7 +274,7 @@ def bake():
                     item.color_srgb = tuple(x / 255 for x in bytes.fromhex(c)) + (1,)
                 obj = bpy.data.objects.new(name, mesh)
                 bpy.context.collection.objects.link(obj)
-                dog = key in ["C01", "C02", "I04", "S03", "B02", "B04"]
+                dog = key in ["C01", "C02", "I04", "B02", "B04"]
                 obj.location = {
                     "tail": (0, 0.48, 0),
                     "neck": (0, -0.52 if dog else -0.04, 0.29),
