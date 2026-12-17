@@ -87,7 +87,7 @@ func landscape() -> void:
 	floor_mesh.size = Vector2(28, 25)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(grass)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("e7e4cf")
 	floor_mesh.material = mat
 	var field := MeshInstance3D.new()
 	field.mesh = floor_mesh
@@ -125,8 +125,16 @@ func spirit(unit: Dictionary) -> Node3D:
 	add_child(root)
 	root.position = point(int(unit.lane), int(unit.side))
 	var hue: String = COLORS[unit.suit]
-	var base_color := "61ebd0" if unit.side == 0 else "ff7865"
-	shape(root, CylinderMesh.new(), Vector3.UP * 0.12, Vector3(1.54, 0.10, 1.54), base_color)
+	var shadow := MeshInstance3D.new()
+	shadow.mesh = shared_orb
+	shadow.scale = Vector3(1.42, 0.015, 0.68)
+	shadow.position = Vector3(0.08, 0, 0)
+	var shade := StandardMaterial3D.new()
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.albedo_color = Color("39244366")
+	shadow.material_override = shade
+	root.add_child(shadow)
 	var body := Node3D.new()
 	body.name = "Body"
 	root.add_child(body)
@@ -136,7 +144,7 @@ func spirit(unit: Dictionary) -> Node3D:
 		stand.texture = art
 		stand.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		stand.pixel_size = 0.0038
-		stand.position.y = 1.30
+		stand.position.y = 1.12 if unit.key != "I04" else 1.42
 		stand.flip_h = unit.side == 1
 		stand.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		body.add_child(stand)
@@ -178,8 +186,8 @@ func spirit(unit: Dictionary) -> Node3D:
 			. set_ease(Tween.EASE_OUT)
 		)
 		var idle := body.create_tween().set_loops()
-		idle.tween_property(body, "position:y", 0.085, 0.72)
-		idle.tween_property(body, "position:y", 0, 0.72)
+		idle.tween_property(body, "rotation:z", 0.045, 0.76)
+		idle.tween_property(body, "rotation:z", -0.04, 0.76)
 	return root
 
 
@@ -202,7 +210,7 @@ func render_frame(frame: Dictionary) -> void:
 		if unit.poison:
 			tags.append("Яд %d" % unit.poison)
 		if resting:
-			tags.append("Сон")
+			tags.append("отдых")
 		stats.text = "%d АТК   %d HP" % [unit.atk, unit.hp] + "\n" + " · ".join(tags)
 		var pos := point(int(unit.lane), int(unit.side))
 		root.position = pos
@@ -225,8 +233,8 @@ func render_frame(frame: Dictionary) -> void:
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
 			var hit := root.create_tween()
-			hit.tween_property(root, "rotation:z", 0.21, 0.11)
-			hit.tween_property(root, "rotation:z", 0, 0.23)
+			hit.tween_property(root.get_node("Body"), "rotation:z", 0.21, 0.11)
+			hit.tween_property(root.get_node("Body"), "rotation:z", 0, 0.23)
 		if not smoke and root.get_meta("hp", unit.hp) < unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
 		root.set_meta("hp", unit.hp)
@@ -241,7 +249,13 @@ func render_frame(frame: Dictionary) -> void:
 			else:
 				var tween := gone.create_tween()
 				tween.tween_interval(0.18)
-				tween.tween_property(gone, "scale", Vector3.ONE * 0.01, 0.24)
+				(
+					tween
+					. tween_property(gone.get_node("Body"), "rotation:z", 1.32, 0.21)
+					. set_trans(Tween.TRANS_QUAD)
+					. set_ease(Tween.EASE_IN)
+				)
+				tween.tween_property(gone, "scale", Vector3.ONE * 0.01, 0.16)
 				tween.tween_callback(gone.queue_free)
 	hud.text = (
 		"ВЫ   %d HP       •       РАУНД %d       •       %s   %d HP"

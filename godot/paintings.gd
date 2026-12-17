@@ -3,7 +3,7 @@ static var cache: Dictionary = {}
 
 
 static func find(key: String) -> Texture2D:
-	if key not in ["C02", "I04", "S03", "SP02", "SP03"]:
+	if not FileAccess.file_exists("res://art/%s.art" % key):
 		return null
 	if not cache.has(key):
 		var img := Image.new()
