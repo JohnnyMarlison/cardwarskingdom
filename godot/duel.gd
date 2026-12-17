@@ -784,7 +784,7 @@ func feedback() -> void:
 		_announce("Ход соперника" if game.active else "Ваш ход", game.active == 1)
 	if game.last_card != "":
 		var tile := TextureRect.new()
-		tile.custom_minimum_size = Vector2(48, 48)
+		tile.custom_minimum_size = Vector2(46, 46)
 		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tile.texture = Art.find(game.last_card)
 		var card: Dictionary = board_content.cards[game.last_card]
@@ -819,6 +819,17 @@ func feedback() -> void:
 		return
 	if game.last_action in ["drag", "attack"]:
 		pos = point(game.impact, 1 - game.last_side)
+		for j in 8:
+			var axis := Vector3(cos(j * PI / 4), 0, sin(j * PI / 4))
+			var puff := orb(self, pos + Vector3.UP * 0.48, Vector3.ONE * 0.01, "ffedbc")
+			var burst := puff.create_tween()
+			burst.tween_interval(0.19)
+			burst.tween_property(puff, "scale", Vector3.ONE * 0.48, 0.07)
+			burst.parallel().tween_property(
+				puff, "position", pos + axis * 0.83 + Vector3.UP * 0.69, 0.17
+			)
+			burst.tween_property(puff, "scale", Vector3.ONE * 0.01, 0.14)
+			burst.tween_callback(puff.queue_free)
 	if game.last_action in ["play", "flip", "hero"]:
 		var ring := TorusMesh.new()
 		ring.inner_radius = 0.87

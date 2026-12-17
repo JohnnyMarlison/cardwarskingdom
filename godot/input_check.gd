@@ -97,6 +97,9 @@ func run(scene) -> bool:
 	await gesture(scene, Vector2(230, 526))
 	await gesture(scene, Vector2(190, 599))
 	await snapshot(scene, "collection")
+	await gesture(scene, Vector2(145, 621))
+	await snapshot(scene, "team")
+	await gesture(scene, Vector2(134, 575))
 	await gesture(scene, Vector2(445, 184))
 	await snapshot(scene, "inspect")
 	return scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50

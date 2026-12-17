@@ -96,15 +96,19 @@ func _draw() -> void:
 	draw_multiline_string(
 		font, Vector2(10, 128), card.name, HORIZONTAL_ALIGNMENT_CENTER, 112, 13, 2, ink
 	)
-	var line: String = (
-		"%d АТК  •  %d HP" % [card.atk, card.hp]
-		if card.hp
-		else (
-			"Земля"
-			if card.name in ["Corn Field", "Candy Meadow", "Ice Field", "Swamp"]
-			else "Заклинание"
+	if card.hp:
+		draw_string(
+			font,
+			Vector2(7, 166),
+			"%d АТК  •  %d HP" % [card.atk, card.hp],
+			HORIZONTAL_ALIGNMENT_CENTER,
+			118,
+			13,
+			ink
 		)
-	)
-	draw_string(font, Vector2(7, 166), line, HORIZONTAL_ALIGNMENT_CENTER, 118, 13, ink)
+	else:
+		draw_multiline_string(
+			font, Vector2(8, 161), card.text, HORIZONTAL_ALIGNMENT_CENTER, 116, 10, 2, ink
+		)
 	if disabled:
 		draw_rect(Rect2(5, 5, 122, 178), Color("16132352"))

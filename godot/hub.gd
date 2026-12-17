@@ -140,7 +140,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   BETA 1.5", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   BETA 1.6", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -396,6 +396,7 @@ func collection() -> void:
 		_btn("Разбор +%d" % (price[0] / 20), 1034, y + 11, 185, _trade.bind(k, "salvage")).disabled = (
 			stock <= maxi(1, draft.count(k))
 		)
+	_btn("Моя команда", 50, 603, 230, lineup, true)
 	_btn("‹", 463, 603, 92, scroll.bind(-1))
 	_label("%d / %d" % [page + 1, pages], 608, 606, 110, 20)
 	_btn("›", 723, 603, 92, scroll.bind(1))
@@ -684,3 +685,45 @@ func versus(i: int) -> void:
 	_btn("Колода", 130, 587, 290, open_deck)
 	_btn("Начать бой", 847, 587, 310, begin.bind(i, false), true)
 	message.text = "Кукурузная колода" if i == 1 else db.stages[i][1]
+
+
+func lineup(offset: int = 0) -> void:
+	reset("Состав колоды", collection)
+	var roster := []
+	for k in draft:
+		if db.cards[k].hp and k not in roster:
+			roster.append(k)
+	var hero := TextureRect.new()
+	hero.texture = Art.find("H%d" % model.p.hero)
+	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero.position = Vector2(58, 177)
+	hero.size = Vector2(185, 185)
+	_box(45, 164, 211, 265, Color("693b31"))
+	screen.add_child(hero)
+	var title := _label(db.heroes[model.p.hero], 49, 371, 205, 23, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for n in mini(5, roster.size() - offset):
+		var k: String = roster[offset + n]
+		var x := 290 + n * 190
+		_box(x, 142, 178, 320, Color("382d42"))
+		_miniature(k, Vector2(x + 16, 156), 1.1)
+		_label("Копий: %d" % draft.count(k), x + 21, 368, 145, 17, MINT)
+		_btn("Осмотреть", x + 14, 402, 150, _inspect.bind(k))
+	if offset > 0:
+		_btn("‹", 275, 475, 70, lineup.bind(offset - 5))
+	if roster.size() > offset + 5:
+		_btn("›", 1150, 475, 70, lineup.bind(offset + 5))
+	_label(
+		(
+			"Бойцы %d–%d из %d"
+			% [mini(offset + 1, roster.size()), mini(offset + 5, roster.size()), roster.size()]
+		),
+		575,
+		478,
+		335,
+		18
+	)
+	_btn("Изменить колоду", 45, 554, 210, collection, true)
+	for i in draft.size():
+		_miniature(draft[i], Vector2(281 + i * 30, 547), 0.54)
+	message.text = "Внизу — весь черновик колоды. Для сохранения вернитесь в редактор."
