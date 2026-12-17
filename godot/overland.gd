@@ -15,7 +15,8 @@ func setup(trip, extent: Vector2) -> void:
 	size = Vector2i(extent)
 	own_world_3d = true
 	render_target_update_mode = SubViewport.UPDATE_ONCE
-	msaa_3d = Viewport.MSAA_2X
+	var quality := preload("res://harvest.gd").quality
+	msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("131829")
@@ -28,7 +29,7 @@ func setup(trip, extent: Vector2) -> void:
 	add_child(camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-1, -.65, 0)
-	sun.shadow_enabled = true
+	sun.shadow_enabled = quality > 0
 	sun.directional_shadow_max_distance = 80
 	add_child(sun)
 	for i in trip.state.seen:
@@ -86,6 +87,15 @@ func terrain(trip, i: int) -> void:
 		for j in 4:
 			var t := j * .25 - .375
 			part(0, "a78367", t if east else .1, .03, .1 if east else t, .14, .03, .1)
+	elif q == 0 and (i in s.walls or (i % 7 == 1 and i not in s.sites)):
+		for j in 6 if i in s.walls else 3:
+			var x: float = (j % 3 - 1) * .28
+			var z := .23 if j >= 3 else -.23
+			var h := .33 + .045 * ((j + i) % 4) if i in s.walls else .19
+			part(0, "547b29", x, h * .5, z, .04, h, .04)
+			part(2, "ffbe30", x, h, z, .13, .24, .13)
+			for side in [-1, 1]:
+				part(1, "7da632", x + .065 * side, h * .54, z, .12, h * .82, .13)
 	elif i in s.walls:
 		for j in 3:
 			var x := j * .29 - .29

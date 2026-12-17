@@ -115,3 +115,21 @@ jobs:
         with:
           name: Beta-Screens
           path: godot/*.png
+  sculpt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate geometry and save editable Blender master
+        run: |
+          pip install 'numpy<2' bpy==4.3.0
+          python tools/harvest.py --blend
+          git diff --exit-code godot/guardian0.art godot/guardian1.art
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Harvest-Blender
+          path: Harvest.blend
+          if-no-files-found: error

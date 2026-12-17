@@ -13,6 +13,9 @@ var rig
 func make(r, board, key: String) -> void:
 	b = board
 	rig = r
+	if key == "C06":
+		preload("res://harvest.gd").mount(r)
+		return
 	var dog := key in ["C01", "I04", "C02"]
 	r.height = .61 if dog else (1.15 if key == "C06" else .98)
 	r.gait = "trot" if dog else "march"
@@ -89,24 +92,7 @@ func beast(k: String, body, face, back) -> void:
 
 func person(k: String, body, face) -> void:
 	var corn := k[0] == "C"
-	var giant := k == "C06"
 	var hue := GOLD if corn else MINT
-	if giant:
-		b.orb(body, Vector3.ZERO, Vector3(1.22, 1.05, .89), "f2e465")
-		for d in [-1, 1]:
-			b.orb(face, Vector3(.39 * d, .39, 0), Vector3(.39, .83, .36), GOLD).rotation.z = (
-				-d * .42
-			)
-			rig.taper(b, face, Vector3(.52 * d, .76, 0), Vector3(.33, .16, .31), "fc8969", 0).rotation.z = (
-				-d * .42
-			)
-			b.orb(face, Vector3(.4 * d, .41, .18), Vector3.ONE * .11, INK)
-		for j in 7:
-			b.orb(body, Vector3((j - 3) * .13, .41, .19), Vector3(.24, .36, .35), LEAF).rotation.z = (
-				(j - 3) * .44
-			)
-		b.orb(body, Vector3(0, -.16, .415), Vector3(.34, .054, .06), INK)
-		return
 	rig.taper(
 		b,
 		body,
@@ -154,11 +140,6 @@ func person(k: String, body, face) -> void:
 
 func gear(k: String, arm) -> void:
 	match k:
-		"C06":
-			b.cube(arm, Vector3(.26, -.08, .32), Vector3(.12, .85, .12), LEAF)
-			b.orb(arm, Vector3(.26, .48, .32), Vector3(.38, .8, .38), GOLD)
-			for j in 4:
-				b.orb(arm, Vector3(.26, .24 + j * .14, .32), Vector3(.39, .045, .39), "c68027")
 		"I01":
 			rig.taper(b, arm, Vector3(0, -.15, .47), Vector3(.4, .58, .4), "322954", .5).rotation.x = (
 				PI / 2

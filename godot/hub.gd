@@ -146,7 +146,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.8 Alpha 6", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   2.0 • PC Preview", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -173,6 +173,7 @@ func _quit_game() -> void:
 
 func options() -> void:
 	reset("Настройки и правила", home)
+	message.text = "F3 • Производительность: FPS, время кадра и вызовы отрисовки"
 	_btn("Звук: " + ("вкл" if music else "выкл"), 60, 120, 320, _change.bind(0))
 	_btn("Графика: " + ["низкая", "обычная", "высокая"][quality], 410, 120, 380, _change.bind(1))
 	_btn("Темп ИИ: " + ("быстро" if fast else "обычно"), 815, 120, 395, _change.bind(2))

@@ -90,6 +90,7 @@ func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button
 
 
 func _ready() -> void:
+	add_child(preload("res://metrics.gd").new())
 	var input_test := "--check-input" in OS.get_cmdline_user_args()
 	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
@@ -239,6 +240,7 @@ func restart() -> void:
 
 
 func apply_options(music: bool, quality: int, fast: bool) -> void:
+	preload("res://harvest.gd").quality = quality
 	audio.enabled = music and not checking
 	delay = 0.25 if fast else 0.65
 	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
