@@ -598,7 +598,14 @@ func _gallery(slot: int) -> void:
 
 func examine(board, u: Dictionary) -> void:
 	reset("Боец на поле", close_view)
-	_box(86, 142, 464, 344, Color("493657"))
+	_box(42, 105, 1196, 389, Color("153444"))
+	_box(567, 120, 651, 211, Color("21485a"))
+	_box(567, 337, 651, 241, Color("1b2d3c"))
+	_box(86, 142, 464, 344, Color("273047"))
+	var stage := preload("res://dais.gd").new()
+	stage.position = Vector2(318, 315)
+	stage.hue = Color(SUITS[u.suit])
+	screen.add_child(stage)
 	var display := SubViewportContainer.new()
 	display.position = Vector2(90, 146)
 	screen.add_child(display)

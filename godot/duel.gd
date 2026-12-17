@@ -761,18 +761,13 @@ func check_duel() -> void:
 	practice = false
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
-	if (
-		not verify.elimination(board_content)
-		or not verify.cycles(board_content)
-		or not verify.targeting(board_content)
-		or not verify.lands(board_content)
-		or not verify.cards(board_content)
-		or not verify.profile(board_content)
-		or not verify.walkthrough(board_content)
-		or not verify.matches(board_content, n)
-		or (n == 100 and not verify.extended(board_content))
-	):
-		push_error("Campaign checks failed")
+	for test in ["elimination", "cycles", "targeting", "lands", "cards", "profile", "walkthrough"]:
+		if not verify.call(test, board_content):
+			push_error("Campaign check failed: " + test)
+			get_tree().quit(1)
+			return
+	if not verify.matches(board_content, n) or (n == 100 and not verify.extended(board_content)):
+		push_error("Balance checks failed")
 		get_tree().quit(1)
 		return
 	for yaw in [-0.23, 0.0, 0.23]:

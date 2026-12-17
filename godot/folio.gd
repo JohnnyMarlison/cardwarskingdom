@@ -4,7 +4,7 @@ var compact := false
 var painting: Texture2D
 var card: Dictionary
 var tint: Color
-var serial: int
+var code: String
 var resting := 0.0
 var motion: Tween
 
@@ -12,7 +12,7 @@ var motion: Tween
 func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	card = data
 	painting = preload("res://paintings.gd").find(key)
-	serial = key.hash() % 97
+	code = key
 	tint = hue
 	resting = angle
 	custom_minimum_size = Vector2(132, 188)
@@ -53,15 +53,19 @@ func _draw() -> void:
 	frame.shadow_offset = Vector2(1, 3)
 	draw_style_box(frame, Rect2(0, 0, 132, 188))
 	draw_rect(Rect2(8, 9, 116, 102), tint.lightened(0.54))
-	draw_circle(center, 42, tint.lightened(0.24))
+	for i in 16:
+		var ray := Vector2.UP.rotated(i * TAU / 16)
+		draw_colored_polygon(
+			PackedVector2Array(
+				[center, center + ray.rotated(-0.09) * 48, center + ray.rotated(0.09) * 48]
+			),
+			tint.lightened(0.32)
+		)
+	draw_arc(center, 46, 0, TAU, 64, Color("fffbdd"), 2, true)
 	if painting:
 		draw_texture_rect(painting, Rect2(15, 8, 102, 102), false)
 	else:
-		for i in 6:
-			var axis := Vector2.RIGHT.rotated(i * PI / 3 + serial)
-			draw_circle(center + axis * 23, 14, ink)
-		draw_circle(center, 22, tint)
-		draw_circle(center, 11, paper)
+		_insignia(center, ink)
 	draw_rect(Rect2(8, 110, 116, 69), paper)
 	draw_rect(Rect2(5, 108, 122, 3), ink)
 	var gem := PackedVector2Array(
@@ -89,7 +93,7 @@ func _draw() -> void:
 			Vector2(2, 112)
 		]
 	)
-	draw_colored_polygon(sash, Color("ffdb7c"))
+	draw_colored_polygon(sash, Color("ffdb7c") if not code.begins_with("F") else Color("7feadc"))
 	draw_polyline(sash, ink, 2, true)
 	var font := preload("res://lettering.gd").face()
 	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
@@ -112,3 +116,102 @@ func _draw() -> void:
 		)
 	if disabled:
 		draw_rect(Rect2(5, 5, 122, 178), Color("16132352"))
+
+
+# Enamel insignia, drawn in the coordinate space of the card.
+func _insignia(center: Vector2, ink: Color) -> void:
+	var gold := Color("ffca5f")
+	var frost := Color("80f6ff")
+	var scarlet := Color("ff6356")
+	var jade := Color("80e699")
+	draw_circle(center, 43, ink)
+	draw_arc(center, 40, 0, TAU, 60, gold, 2, true)
+	for n in 12:
+		draw_circle(center + Vector2.UP.rotated(n * TAU / 12) * 35, 1.3, gold)
+	match code:
+		"SP04", "SP10":
+			for n in 6:
+				var ray := Vector2.UP.rotated(n * TAU / 6)
+				draw_line(center, center + ray * 30, frost, 4, true)
+				for d in [-1, 1]:
+					draw_line(
+						center + ray * 14,
+						center + ray * 24 + ray.orthogonal() * d * 8,
+						frost,
+						3,
+						true
+					)
+			draw_circle(center, 8, Color.WHITE if code == "SP04" else Color("7860ef"))
+		"F05", "SP06":
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						Vector2(42, 39),
+						Vector2(66, 31),
+						Vector2(90, 39),
+						Vector2(85, 69),
+						Vector2(66, 86),
+						Vector2(47, 69)
+					]
+				),
+				gold
+			)
+			draw_colored_polygon(
+				PackedVector2Array(
+					[Vector2(66, 37), Vector2(84, 43), Vector2(80, 66), Vector2(66, 78)]
+				),
+				Color("ce6938")
+			)
+			draw_circle(center, 8, frost if code == "F05" else ink)
+		"F03", "SP11":
+			for n in 4:
+				draw_line(
+					center,
+					center + Vector2.UP.rotated(n * PI / 2) * 24,
+					jade if code == "F03" else gold,
+					15,
+					true
+				)
+			draw_circle(center, 5, Color.WHITE)
+		"SP05", "SP07":
+			draw_circle(center + Vector2.DOWN * 7, 17, jade if code == "SP05" else scarlet)
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(66, 29), Vector2(51, 57), Vector2(81, 57)]),
+				jade if code == "SP05" else scarlet
+			)
+			draw_circle(Vector2(59, 61), 4, Color.WHITE)
+		"SP08", "SP12":
+			for n in 3:
+				draw_arc(
+					center,
+					9 + 8 * n,
+					n,
+					n + 4,
+					32,
+					frost if code == "SP08" else Color("e599ff"),
+					5,
+					true
+				)
+		"F06", "SP09", "F02":
+			for i in 3:
+				var tip := center + Vector2((i - 1) * 16, abs(i - 1) * 9 - 26)
+				draw_line(tip + Vector2.DOWN * 42, tip, gold, 5, true)
+				draw_colored_polygon(
+					PackedVector2Array([tip, tip + Vector2(-8, 15), tip + Vector2(8, 15)]),
+					jade if code == "SP09" else scarlet
+				)
+		_:
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						Vector2(68, 29),
+						Vector2(44, 62),
+						Vector2(62, 62),
+						Vector2(55, 88),
+						Vector2(89, 49),
+						Vector2(70, 49),
+						Vector2(80, 29)
+					]
+				),
+				frost if code == "F01" else gold if code == "F04" else scarlet
+			)
