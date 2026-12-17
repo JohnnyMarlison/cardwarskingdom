@@ -73,7 +73,7 @@ func assemble(b, u: Dictionary) -> void:
 		height += 0.21
 	phase = float(u.uid) * 2.4
 	blink = 1.1 + fmod(phase, 3.0)
-	if key in ["C02", "S03", "I04"]:
+	if key in ["C02", "S03", "I04", "B05"]:
 		featured(b)
 		return
 	var chest := joint("spine", Vector3.UP * height)
@@ -197,7 +197,7 @@ func _physics_process(dt: float) -> void:
 	var lift := sin(phase) * (0.13 if gait == "float" else 0.03)
 	set_bone_pose_position(0, Vector3.UP * (height + lift + 0.09 * swing))
 	set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, lean + 0.034 * sin(phase)))
-	if key in ["C02", "S03", "I04"]:
+	if key in ["C02", "S03", "I04", "B05"]:
 		perform()
 		return
 	set_bone_pose_rotation(1, Quaternion(Vector3.UP, sin(phase * 0.65) * 0.14))
@@ -219,7 +219,9 @@ func taper(b, parent, at: Vector3, size: Vector3, color: String, tip: float) -> 
 
 func featured(b) -> void:
 	var torso := joint("spine", Vector3.UP * height)
-	if key == "C02":
+	if key == "B05":
+		shaman(b, torso)
+	elif key == "C02":
 		height = 1.04
 		b.shape(
 			torso,
@@ -264,7 +266,22 @@ func featured(b) -> void:
 		for d in [-1, 1]:
 			eyes.append(b.cube(helm, Vector3(d * 0.13, 0, 0.39), Vector3(0.06, 0.14, 0.03), MILK))
 			var arm := joint("pauldron%d" % d, Vector3(d * 0.45, 0.18, 0), 0)
-			b.cube(arm, Vector3.DOWN * 0.2, Vector3(0.19, 0.6, 0.23), "663639")
+			flexible(
+				b,
+				arm.bone_idx,
+				Contour.skin(
+					"gauntlet",
+					[
+						[-0.55, 0, 0, 0.08],
+						[-0.48, 0.16, 0.15, 0.06],
+						[-0.21, 0.105, 0.11, 0],
+						[0, 0.17, 0.15, 0],
+						[0.12, 0, 0, 0]
+					]
+				),
+				"663639",
+				Vector3.DOWN
+			)
 			b.orb(arm, Vector3.ZERO, Vector3(0.42, 0.32, 0.49), "ffb730")
 			if d < 0:
 				for i in 3:
@@ -335,7 +352,23 @@ func featured(b) -> void:
 			var paw := joint(
 				"paw%d" % i, Vector3(0.27 if i % 2 else -0.27, -0.17, 0.39 if i < 2 else -0.39), 0
 			)
-			taper(b, paw, Vector3.DOWN * 0.19, Vector3(0.27, 0.25, 0.27), "9e2049", 0.26)
+			flexible(
+				b,
+				paw.bone_idx,
+				Contour.skin(
+					"paw",
+					[
+						[-0.46, 0, 0, 0.1],
+						[-0.42, 0.13, 0.16, 0.08],
+						[-0.3, 0.085, 0.09, 0],
+						[-0.13, 0.11, 0.12, -0.04],
+						[0.1, 0.135, 0.16, 0],
+						[0.16, 0, 0, 0]
+					]
+				),
+				"9e2049",
+				Vector3.DOWN
+			)
 	else:
 		height = 1.29
 		b.shape(
@@ -364,7 +397,22 @@ func featured(b) -> void:
 			horn.rotation.z = (-d * 0.4)
 			var wing := joint("wing%d" % d, Vector3(d * 0.23, 0.24, 0), 0)
 			var wrist := joint("wrist%d" % d, Vector3(d * 0.59, 0.08, 0), wing.bone_idx)
-			b.cube(wing, Vector3(d * 0.31, 0, 0), Vector3(0.68, 0.17, 0.46), "4786dd")
+			flexible(
+				b,
+				wing.bone_idx,
+				Contour.skin(
+					"fin%d" % d,
+					[
+						[-0.14, 0, 0, 0],
+						[-0.08, 0.27, 0.24, 0],
+						[0, 0.64, 0.25, 0],
+						[0.12, 0.28, 0.12, 0],
+						[0.15, 0, 0, 0]
+					]
+				),
+				"4786dd",
+				Vector3.RIGHT * d
+			)
 			for j in 3:
 				var shard := taper(
 					b,
@@ -387,6 +435,11 @@ func perform() -> void:
 	var beat := sin(phase)
 	var recoil := lean - 0.36 * swing
 	match key:
+		"B05":
+			pose(1, Vector3.UP, 0.29 * sin(phase * 0.52))
+			pose(2, Vector3.RIGHT, 0.11 * sin(phase - 0.45) - recoil)
+			pose(3, Vector3.RIGHT, 0.26 * beat - 0.7 * swing)
+			pose(4, Vector3.RIGHT, 0.12 * sin(phase + 0.3) + swing * 1.24)
 		"C02":
 			pose(1, Vector3.UP, 0.26 * sin(phase * 0.67))
 			pose(2, Vector3.RIGHT, 0.2 * beat - lean * 2)
@@ -407,3 +460,78 @@ func perform() -> void:
 				pose(1 + j * 3, Vector3.BACK, signum * (0.75 * sin(phase * 3) + recoil))
 				pose(2 + j * 3, Vector3.BACK, signum * (0.54 * sin(phase * 3 - 1) - swing))
 				pose(3 + j * 3, Vector3.RIGHT, beat * 0.3 + swing)
+
+
+# Blend the root of each flexible part into its parent in skeleton rest space.
+func flexible(b, bone: int, mesh: ArrayMesh, color: String, axis: Vector3) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var rest := get_bone_global_rest(bone)
+	for i in vertices.size():
+		var t := smoothstep(-0.11, 0.29, vertices[i].dot(axis))
+		bones.append_array(PackedInt32Array([get_bone_parent(bone), bone, 0, 0]))
+		weights.append_array(PackedFloat32Array([1 - t, t, 0, 0]))
+		vertices[i] = rest * vertices[i]
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var skin_mesh := ArrayMesh.new()
+	skin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var part: MeshInstance3D = b.shape(self, skin_mesh, Vector3.ZERO, Vector3.ONE, color)
+	part.skeleton = NodePath("..")
+	part.skin = create_skin_from_rest_transforms()
+
+
+func shaman(b, body) -> void:
+	var robe := Contour.skin(
+		"mantle",
+		[
+			[-0.55, 0, 0, 0],
+			[-0.5, 0.57, 0.46, 0],
+			[-0.37, 0.54, 0.43, 0],
+			[0.1, 0.34, 0.32, 0],
+			[0.29, 0.47, 0.35, 0],
+			[0.42, 0, 0, 0]
+		]
+	)
+	b.shape(body, robe, Vector3.ZERO, Vector3.ONE, "314769")
+	var face := joint("mask", Vector3.UP * 0.54, 0)
+	b.orb(face, Vector3.ZERO, Vector3(0.97, 0.65, 0.75), "43967e")
+	var crown := joint("lily", Vector3.UP * 0.29, 1)
+	b.orb(crown, Vector3.ZERO, Vector3(1.15, 0.095, 0.91), "82b940")
+	for n in 5:
+		var petal: Node3D = b.orb(
+			crown,
+			Vector3(0.14 * cos(n * 1.257), 0.1, 0.14 * sin(n * 1.257)),
+			Vector3(0.18, 0.32, 0.18),
+			"ff8d99"
+		)
+		petal.rotation.z = cos(n * 1.257) * 0.68
+	for d in [-1, 1]:
+		b.orb(face, Vector3(d * 0.27, 0.14, 0.25), Vector3.ONE * 0.29, MILK)
+		eyes.append(b.orb(face, Vector3(d * 0.27, 0.14, 0.38), Vector3(0.1, 0.16, 0.06), INK))
+		var sleeve := joint("sleeve%d" % d, Vector3(d * 0.43, 0.2, 0), 0)
+		flexible(
+			b,
+			sleeve.bone_idx,
+			Contour.skin(
+				"sleeve",
+				[
+					[-0.6, 0, 0, 0.21],
+					[-0.52, 0.18, 0.17, 0.18],
+					[-0.23, 0.125, 0.13, 0],
+					[0, 0.15, 0.14, 0],
+					[0.12, 0, 0, 0]
+				]
+			),
+			"619a70",
+			Vector3.DOWN
+		)
+		if d == 1:
+			b.cube(sleeve, Vector3(0, 0, 0.34), Vector3(0.07, 1.83, 0.07), "754634")
+			b.orb(sleeve, Vector3(0, 0.85, 0.34), Vector3(0.31, 0.42, 0.31), "baf655")
+	for d in [-1, 1]:
+		var foot := joint("web%d" % d, Vector3(d * 0.22, -0.38, 0), 0)
+		b.orb(foot, Vector3(0, -0.34, 0.08), Vector3(0.31, 0.51, 0.43), "40846d")

@@ -262,6 +262,9 @@ func start_match(chapter: int, training: bool) -> void:
 			game._spawn(0, game.sides[0].hand[i], i)
 			game.sides[0].row[i].tired = false
 			game._spawn(1, game.sides[0].hand[2 - i], i)
+		game._spawn(0, "B05", 3)
+		game.sides[0].row[3].tired = false
+		game._spawn(1, "B05", 3)
 		game.sides[0].row[0].hp -= 1
 	elif training:
 		game = Battle.new(board_content, 888)
