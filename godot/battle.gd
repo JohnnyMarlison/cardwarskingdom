@@ -159,7 +159,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 	var c: Dictionary = data.cards[key]
 	var hp := int(c.hp)
 	if p == 1:
-		hp += [0, 0, 2, 3, 0, 1, -2, -2][chapter]
+		hp += [0, -3, 0, 1, 0, 1, -2, -1][chapter]
 	serial += 1
 	sides[p].row[lane] = {
 		"side": p,
@@ -352,7 +352,7 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 		"SP03":
 			if x.suit != "C":
 				return false
-			x.atk = mini(int(data.cards[x.key].atk) + 4, x.atk + 2)
+			x.atk = mini(int(data.cards[x.key].atk) + (2 if x.attack_cost == 1 else 4), x.atk + 2)
 		"SP04":
 			y.ice = true
 		"SP06":
@@ -623,7 +623,7 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 					and not ready.tired
 					and a.energy >= cost + ready.attack_cost
 					and (k != "L01" or ready.land != 0)
-					and ready.atk < data.cards[ready.key].atk + 4
+					and ready.atk < data.cards[ready.key].atk + (2 if ready.attack_cost == 1 else 4)
 				):
 					score = 64
 					lane = ready.lane
@@ -647,10 +647,16 @@ func bot() -> void:
 	var allies := units(active)
 	if allies.size() < 2:
 		var best := -1
+		var value := -1.0
 		for i in a.hand.size():
 			var c: Dictionary = data.cards[a.hand[i]]
-			if c.hp and c.cost <= a.energy and (best < 0 or c.atk > data.cards[a.hand[best]].atk):
-				best = i
+			if c.hp and c.cost <= a.energy:
+				var score: float = (
+					c.atk + float(c.hp) / 6.0 - c.cost * 0.5 + rng.randf_range(0, 2.5)
+				)
+				if score > value:
+					best = i
+					value = score
 		if best >= 0 and act("play", best, a.row.find(null)):
 			return
 	if not (active and chapter == 0 and turn == 1):

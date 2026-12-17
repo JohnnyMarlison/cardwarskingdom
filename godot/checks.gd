@@ -5,6 +5,7 @@ const Save = preload("res://campaign.gd")
 
 
 func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption := "") -> bool:
+	var viable := true
 	for level in range(7 if start_seed else 0, 8):
 		var rounds := 0
 		var totals := []
@@ -12,6 +13,7 @@ func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption 
 			var wins := 0
 			for seed_value in n:
 				var g := Rules.new(db, seed_value + start_seed, level, h, deck)
+				g._shuffle_deck(g.sides[0].hand)
 				for i in g.sides[0].hand.size():
 					if g.act("play", i, 0):
 						break
@@ -43,8 +45,8 @@ func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption 
 			n
 		)
 		if deck.is_empty() and n >= 50 and totals.min() == 0:
-			return false
-	return true
+			viable = false
+	return viable
 
 
 func cards(db: Dictionary) -> bool:
@@ -109,6 +111,7 @@ func walkthrough(db: Dictionary) -> bool:
 		for level in 8:
 			for trial in 100:
 				var g := Rules.new(db, trial, save.p.stage, h, save.p.deck)
+				g._shuffle_deck(g.sides[0].hand)
 				for i in g.sides[0].hand.size():
 					if g.act("play", i, 0):
 						break
