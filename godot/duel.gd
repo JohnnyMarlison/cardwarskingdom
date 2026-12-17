@@ -1,6 +1,7 @@
-# gdlint: disable=max-returns
+# gdlint: disable=max-returns,max-file-lines
 extends "res://arena.gd"
 
+const Staging = preload("res://staging.gd")
 const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Folio = preload("res://folio.gd")
@@ -51,6 +52,8 @@ var next_ai := 0.0
 var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
+var impact_point := Vector3.ZERO
+var punch := 0.0
 var zoom_angle := 36.0
 var board_content: Dictionary
 
@@ -414,6 +417,8 @@ func _show_flop() -> void:
 func refresh() -> void:
 	guide.clear()
 	var snapshot := game.frame()
+	if game.last_action in ["attack", "drag"]:
+		snapshot.contact = impact_point
 	render_frame(snapshot)
 	for node in figures.values():
 		node.get_node("Stats").hide()
@@ -483,6 +488,8 @@ func command(kind: String, i: int, j: int) -> void:
 		game.sides[0].hand[i] if kind == "play" and i < game.sides[0].hand.size() else ""
 	)
 	var previous_meter: int = game.sides[0].meter
+	if kind in ["attack", "drag"]:
+		impact_point = point(j, 1)
 	var ok: bool = game.act(kind, i, j)
 	selection = ""
 	source = -1
@@ -525,7 +532,7 @@ func command(kind: String, i: int, j: int) -> void:
 func point(lane: int, side: int) -> Vector3:
 	var pos := super.point(lane, side)
 	if game and lane >= 0 and lane < 4:
-		pos.x = preload("res://staging.gd").position_for(game.sides[side].row, lane)
+		pos.x = Staging.position_for(game.sides[side].row, lane)
 	return pos
 
 
@@ -682,6 +689,9 @@ func _process(delta: float) -> void:
 	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
 	angle = wrapf(angle + Input.get_axis("ui_left", "ui_right") * delta, -PI, PI)
 	aim()
+	if punch > 0:
+		punch = maxf(0, punch - delta)
+		camera.position = camera.position.lerp(impact_point, sin(PI * punch / 0.45) * 0.075)
 	if camera.global_transform != old_view:
 		badges.sync(self, badges.roster)
 	var target := cell(get_viewport().get_mouse_position())
@@ -720,7 +730,12 @@ func _process(delta: float) -> void:
 		return
 	next_ai -= delta
 	if next_ai <= 0:
+		var targets := []
+		for lane in 4:
+			targets.append(point(lane, 0))
 		game.bot()
+		if game.last_action in ["attack", "drag"]:
+			impact_point = targets[game.impact]
 		feedback()
 		next_ai = delay
 		refresh()
@@ -852,6 +867,8 @@ func feedback() -> void:
 		"play": "Карта",
 		"end": "Конец хода"
 	}
+	if game.last_action == "end" and game.active and delay > 0.4:
+		Staging.closeup(panel, portraits)
 	if game.last_action == "end":
 		_announce("Ход соперника" if game.active else "Ваш ход", game.active == 1)
 	if game.last_card != "":
@@ -915,7 +932,8 @@ func feedback() -> void:
 	if game.last_action == "end":
 		return
 	if game.last_action in ["drag", "attack"]:
-		pos = point(game.impact, 1 - game.last_side)
+		pos = impact_point
+		punch = 0.45 if not checking else 0.0
 		audio.cue("thump", pos)
 		for j in 8:
 			var axis := Vector3(cos(j * PI / 4), 0, sin(j * PI / 4))

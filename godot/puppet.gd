@@ -36,6 +36,9 @@ var frozen := false
 var tired := false
 var gait: String
 var mass: float
+var poisoned := false
+var cheer := 0.0
+var chill := 0.0
 var lean := 0.0
 var velocity := 0.0
 var heading := 0.0
@@ -180,8 +183,11 @@ func _details(b, chest, head, tail, w: float, h: float, z: float, accent: String
 
 
 func _physics_process(dt: float) -> void:
+	chill += dt
+	rotation.z = 0.025 * sin(chill * 48) if frozen else (0.1 * sin(chill * 6) if poisoned else 0.0)
 	if frozen:
 		return
+	cheer = maxf(0, cheer - dt * 1.8)
 	phase += dt * (2.8 if not tired else 1.7) / sqrt(mass)
 	swing = maxf(0, swing - dt * 2.3)
 	blink -= dt
@@ -195,7 +201,13 @@ func _physics_process(dt: float) -> void:
 	rotation.y = lerp_angle(rotation.y, heading, 1.0 - exp(-dt * 18))
 	heading *= exp(-dt * 4.0)
 	var lift := sin(phase) * (0.13 if gait == "float" else 0.03)
-	set_bone_pose_position(0, Vector3.UP * (height + lift + 0.09 * swing))
+	set_bone_pose_position(
+		0,
+		(
+			Vector3.UP
+			* (height + lift + 0.09 * swing + 0.22 * sin(cheer * PI) - float(poisoned) * 0.09)
+		)
+	)
 	set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, lean + 0.034 * sin(phase)))
 	if key in ["C02", "S03", "I04", "B05"]:
 		perform()
@@ -260,6 +272,9 @@ func featured(b) -> void:
 			Vector3.ONE,
 			"ffcb47"
 		)
+		for n in 9:
+			var a := n * TAU / 9
+			b.orb(helm, Vector3(cos(a) * 0.37, 0.125, sin(a) * 0.32), Vector3.ONE * 0.064, "ffed9d")
 		b.cube(helm, Vector3(0, 0, 0.33), Vector3(0.58, 0.2, 0.1), INK)
 		var crest := joint("plume", Vector3.UP * 0.26, 1)
 		taper(b, crest, Vector3.UP * 0.16, Vector3(0.29, 0.26, 0.35), "439952", 0.01).rotation.x = -0.53
@@ -335,6 +350,14 @@ func featured(b) -> void:
 		b.shape(muzzle, snout, Vector3.ZERO, Vector3.ONE, "fc5578")
 		b.orb(muzzle, Vector3(0, -0.09, 0.31), Vector3(0.47, 0.3, 0.46), MILK)
 		b.orb(muzzle, Vector3(0, 0, 0.52), Vector3(0.17, 0.14, 0.1), INK)
+		for d in [-1, 1]:
+			for i in 3:
+				b.orb(
+					muzzle,
+					Vector3(d * (0.085 + i * 0.038), -0.1 + i % 2 * 0.035, 0.51 - i * 0.016),
+					Vector3.ONE * 0.027,
+					"ae4252"
+				)
 		var brush := joint("candy_tail", Vector3(0, 0, -0.51), 0)
 		var tuft := taper(
 			b, brush, Vector3(0, 0.22, -0.31), Vector3(0.45, 0.5, 0.45), "f75376", 0.07
@@ -389,6 +412,8 @@ func featured(b) -> void:
 			"523a99"
 		)
 		b.orb(torso, Vector3(0, 0.16, 0.15), Vector3(0.67, 0.58, 0.43), MILK)
+		b.orb(torso, Vector3(0, 0.17, 0.33), Vector3(0.32, 0.34, 0.08), "69cffa")
+		b.orb(torso, Vector3(-0.04, 0.215, 0.399), Vector3.ONE * 0.059, MILK)
 		eyes.append(b.orb(torso, Vector3(0, 0.17, 0.35), Vector3(0.17, 0.16, 0.09), "23459d"))
 		for d in [-1, 1]:
 			var horn := taper(
@@ -486,6 +511,14 @@ func shaman(b, body) -> void:
 		]
 	)
 	b.shape(body, robe, Vector3.ZERO, Vector3.ONE, "314769")
+	for i in 13:
+		var a := i * TAU / 13
+		b.orb(
+			body,
+			Vector3(cos(a) * 0.435, 0.2 - 0.16 * sin(a), sin(a) * 0.36),
+			Vector3.ONE * 0.103,
+			"ffcf58" if i % 2 else "52e9ca"
+		)
 	var face := joint("mask", Vector3.UP * 0.54, 0)
 	b.orb(face, Vector3.ZERO, Vector3(0.97, 0.65, 0.75), "43967e")
 	var crown := joint("lily", Vector3.UP * 0.29, 1)

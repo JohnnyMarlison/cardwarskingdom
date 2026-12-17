@@ -140,6 +140,9 @@ func spirit(unit: Dictionary) -> Node3D:
 	var body := Node3D.new()
 	body.name = "Body"
 	root.add_child(body)
+	var aura := preload("res://aura.gd").new()
+	aura.name = "Aura"
+	root.add_child(aura)
 	body.rotation.y = PI if unit.side == 0 else 0.0
 	var rig := preload("res://puppet.gd").new()
 	rig.name = "Rig"
@@ -185,6 +188,14 @@ func render_frame(frame: Dictionary) -> void:
 		var rig = root.get_node("Body/Rig")
 		rig.frozen = bool(unit.ice)
 		rig.tired = resting
+		root.get_node("Aura").sync(self, unit)
+		rig.poisoned = unit.poison > 0
+		if unit.hp > root.get_meta("hp", unit.hp) or unit.atk > root.get_meta("attack", unit.atk):
+			rig.cheer = 1.0
+		if root.get_meta("shield", false) and not unit.shield:
+			rig.velocity -= 3 / rig.mass
+		root.set_meta("attack", unit.atk)
+		root.set_meta("shield", unit.shield)
 		var tags := PackedStringArray()
 		if unit.shield:
 			tags.append("Щит")
@@ -213,7 +224,10 @@ func render_frame(frame: Dictionary) -> void:
 			tween.parallel().tween_property(actor, "position:z", -0.14 if unit.side else 0.14, 0.09)
 			tween.tween_property(actor, "scale:y", 1.1, 0.14)
 			tween.parallel()
-			var dest := point(frame.get("impact", unit.lane), 1 - int(unit.side)) - pos
+			var dest: Vector3 = (
+				frame.get("contact", point(frame.get("impact", unit.lane), 1 - int(unit.side)))
+				- pos
+			)
 
 			rig.heading = atan2(dest.x, dest.z) - (PI if unit.side == 0 else 0.0)
 			rig.heading = wrapf(rig.heading, -PI, PI)
