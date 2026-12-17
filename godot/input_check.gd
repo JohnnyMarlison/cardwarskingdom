@@ -46,7 +46,7 @@ func run(scene) -> bool:
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return false
 	await snapshot(scene, "showcase")
-	await gesture(scene, scene.panel.offset + Vector2(1223, 542))
+	await gesture(scene, scene.panel.offset + Vector2(89, 542))
 	if not scene.hub.visible:
 		return false
 	await snapshot(scene, "flop")
@@ -102,12 +102,12 @@ func run(scene) -> bool:
 	var ally: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var enemy: Vector2 = scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
-	await gesture(scene, scene.panel.offset + Vector2(60, 79), ally)
+	await gesture(scene, scene.panel.offset + Vector2(60, 100), ally)
 	await snapshot(scene, "duel")
 	await gesture(scene, ally, enemy)
 	await gesture(scene, scene.panel.offset + Vector2(694, 607), ally)
 	await gesture(scene, scene.panel.offset + Vector2(1190, 640))
-	await gesture(scene, scene.panel.offset + Vector2(1140, 542))
+	scene.select_mode("flip")
 	await gesture(scene, ally)
 	await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != 5:

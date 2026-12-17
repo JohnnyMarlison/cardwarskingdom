@@ -150,9 +150,8 @@ func extended(db: Dictionary) -> bool:
 func lands(db: Dictionary) -> bool:
 	var g := Rules.new(db, 137)
 	for side in g.sides:
-		for k in side.deck:
-			if not db.cards[k].hp:
-				return false
+		if side.roster.size() > 5 or not side.roster.any(g.cheap):
+			return false
 		for k in side.support:
 			if db.cards[k].hp:
 				return false
@@ -182,23 +181,23 @@ func targeting(db: Dictionary) -> bool:
 	g._spawn(1, "C05", 0)
 	g._spawn(1, "S01", 3)
 	g._begin()
-	if a.energy != 3 or g.act("attack", 0, 2):
+	if a.energy != 4 or g.act("attack", 0, 2):
 		return false
 	if not g.act("attack", 0, 3) or g.impact != 3 or g.last_lane != 0:
 		return false
-	if a.energy != 1 or g.act("drag", 1, 0) or a.row[1].tired:
+	if a.energy != 2 or a.row[1].tired:
 		return false
 	g.act("end")
-	if g.sides[1].energy != 3:
+	if g.sides[1].energy != 4:
 		return false
 	g.act("end")
-	if a.energy != 4:
+	if a.energy != 5:
 		return false
 	g._spawn(1, "C06", 2)
 	var victim: Dictionary = g.sides[1].row[2]
 	var before: int = victim.hp
 	a.hand = ["SP01"]
-	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.energy != 2:
+	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.energy != 3:
 		return false
 	g.turn = 15
 	g._begin()
@@ -250,17 +249,17 @@ func elimination(db: Dictionary) -> bool:
 		g._spawn(0, "C02", 0)
 		g._spawn(1, "C01", 3)
 		g._begin()
-		if a.has("hp") or g.act("attack", 0, 0) or a.energy != 3:
+		if a.has("hp") or g.act("attack", 0, 0) or a.energy != 4:
 			return false
 		for id in Rules.SPECIALS[h]:
-			a.hand = ["C01", "L01", "SP06", "SP02", "SP11"]
+			a.hand = ["SP02", "SP02", "SP06", "SP02", "SP11"]
 			a.energy = 10
 			for i in 5:
-				if a.meter != i or not g.act("play", 0, 1):
+				if a.meter != i or not g.act("play", 0, 0):
 					return false
 			if a.hand != [id] or a.meter != 0:
 				return false
-			a.row[1].hp = 0
+
 			g._clean()
 			if g.winner != -1:
 				return false
@@ -270,14 +269,14 @@ func elimination(db: Dictionary) -> bool:
 		g.sides[1].row[3].hp = 1
 		if not g.act("attack", 0, 3) or g.winner != 0 or g.act("end"):
 			return false
-	for key in ["SP08", "SP01", "F04"]:
+	for key in ["SP01", "F04"]:
 		var duel := Rules.new(db, 1)
 		duel._spawn(0, "C01", 0)
 		duel._spawn(1, "C01", 0)
 		duel._begin()
 		duel.sides[1].row[0].hp = 1
 		duel.sides[0].hand = [key, "C01"]
-		if not duel.act("play", 0, 0) or duel.winner != int(key == "SP08"):
+		if not duel.act("play", 0, 0) or duel.winner != 0:
 			return false
 	var poison := Rules.new(db, 1)
 	poison._spawn(0, "C01", 0)

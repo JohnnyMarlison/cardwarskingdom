@@ -1,3 +1,4 @@
+# gdlint: disable=max-returns
 extends "res://arena.gd"
 
 const Art = preload("res://paintings.gd")
@@ -9,9 +10,9 @@ const Save = preload("res://campaign.gd")
 const LESSON = [
 	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв бесплатный."],
 	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 2. Удар по бойцу даёт карту."],
-	["play", 4, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
-	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 4 энергии."],
-	["flip", 0, 1, "Выберите «Приём», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
+	["play", 3, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
+	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 5 энергии."],
+	["flip", 0, 1, "Нажмите F, нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
 ]
 var hub := preload("res://hub.gd").new()
 var model: Save
@@ -37,7 +38,6 @@ var hint: Label
 var resources: Label
 var selection := ""
 var source := -1
-var reserve_page := 0
 var slots: Dictionary = {}
 var offset := 0
 var origin := Vector2.ZERO
@@ -45,8 +45,6 @@ var dragging := false
 var marker: MeshInstance3D
 var previous_cell := Vector2i(-1, -1)
 var controls := []
-var flip_button: Button
-var hero_button: Button
 var border := preload("res://border.gd").new()
 var meters: Array[ProgressBar] = []
 var next_ai := 0.0
@@ -100,6 +98,11 @@ func _ready() -> void:
 			card.hp = 7 + 2 * int(card.hp)
 			card.atk = maxi(2, int(card.atk))
 	board_content.cards.C06.text = "Приём: +1 ATК всем кукурузным"
+	board_content.cards.SP08.text = "Снять яд и лёд, восстановить 2 HP"
+	for id in ["N01", "N02", "B02"]:
+		board_content.cards[id].text = (
+			"Приём: взять карту из личной пятёрки" + (" • крит 12%" if id == "N02" else "")
+		)
 	board_content.cards.C05.text = "Страж • щит при призыве"
 	board_content.cards.I03.text = "Броня 1 против обычных атак"
 	board_content.cards.C03.text = "Приём: снять щит и нанести 2 урона"
@@ -184,8 +187,13 @@ func _ready() -> void:
 	hand.position = Vector2(574, 514)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(hand)
-	flip_button = button("Приём", 1098, 523, 82, select_mode.bind("flip"))
-	hero_button = button("Флоп", 1184, 523, 95, show_flop)
+	var avatar := Button.new()
+	avatar.flat = true
+	avatar.position = Vector2(23, 490)
+	avatar.size = Vector2(136, 158)
+	avatar.tooltip_text = "Книга флопа"
+	avatar.pressed.connect(show_flop)
+	panel.add_child(avatar)
 	history.position = Vector2(1144, 195)
 	panel.add_child(history)
 	banner = caption(Vector2(438, 94), 404, 28)
@@ -207,10 +215,12 @@ func _ready() -> void:
 			"hover": Color("21a662")
 		}[state]
 		finish.add_theme_stylebox_override(state, style)
-	controls = [flip_button, hero_button, finish]
-	button("Снова", 1098, 468, 82, restart)
-	button("Меню", 1184, 468, 95, leave)
-	button("Бойцы  ›", 18, 435, 120, _next_reserve)
+	controls = [avatar, finish]
+	var menu := button("", 12, 9, 46, leave)
+	menu.tooltip_text = "В меню"
+	var gear := preload("res://gear.gd").new()
+	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.add_child(gear)
 	button("‹", 184, 610, 58, page.bind(-1))
 	button("›", 1038, 610, 58, page.bind(1))
 	marker = cube(self, Vector3.ZERO, Vector3(2.38, 0.012, 2.76), "64b796")
@@ -268,7 +278,6 @@ func start_match(chapter: int, training: bool) -> void:
 	for item in history.get_children():
 		item.free()
 	banner.hide()
-	reserve_page = 0
 	orbiting = false
 	angle = 0
 	tilt = 12
@@ -282,7 +291,7 @@ func start_match(chapter: int, training: bool) -> void:
 	recorded = false
 	if showcase:
 		game = Battle.new(board_content, 137)
-		game.turn = 5
+		game.turn = 4
 		game.sides[0].energy = 7
 		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02", "L01", "L02", "L04"]
 		for i in 3:
@@ -293,6 +302,10 @@ func start_match(chapter: int, training: bool) -> void:
 		game.sides[0].row[3].tired = false
 		game._spawn(1, "B05", 3)
 		game.sides[0].row[0].hp -= 1
+		for side in game.sides:
+			side.roster = ["C02", "S03", "I04", "B05", "S01"]
+			side.hand = side.hand.filter(func(k): return not board_content.cards[k].hp)
+			side.hand.push_front("S01")
 	elif training:
 		game = Battle.new(board_content, 888)
 		game.sides[0].hand = ["C02", "S03", "SP01", "I04"]
@@ -304,7 +317,6 @@ func start_match(chapter: int, training: bool) -> void:
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "C04", "S04", "I04", "I05", "S01", "H1", "H1"][chapter])
-	hero_button.text = "Флоп"
 	hub.hide()
 	panel.show()
 	refresh()
@@ -328,11 +340,6 @@ func page(direction: int) -> void:
 	refresh_hand()
 
 
-func _next_reserve() -> void:
-	reserve_page += 1
-	refresh_hand()
-
-
 func refresh_hand() -> void:
 	if selection == "play":
 		selection = ""
@@ -343,12 +350,9 @@ func refresh_hand() -> void:
 		node.queue_free()
 	slots.clear()
 	var units := _indices(true)
-	reserve_page = posmod(reserve_page, maxi(1, ceili(units.size() / 5.0)))
 	var spells := _indices(false)
 	offset = mini(offset, maxi(0, spells.size() - 6))
-	for tray in [
-		units.slice(5 * reserve_page, 5 * reserve_page + 5), spells.slice(offset, offset + 6)
-	]:
+	for tray in [units, spells.slice(offset, offset + 6)]:
 		for n in tray.size():
 			var i: int = tray[n]
 			var key: String = game.sides[0].hand[i]
@@ -367,13 +371,10 @@ func refresh_hand() -> void:
 				btn.scale = Vector2.ONE * 0.59
 				btn.resting = 0.15 + n * 0.025
 				btn.rotation = btn.resting
-				btn.position = Vector2(30, 45 + n * 67) - hand.position
+				btn.position = Vector2(30, 68 + n * 67) - hand.position
 			else:
 				btn.position = Vector2(spread * 101, spread * spread * 4.8)
-			btn.disabled = (
-				locked()
-				or not (game.cheap(key) if not game.turn else game.sides[0].energy >= c.cost)
-			)
+			btn.disabled = locked()
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)
 			slots[i] = btn
@@ -444,7 +445,7 @@ func refresh() -> void:
 	for btn in controls:
 		btn.disabled = locked() or game.turn == 0
 	refresh_hand()
-	hint.text = "Боец → враг: атака. Удар даёт карту. ПКМ — отмена. СКМ — осмотр / вращение."
+	hint.text = "Боец → враг: атака. Удар даёт карту. F — приём. СКМ — осмотр / вращение."
 	if game.turn == 0:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
 	if game.active == 1:
@@ -626,6 +627,16 @@ func _input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and dragging:
 		dragging = false
 		var target := cell(event.position)
+		if (
+			selection == "play"
+			and slots.has(source)
+			and slots[source].get_global_rect().has_point(event.position)
+		):
+			var key: String = game.sides[0].hand[source]
+			hub.preview(key, _hand_info(key, source))
+			selection = ""
+			source = -1
+			return
 		if target.x < 0 or origin.distance_to(event.position) < 12:
 			return
 		if selection == "attack" and target.y == 1:
@@ -651,6 +662,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_ESCAPE:
 		leave()
+	if event.keycode == KEY_F:
+		select_mode("flip")
 	if event.keycode == KEY_R:
 		restart()
 

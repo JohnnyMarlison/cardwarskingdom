@@ -128,7 +128,7 @@ func reset(title: String, back: Callable = Callable()) -> void:
 		for i in 4:
 			var x := 849 + 107 * i
 			_label(["Уровень", "Золото", "Материал", "Эхо"][i], x, 23, 78, 14, GOLD)
-			_label(str(amounts[i]), x, 43, 78, 17)
+			_label(str(int(amounts[i])), x, 43, 78, 17)
 	if model.dirty:
 		_btn("Запись не удалась • повторить", 915, 656, 320, _retry, true)
 
@@ -141,7 +141,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.7 RC8", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.7 RC9", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -172,9 +172,9 @@ func options() -> void:
 	_btn("Темп ИИ: " + ("быстро" if fast else "обычно"), 815, 120, 395, _change.bind(2))
 	var rules = [
 		"Бойцы слева. Землю из руки дайте союзнику вместо старой. Первый призыв бесплатный.",
-		"Боец → любой враг. Энергия общая: 3 на старте, +1 до 10. Можно бить повторно.",
+		"Боец → любой враг. Энергия общая: 4 на старте, +1 до 10. Можно бить повторно.",
 		"Потеряли последнего бойца — проиграли. Атаковать можно только врагов на поле.",
-		"Приём утомляет бойца. Пять обычных карт дают бесплатную карту героя. Кнопка «Флоп» — колода.",
+		"F: приём утомляет бойца. Пять обычных карт дают бесплатную карту героя. Портрет — колода.",
 		"Щит поглощает удар. Лёд пропускает действие, яд наносит 1 урон три хода.",
 		"Павшие бойцы не возвращаются в колоду. Не оставляйте одного бойца без защиты.",
 		"Одна фракция: рывок на чётных ходах.",
@@ -683,9 +683,7 @@ func versus(i: int) -> void:
 		screen.add_child(face)
 		var cards: Array = Array(db.stages[i][4].split(" ")) if side else model.p.deck
 		var shown := []
-		for k in cards:
-			if not db.cards[k].hp or k in shown:
-				continue
+		for k in Rules.roster(db.cards, cards):
 			var tile := TextureRect.new()
 			tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tile.texture = Art.find(k)
@@ -763,6 +761,7 @@ func _pool(key: String, next: int, magic: int) -> void:
 		tile.scale = Vector2.ONE * 0.73
 		tile.mouse_entered.disconnect(tile.lift.bind(true))
 		tile.mouse_exited.disconnect(tile.lift.bind(false))
+		tile.pressed.connect(card_detail.bind(id, card))
 		tile.position = Vector2(x, 526)
 		screen.add_child(tile)
 	message.text = "Удар по существу даёт следующую карту. После пятой цикл начинается заново."
@@ -795,12 +794,15 @@ func flop_book(g: Rules) -> void:
 		if id in Rules.SPELL_SHIFT:
 			info.text = info.text.replace("Магия", str(g.spell_damage(id)))
 		tile.configure(id, info, [Color("6dc2ee"), Color("ffa946"), Color("67dac3")][g.hero], 0)
-		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tile.position = Vector2(169 + 203 * i, 309)
+		tile.mouse_entered.disconnect(tile.lift.bind(true))
+		tile.mouse_exited.disconnect(tile.lift.bind(false))
+		tile.pressed.connect(card_detail.bind(id, info))
+		tile.pivot_offset = Vector2.ZERO
+		tile.position = Vector2(155 + 203 * i, 311)
 		tile.scale = Vector2.ONE * 1.28
 		screen.add_child(tile)
 		if not i:
-			_label("Следующая", 188, 270, 170, 20, GOLD)
+			_label("Следующая", 185, 272, 170, 18, GOLD)
 		tile.modulate.a = 0
 		tile.create_tween().tween_property(tile, "modulate:a", 1.0, 0.18).set_delay(i * 0.055)
 	_label(
@@ -812,3 +814,54 @@ func flop_book(g: Rules) -> void:
 		MINT
 	)
 	_btn("Вернуться в бой", 488, 605, 310, close_view, true)
+
+
+func card_detail(key: String, info: Dictionary) -> void:
+	var cover := ColorRect.new()
+	cover.color = Color("101120eb")
+	cover.size = Vector2(1280, 720)
+	screen.add_child(cover)
+	var tile := Mini.new()
+	tile.configure(key, info, Color(SUITS[db.factions[key]]), 0)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.position = Vector2(221, 267)
+	tile.pivot_offset = Vector2(66, 94)
+	cover.add_child(tile)
+	(
+		tile
+		. create_tween()
+		. tween_property(tile, "scale", Vector2.ONE * 2.7, 0.18)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	var notes := Label.new()
+	notes.position = Vector2(535, 153)
+	notes.size = Vector2(615, 420)
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.add_theme_font_override("font", Letters.face())
+	notes.add_theme_font_size_override("font_size", 25)
+	notes.text = info.name + "   •   Энергия: %d\n\n" % info.cost + info.text
+	if info.hp:
+		notes.text += (
+			"\n\nЗдоровье %d   •   Атака %d   •   Магия %d\nУдар стоит %d энергии.\n\nКарты за атаки: "
+			% [info.hp, info.atk, Rules.magic_for(key, info), ceili(info.cost / 2.0)]
+		)
+		var pool := PackedStringArray()
+		for id in Rules.POOLS[key]:
+			pool.append(db.cards[id].name)
+		notes.text += ", ".join(pool)
+	elif key.begins_with("L"):
+		notes.text += "\n\nДайте одному союзнику. Новая земля заменит прежнюю."
+	cover.add_child(notes)
+	var back := Button.new()
+	back.position = Vector2(535, 580)
+	back.size = Vector2(300, 54)
+	back.text = "Закрыть"
+	cover.add_child(back)
+	back.pressed.connect(cover.queue_free)
+
+
+func preview(key: String, info: Dictionary) -> void:
+	reset("Карта", close_view)
+	card_detail(key, info)
+	screen.get_child(-1).tree_exiting.connect(hide, CONNECT_ONE_SHOT)

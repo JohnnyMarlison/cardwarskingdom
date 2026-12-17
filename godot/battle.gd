@@ -77,7 +77,7 @@ func _init(
 	for p in 2:
 		var side := {
 			"flop": SPECIALS[player if p == 0 else [2, 1, 0, 2, 2, 0, 1, 1][level]].duplicate(),
-			"deck": [],
+			"roster": roster(data.cards, data.decks[p]),
 			"support": [],
 			"used": [],
 			"discard": [],
@@ -87,24 +87,14 @@ func _init(
 			"origins": {},
 			"meter": 0,
 		}
-		# Independent draw and discard piles. Keep stable command indices across both trays.
 		for key in data.decks[p]:
-			if data.cards[key].hp:
-				side.deck.append(key)
-			elif not key.begins_with("F"):
+			if not data.cards[key].hp and not key.begins_with("F"):
 				side.support.append(key)
 		sides.append(side)
+		side.hand = side.roster.duplicate()
+		if p == 1:
+			_shuffle_deck(side.hand)
 		_shuffle_deck(side.support)
-		_shuffle_deck(side.deck)
-		for n in 4:
-			_creature(side)
-		if not side.hand.any(cheap):
-			for j in side.deck.size():
-				if cheap(side.deck[j]):
-					var swap: String = side.hand[0]
-					side.hand[0] = side.deck[j]
-					side.deck[j] = swap
-					break
 		for n in 3:
 			_support(side)
 
@@ -122,8 +112,19 @@ func _support(side: Dictionary) -> void:
 		side.hand.append(side.support.pop_back())
 
 
-func draw_card(side: Dictionary) -> void:
-	_creature(side)
+static func roster(cards: Dictionary, deck: Array) -> Array:
+	var team := []
+	var starter := ""
+	for key in deck:
+		if not cards[key].hp:
+			continue
+		if cards[key].cost <= 3 and starter == "":
+			starter = key
+		if key not in team and team.size() < 5:
+			team.append(key)
+	if starter != "" and starter not in team:
+		team[4] = starter
+	return team
 
 
 func _reward(u: Dictionary) -> void:
@@ -140,11 +141,6 @@ func _remove(side: Dictionary, index: int) -> void:
 		if i != index:
 			remaining[i - int(i > index)] = side.origins[i]
 	side.origins = remaining
-
-
-func _creature(side: Dictionary) -> void:
-	if not side.deck.is_empty():
-		side.hand.append(side.deck.pop_back())
 
 
 func cheap(key: String) -> bool:
@@ -250,8 +246,7 @@ func _begin() -> void:
 		turn += 1
 
 	extra = false
-	a.energy = mini(10, turn + 2)
-	draw_card(a)
+	a.energy = mini(10, turn + 3)
 	for u in a.row:
 		if not u:
 			continue
@@ -272,9 +267,6 @@ func _begin() -> void:
 			var next := 1 + int(turn >= 4) + int(turn >= 7)
 			if next > phase:
 				phase = next
-				draw_card(a)
-			if phase == 3 and turn % 2 == 0:
-				draw_card(a)
 		if turn % (2 if phase >= 2 else 3) == 0:
 			if chapter >= 6:
 				for ally in units(active):
@@ -284,11 +276,8 @@ func _begin() -> void:
 			var targets := units(0)
 			if chapter == 4 and targets.size():
 				targets[rng.randi_range(0, targets.size() - 1)].ice = true
-	if chapter == 5:
-		if rng.randi_range(0, 1):
-			draw_card(a)
-		else:
-			a.energy = mini(10, a.energy + 1)
+	if chapter == 5 and active == 1 and turn % 2 == 0:
+		_support(a)
 
 
 func defender_for(u: Dictionary, lane: int = -1):
@@ -385,9 +374,9 @@ func _cast(key: String, x, y, lane: int, index: int) -> bool:
 			_hit(y, spell_damage(key, index))
 			y.poison = 3
 		"SP08":
-			_release_land(x)
-			sides[active].hand.append(x.key)
-			sides[active].row[lane] = null
+			x.poison = 0
+			x.ice = false
+			x.hp = mini(x.cap, x.hp + 2)
 		"SP11":
 			_grow(x, 3)
 		"SP12":
@@ -442,7 +431,7 @@ func _play(index: int, lane: int) -> bool:
 	if c.cost > a.energy:
 		return false
 	if c.hp > 0:
-		if a.row[lane]:
+		if a.row[lane] or units(active).size() + a.discard.size() >= 5:
 			return false
 		_spawn(active, key, lane)
 	else:
@@ -505,9 +494,9 @@ func _activate(u: Dictionary, lane: int) -> bool:
 			u.lane = lane
 			_terrain(lane)
 		"N02", "B02":
-			draw_card(a)
+			_reward(u)
 		"N01":
-			a.energy = mini(10, a.energy + 1)
+			_reward(u)
 		"S01", "S05":
 			for ally in a.row:
 				if not ally or (u.key == "S01" and ally.uid != u.uid):
@@ -589,6 +578,70 @@ func _priority(key: String, j: int) -> int:
 	return -target.atk if target else 0
 
 
+func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
+	var foe: Dictionary = foes[0]
+	var ready: Dictionary = allies[0]
+	var wounded: Dictionary = allies[0]
+	for u in allies:
+		if u.cap - u.hp > wounded.cap - wounded.hp:
+			wounded = u
+		if not u.tired and (ready.tired or power(u) > power(ready)):
+			ready = u
+	var best := 0
+	var choice := [0, 0]
+	for i in a.hand.size():
+		var k: String = a.hand[i]
+		var cost: int = data.cards[k].cost
+		if cost > a.energy or data.cards[k].hp:
+			continue
+		var lane: int = foe.lane
+		var score := 0
+		match k:
+			"SP01", "SP05", "SP07", "F01":
+				if not foe.shield:
+					var damage := spell_damage(k, i)
+					score = 100 if damage >= foe.hp else 42 + damage - cost
+			"SP04":
+				for enemy in foes:
+					if not enemy.ice and power(enemy) >= 3:
+						score = 52
+						lane = enemy.lane
+						break
+			"SP10", "F04":
+				score = 70 if foes.size() > 1 else 34
+			"SP06", "F05":
+				if not wounded.shield:
+					score = 62 if wounded.hp * 2 <= wounded.cap else 36
+					lane = wounded.lane
+			"SP02", "SP08", "F03":
+				if wounded.cap - wounded.hp >= 3 or (k == "SP08" and wounded.poison):
+					score = 60
+					lane = wounded.lane
+			"SP03", "L01", "F02":
+				if (
+					ready.suit == "C"
+					and not ready.tired
+					and a.energy >= cost + ready.attack_cost
+					and (k != "L01" or ready.land != 0)
+					and ready.atk < data.cards[ready.key].atk + 4
+				):
+					score = 64
+					lane = ready.lane
+			"F06", "SP09":
+				if not extra and (k == "F06" or allies.any(func(u): return u.suit == "C")):
+					score = 72
+			"SP11":
+				if wounded.growth < 6:
+					score = 32
+					lane = wounded.lane
+			"SP12":
+				score = 30
+		if score > best:
+			best = score
+			choice = [i, lane]
+	return best > 0 and act("play", choice[0], choice[1])
+
+
 func bot() -> void:
 	var a: Dictionary = sides[active]
 	var allies := units(active)
@@ -604,6 +657,15 @@ func bot() -> void:
 		var foes := units(1 - active)
 		foes.sort_custom(func(l, r): return l.hp + int(l.shield) * 4 < r.hp + int(r.shield) * 4)
 		allies.sort_custom(func(l, r): return power(l) * r.attack_cost > power(r) * l.attack_cost)
+		for u in allies:
+			if (
+				not foes[0].shield
+				and power(u) >= foes[0].hp + int(foes[0].key == "I03")
+				and act("attack", u.lane, foes[0].lane)
+			):
+				return
+		if _tactic(a, allies, foes):
+			return
 		for u in allies:
 			if act("attack", u.lane, foes[0].lane):
 				return
