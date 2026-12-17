@@ -199,7 +199,7 @@ func render_frame(frame: Dictionary) -> void:
 		if not root.has_meta("slot"):
 			root.position = pos
 		elif root.get_meta("slot") != pos:
-			var old: Tween = root.get_meta("slide", null)
+			var old: Tween = root.get_meta("slide") if root.has_meta("slide") else null
 			if old and old.is_valid():
 				old.kill()
 			var slide := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
