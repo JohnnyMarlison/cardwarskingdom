@@ -1,5 +1,6 @@
 extends "res://arena.gd"
 
+const Letters = preload("res://lettering.gd")
 const Folio = preload("res://folio.gd")
 const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
@@ -47,6 +48,7 @@ var board_content: Dictionary
 
 func caption(at: Vector2, width: int, font_size: int) -> Label:
 	var label := Label.new()
+	label.add_theme_font_override("font", Letters.face(font_size >= 23))
 	panel.add_child(label)
 	label.position = at
 	label.size = Vector2(width, 36)
@@ -60,13 +62,15 @@ func caption(at: Vector2, width: int, font_size: int) -> Label:
 
 func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button:
 	var btn := Button.new()
+	btn.add_theme_font_override("font", Letters.face())
 	panel.add_child(btn)
 	btn.text = title
 	btn.position = Vector2(x, y)
 	btn.size = Vector2(w, 45)
 	btn.focus_mode = Control.FOCUS_NONE
 	var leather := StyleBoxFlat.new()
-	leather.bg_color = Color("513327")
+	leather.bg_color = Color("225e79")
+	leather.set_corner_radius_all(15)
 	leather.border_color = Color("e2af64")
 	leather.set_border_width_all(2)
 	btn.add_theme_stylebox_override("normal", leather)

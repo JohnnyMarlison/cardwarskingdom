@@ -16,7 +16,7 @@ func sync(board, units: Array) -> void:
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
+	var font := preload("res://lettering.gd").face()
 	for i in roster.size():
 		var u: Dictionary = roster[i]
 		var center := anchors[i] + Vector2(0, 23)

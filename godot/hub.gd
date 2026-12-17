@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
+const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
@@ -17,6 +18,8 @@ var music := true
 var quality := 1
 var fast := false
 var message: Label
+var cover: Texture2D
+var route_map: Texture2D
 var panorama := TextureRect.new()
 var screen := Control.new()
 var settings := ConfigFile.new()
@@ -31,7 +34,9 @@ func setup(profile: Save) -> void:
 	layer = 5
 	var img := Image.new()
 	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://valley.art")) == OK:
-		panorama.texture = ImageTexture.create_from_image(img)
+		route_map = ImageTexture.create_from_image(img)
+	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://home.art")) == OK:
+		cover = ImageTexture.create_from_image(img)
 	panorama.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	panorama.size = Vector2(1280, 720)
 	panorama.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,7 +62,7 @@ func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
 	var node := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(3)
+	style.set_corner_radius_all(13)
 	style.set_border_width_all(2)
 	style.border_color = Color("936440")
 	node.add_theme_stylebox_override("panel", style)
@@ -70,6 +75,7 @@ func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
 func _label(value: String, x: int, y: int, w: int, size: int = 18, color: Color = PALE) -> Label:
 	var node := Label.new()
 	node.text = value
+	node.add_theme_font_override("font", Letters.face(size >= 28))
 	node.position = Vector2(x, y)
 	node.size = Vector2(w, size + 14)
 	node.clip_text = true
@@ -83,17 +89,19 @@ func _label(value: String, x: int, y: int, w: int, size: int = 18, color: Color 
 func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := false) -> Button:
 	var node := Button.new()
 	node.text = title
+	node.add_theme_font_override("font", Letters.face())
+	node.add_theme_constant_override("outline_size", 3)
 	node.position = Vector2(x, y)
 	node.size = Vector2(w, 44)
 	node.focus_mode = Control.FOCUS_NONE
 	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(3)
+	style.set_corner_radius_all(13)
 	style.set_border_width_all(2)
 	style.border_color = Color("dba763")
-	style.bg_color = Color("476043") if accent else Color("694332")
+	style.bg_color = Color("188166") if accent else Color("265878")
 	node.add_theme_stylebox_override("normal", style)
 	var glow: StyleBoxFlat = style.duplicate()
-	glow.bg_color = Color("995736")
+	glow.bg_color = Color("287c99")
 	node.add_theme_stylebox_override("hover", glow)
 	node.add_theme_font_size_override("font_size", 16)
 	node.pressed.connect(action)
@@ -103,6 +111,7 @@ func _btn(title: String, x: int, y: int, w: int, action: Callable, accent := fal
 
 func reset(title: String, back: Callable = Callable()) -> void:
 	show()
+	panorama.texture = cover if title == "ДОЛИНА ЧЕТЫРЁХ ТРОП" else route_map
 	for c in screen.get_children():
 		c.hide()
 		c.queue_free()
@@ -138,8 +147,8 @@ func _retry() -> void:
 
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
-	_box(51, 137, 460, 476, Color("241e23eb"))
-	_label("КАМПАНИЯ   /   BETA 1.3.8", 84, 162, 402, 21, MINT)
+	_box(51, 137, 460, 476, Color("1c354de6"))
+	_label("КАМПАНИЯ   /   BETA 1.4", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))

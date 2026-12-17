@@ -60,7 +60,7 @@ func _draw() -> void:
 	draw_rect(Rect2(5, 108, 122, 3), ink)
 	draw_circle(Vector2(19, 21), 18, ink)
 	draw_circle(Vector2(19, 21), 15, Color("673598"))
-	var font := get_theme_font("font")
+	var font := preload("res://lettering.gd").face()
 	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
 	draw_multiline_string(
 		font, Vector2(10, 128), card.name, HORIZONTAL_ALIGNMENT_CENTER, 112, 13, 2, ink
