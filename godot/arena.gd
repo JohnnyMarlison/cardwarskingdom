@@ -251,10 +251,11 @@ func render_frame(frame: Dictionary) -> void:
 				)
 				tween.tween_property(gone, "scale", Vector3.ONE * 0.01, 0.16)
 				tween.tween_callback(gone.queue_free)
-	hud.text = (
-		"ВЫ   %d HP       •       РАУНД %d       •       %s   %d HP"
-		% [frame.hp[0], frame.turn, replay.opponent, frame.hp[1]]
-	)
+	if frame.has("hp"):
+		hud.text = (
+			"ВЫ   %d HP       •       РАУНД %d       •       %s   %d HP"
+			% [frame.hp[0], frame.turn, replay.opponent, frame.hp[1]]
+		)
 	var caption: String = MOVES[frame.action]
 	if cursor == replay.frames.size() - 1:
 		caption = "Победа" if replay.winner == 0 else "Поражение"

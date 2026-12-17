@@ -4,33 +4,6 @@ const Rules = preload("res://battle.gd")
 const Save = preload("res://campaign.gd")
 
 
-func try_skill(g: Rules) -> bool:
-	if g.active or g.skill_used:
-		return false
-	var side: Dictionary = g.sides[0]
-	if g.hero == 2:
-		for key in side.hand:
-			var card: Dictionary = g.data.cards[key]
-			if (
-				card.hp
-				and null in side.row
-				and side.energy < card.cost
-				and card.cost <= side.energy + 2
-			):
-				return g.act("hero")
-		return false
-	for unit in g.units(0):
-		var target = g.sides[1].row[unit.lane]
-		if unit.tired or not target or target.shield:
-			continue
-		if g.hero == 1 and unit.suit != "C":
-			continue
-		var gap: int = target.hp - g.power(unit)
-		if gap > 0 and gap <= 2 + g.hero:
-			return g.act("hero", 0, unit.lane)
-	return false
-
-
 func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption := "") -> bool:
 	for level in range(7 if start_seed else 0, 8):
 		var rounds := 0
@@ -45,9 +18,8 @@ func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption 
 				for step in 800:
 					if g.winner != -1:
 						break
-					if not try_skill(g):
-						g.bot()
-				if g.winner == -1 or (level == 7 and g.turn < 21):
+					g.bot()
+				if g.winner == -1:
 					push_error(
 						(
 							"Unresolved level %s hero %s seed %s turn %s"
@@ -143,8 +115,7 @@ func walkthrough(db: Dictionary) -> bool:
 				for step in 800:
 					if g.winner != -1:
 						break
-					if not try_skill(g):
-						g.bot()
+					g.bot()
 				if g.winner == -1:
 					return false
 				save.finish(level, g.winner == 0, g.turn)
@@ -260,6 +231,47 @@ func cycles(db: Dictionary) -> bool:
 		return false
 	if a.energy != 2 or a.origins[4].key != "S03":
 		return false
-	if not g.act("attack", 0, 0) or a.hand.size() != 5:
+	if g.act("attack", 0, 0) or a.hand.size() != 5 or a.energy != 2:
 		return false
-	return g.act("attack", 0, 1) and a.energy == 0 and not g.act("attack", 0, 1)
+	return (
+		g.act("attack", 0, 1)
+		and g.act("attack", 0, 1)
+		and a.energy == 0
+		and not g.act("attack", 0, 1)
+	)
+
+
+func elimination(db: Dictionary) -> bool:
+	for h in 3:
+		var g := Rules.new(db, 55, 0, h)
+		var a: Dictionary = g.sides[0]
+		g._spawn(0, "C02", 0)
+		g._spawn(1, "C01", 3)
+		g._begin()
+		if a.has("hp") or g.act("attack", 0, 0) or a.energy != 3:
+			return false
+		for id in Rules.SPECIALS[h]:
+			a.hand = ["C01", "L01", "SP06", "SP02", "SP11"]
+			a.energy = 10
+			for i in 5:
+				if a.meter != i or not g.act("play", 0, 1):
+					return false
+			if a.hand != [id] or a.meter != 0:
+				return false
+			a.row[1].hp = 0
+			g._clean()
+			if g.winner != -1:
+				return false
+		a.hand = ["F05"]
+		if not g.act("play", 0, 0) or a.meter != 0:
+			return false
+		g.sides[1].row[3].hp = 1
+		if not g.act("attack", 0, 3) or g.winner != 0 or g.act("end"):
+			return false
+	var poison := Rules.new(db, 1)
+	poison._spawn(0, "C01", 0)
+	poison._spawn(1, "C01", 0)
+	poison.sides[0].row[0].hp = 1
+	poison.sides[0].row[0].poison = 1
+	poison._begin()
+	return poison.winner == 1

@@ -29,7 +29,7 @@ func _draw() -> void:
 		var hp := center - Vector2(0, 15)
 		draw_circle(hp, 12, ink)
 		draw_string(font, hp + Vector2(-18, 5), str(int(u.hp)), HORIZONTAL_ALIGNMENT_CENTER, 36, 15)
-		_badge(center + Vector2(-51, 1), "7635bb", "–" if u.key == "I03" else str(u.attack_cost))
+		_badge(center + Vector2(-51, 1), "7635bb", str(u.attack_cost))
 		_badge(center + Vector2(25, 9), "cc372b", str(u.atk))
 		_badge(center + Vector2(51, 0), "3059b7", str(u.magic))
 		var state := PackedStringArray()

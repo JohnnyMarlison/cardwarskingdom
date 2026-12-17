@@ -141,7 +141,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.7 RC5", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.7 RC6", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -173,11 +173,11 @@ func options() -> void:
 	var rules = [
 		"Бойцы слева. Землю из руки дайте союзнику вместо старой. Первый призыв бесплатный.",
 		"Боец → любой враг. Энергия общая: 3 на старте, +1 до 10. Можно бить повторно.",
-		"Убийство или пустая линия: −1 HP герою, максимум 2 за ход. При 0 HP бой окончен.",
-		"Флюп заменяет атаку. Пять заклинаний дают бесплатную карту. ПКМ — отмена. СКМ — осмотр.",
+		"Потеряли последнего бойца — проиграли. Атаковать можно только врагов на поле.",
+		"Приём утомляет бойца. Пять обычных карт дают бесплатную карту героя. Кнопка «Флоп» — колода.",
 		"Щит поглощает удар. Лёд пропускает действие, яд наносит 1 урон три хода.",
-		"Башня защищает четвёртую линию. При разрушении герой теряет 1 HP.",
-		"Одна фракция: рывок на чётных ходах или без бойцов. Болото — также без лечения.",
+		"Павшие бойцы не возвращаются в колоду. Не оставляйте одного бойца без защиты.",
+		"Одна фракция: рывок на чётных ходах.",
 		"Стрелки: поворот и наклон. Колесо: масштаб. Esc: выход из боя без награды.",
 		"Прогресс сохраняется после боя. При смене героя начинается новая кампания."
 	]
@@ -231,9 +231,13 @@ func heroes() -> void:
 		_box(x, 213, 370, 308, Color("432d2a"))
 		_label(db.heroes[h], x + 24, 248, 310, 32, GOLD)
 		_label(
-			["+2 ATK бойцу на ход", "+3 ATK всей кукурузе", "+2 энергии"][h], x + 24, 323, 330, 21
+			["Первый флоп: удар", "Первый флоп: +3 кукурузе", "Первый флоп: общий щит"][h],
+			x + 24,
+			323,
+			330,
+			21
 		)
-		_label("Раз за бой" if not h else "Каждые три хода", x + 24, 367, 322, 17, MINT)
+		_label("Награда за каждые пять карт", x + 24, 367, 322, 17, MINT)
 		_btn("Начать заново", x + 22, 445, 325, _new_game.bind(h), true)
 
 
@@ -755,3 +759,49 @@ func _pool(key: String, next: int, magic: int) -> void:
 		tile.position = Vector2(x, 526)
 		screen.add_child(tile)
 	message.text = "Удар по существу даёт следующую карту. После пятой цикл начинается заново."
+
+
+func flop_book(g: Rules) -> void:
+	reset("Книга флопа", close_view)
+	var a: Dictionary = g.sides[0]
+	_box(110, 109, 1060, 486, Color("173c48"))
+	_box(146, 130, 142, 142, Color("e5ad58"))
+	var portrait := TextureRect.new()
+	portrait.texture = Art.find("H%d" % g.hero)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.position = Vector2(153, 137)
+	portrait.size = Vector2(128, 128)
+	screen.add_child(portrait)
+	_label(db.heroes[g.hero], 323, 134, 510, 32, GOLD)
+	_label(
+		"Разыграно %d из 5   •   Бойцов в строю: %d" % [a.meter, g.units(0).size()],
+		323,
+		191,
+		760,
+		22
+	)
+	for i in 5:
+		_box(324 + 148 * i, 240, 140, 16, GOLD if i < a.meter else Color("112532"))
+		var id: String = a.flop[i]
+		var tile := Mini.new()
+		var info: Dictionary = db.cards[id].duplicate()
+		if id in Rules.SPELL_SHIFT:
+			info.text = info.text.replace("Магия", str(g.spell_damage(id)))
+		tile.configure(id, info, [Color("6dc2ee"), Color("ffa946"), Color("67dac3")][g.hero], 0)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.position = Vector2(169 + 203 * i, 309)
+		tile.scale = Vector2.ONE * 1.28
+		screen.add_child(tile)
+		if not i:
+			_label("Следующая", 188, 270, 170, 20, GOLD)
+		tile.modulate.a = 0
+		tile.create_tween().tween_property(tile, "modulate:a", 1.0, 0.18).set_delay(i * 0.055)
+	_label(
+		"Каждая пятая карта даёт бесплатный флоп. Атаки и сами флопы не считаются.",
+		170,
+		553,
+		980,
+		19,
+		MINT
+	)
+	_btn("Вернуться в бой", 488, 605, 310, close_view, true)

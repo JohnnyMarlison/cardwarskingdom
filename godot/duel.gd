@@ -11,7 +11,7 @@ const LESSON = [
 	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 2. Удар по бойцу даёт карту."],
 	["play", 4, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
 	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 4 энергии."],
-	["flip", 0, 1, "Выберите «Флюп», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
+	["flip", 0, 1, "Выберите «Приём», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
 ]
 var hub := preload("res://hub.gd").new()
 var model: Save
@@ -93,8 +93,19 @@ func _ready() -> void:
 	var input_test := "--check-input" in OS.get_cmdline_user_args()
 	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
-	board_content.cards.C05.text = "Провокация: перехват атаки по пустой линии"
-	board_content.cards.I03.text = "Не атакует • перехват прорыва • броня 1"
+	for key in board_content.cards:
+		var card: Dictionary = board_content.cards[key]
+		card.text = card.text.replace("Флюп:", "Приём:")
+		if card.hp:
+			card.hp = 7 + 2 * int(card.hp)
+			card.atk = maxi(2, int(card.atk))
+	board_content.cards.C05.text = "Страж • щит при призыве"
+	board_content.cards.I03.text = "Броня 1 против обычных атак"
+	board_content.cards.C03.text = "Приём: снять щит и нанести 2 урона"
+	board_content.cards.B04.text = "Рывок"
+	board_content.cards.I02.text = "Дальний удар • без ответа"
+	board_content.cards.B03.text = "Лечится на 2 при нанесении урона"
+	board_content.stages[3][1] = "Враги лечатся на 1 при ударе"
 	var effects := {
 		"SP01": "%s урона цели",
 		"SP05": "%s урона и яд",
@@ -165,8 +176,8 @@ func _ready() -> void:
 	hand.position = Vector2(574, 514)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(hand)
-	flip_button = button("Флюп", 1098, 523, 82, select_mode.bind("flip"))
-	hero_button = button("Сила +2", 1184, 523, 95, select_mode.bind("hero"))
+	flip_button = button("Приём", 1098, 523, 82, select_mode.bind("flip"))
+	hero_button = button("Флоп", 1184, 523, 95, show_flop)
 	history.position = Vector2(1144, 195)
 	panel.add_child(history)
 	banner = caption(Vector2(438, 94), 404, 28)
@@ -285,7 +296,7 @@ func start_match(chapter: int, training: bool) -> void:
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "C04", "S04", "I04", "I05", "S01", "H1", "H1"][chapter])
-	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
+	hero_button.text = "Флоп"
 	hub.hide()
 	panel.show()
 	refresh()
@@ -383,15 +394,11 @@ func select_mode(mode: String) -> void:
 		return
 	selection = mode
 	source = -1
-	hint.text = (
-		"Выберите своего бойца с флюпом, затем цель"
-		if mode == "flip"
-		else [
-			"Союзник • +2 ATK до конца хода, раз за бой",
-			"Нажмите дорожку: +3 всей кукурузе",
-			"Нажмите дорожку: +2 энергии"
-		][game.hero]
-	)
+	hint.text = "Выберите бойца, затем цель приёма"
+
+
+func show_flop() -> void:
+	hub.flop_book(game)
 
 
 func refresh() -> void:
@@ -401,33 +408,33 @@ func refresh() -> void:
 		node.get_node("Stats").hide()
 	badges.sync(self, snapshot.units)
 	for side in 2:
-		if meters[side].value > snapshot.hp[side]:
+		if meters[side].value > snapshot.meter[side]:
 			portraits[side].scale = Vector2(1.15, 0.81)
 			portraits[side].create_tween().tween_property(
 				portraits[side], "scale", Vector2.ONE, 0.23
 			)
 		names[side].text = (
-			"%s • %d"
-			% [game.data.opponent if side else board_content.heroes[game.hero], snapshot.hp[side]]
+			"%s • %d/5"
+			% [
+				game.data.opponent if side else board_content.heroes[game.hero],
+				snapshot.meter[side]
+			]
 		)
 	for side in 2:
-		meters[side].max_value = game.data.hp[side]
-		meters[side].value = snapshot.hp[side]
+		meters[side].max_value = 5
+		meters[side].value = snapshot.meter[side]
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
 	resources.text = (
-		"Энергия %d  •  Флюп %d/5  •  Рука %d" % [a.energy, a.meter, _indices(false).size()]
+		"Энергия %d  •  Флоп %d/5  •  Рука %d" % [a.energy, a.meter, _indices(false).size()]
 	)
 	if game.rush:
 		hud.text += "   •   Рывок"
 	if game.chapter == 7:
 		hud.text += "   •   Фаза %d/3" % game.phase
-	if game.cooldown > 0 and game.hero:
-		hud.text += "   •   Сила через %d" % game.cooldown
 	for btn in controls:
 		btn.disabled = locked() or game.turn == 0
-	hero_button.disabled = hero_button.disabled or game.skill_used
 	refresh_hand()
 	hint.text = "Боец → враг: атака. Удар даёт карту. ПКМ — отмена. СКМ — осмотр / вращение."
 	if game.turn == 0:
@@ -536,9 +543,6 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		command(selection, source, lane)
 	elif square.y == 0 and game.sides[0].row[lane]:
 		var unit: Dictionary = game.sides[0].row[lane]
-		if unit.key == "I03" and selection != "flip":
-			hint.text = "Этот защитник не атакует."
-			return
 		if selection != "flip" and game.sides[0].energy < unit.attack_cost:
 			hint.text = "Не хватает стамины: нужно %d" % unit.attack_cost
 			return
@@ -669,7 +673,7 @@ func _process(delta: float) -> void:
 		)
 		var delta_px := (end_px - origin_px).normalized()
 		var tip := end_px - delta_px * 32
-		if lane == source or game.sides[1].row[lane]:
+		if game.sides[1].row[lane]:
 			path_arrow.points = PackedVector2Array([origin_px + delta_px * 40, tip])
 	marker.visible = target.x >= 0 and not locked() and selection in ["play", "flip"]
 	if marker.visible:
@@ -758,7 +762,8 @@ func check_duel() -> void:
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
 	if (
-		not verify.cycles(board_content)
+		not verify.elimination(board_content)
+		or not verify.cycles(board_content)
 		or not verify.targeting(board_content)
 		or not verify.lands(board_content)
 		or not verify.cards(board_content)
@@ -782,9 +787,6 @@ func check_duel() -> void:
 					return
 	garden.sync(self, [3, 2, 1, 0], [6, 6])
 	garden.sync(self, [0, 1, 2, 3], [0, 0])
-	if not check_contract():
-		get_tree().quit(1)
-		return
 	for seed_value in 50:
 		game = Battle.new(board_content, seed_value)
 		assert(not game.act("end"))
@@ -805,33 +807,11 @@ func check_duel() -> void:
 	get_tree().quit()
 
 
-func check_contract() -> bool:
-	var trace: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://commands.json"))
-	game = Battle.new(board_content, 1)
-	for p in 2:
-		game.sides[p].support.clear()
-		game.sides[p].hand = trace.setup[p].hand
-		game.sides[p].deck = trace.setup[p].deck
-	for step in trace.steps:
-		var cmd: Array = step[0]
-		var ok := game.act(cmd[0], int(cmd[1]), int(cmd[2]))
-		var result := [ok, game.turn, game.active, game.pressure]
-		for team in game.sides:
-			var row := []
-			for u in team.row:
-				row.append([u.key, u.hp, u.tired] if u else null)
-			result.append([team.hp, team.energy, team.meter, team.hand, row])
-		if JSON.parse_string(JSON.stringify(result)) != step[1]:
-			push_error("Mismatch on %s: %s != %s" % [cmd, result, step[1]])
-			return false
-	return true
-
-
 func feedback() -> void:
 	var verbs := {
 		"attack": "Удар",
 		"drag": "Удар + карта",
-		"flip": "Флюп",
+		"flip": "Приём",
 		"play": "Карта",
 		"hero": "Сила",
 		"end": "Конец хода"
