@@ -46,6 +46,7 @@ var blink := 0.0
 var eyes: Array[Node3D] = []
 var height: float
 var key: String
+var expedition := false
 
 
 func joint(title: String, local: Vector3, parent: int = -1) -> BoneAttachment3D:
@@ -76,7 +77,11 @@ func assemble(b, u: Dictionary) -> void:
 		height += 0.21
 	phase = float(u.uid) * 2.4
 	blink = 1.1 + fmod(phase, 3.0)
-	if key in ["C02", "S03", "I04", "B05"]:
+	expedition = u.get("expedition", false)
+	if expedition:
+		preload("res://warband.gd").new().make(self, b, key)
+		return
+	if not expedition and key in ["C02", "S03", "I04", "B05"]:
 		featured(b)
 		return
 	var chest := joint("spine", Vector3.UP * height)
@@ -217,7 +222,7 @@ func _physics_process(dt: float) -> void:
 		)
 	)
 	set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, lean + 0.034 * sin(phase)))
-	if key in ["C02", "S03", "I04", "B05"]:
+	if not expedition and key in ["C02", "S03", "I04", "B05"]:
 		perform()
 		return
 	set_bone_pose_rotation(1, Quaternion(Vector3.UP, sin(phase * 0.65) * 0.14))
