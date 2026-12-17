@@ -264,6 +264,7 @@ func elimination(db: Dictionary) -> bool:
 			if g.winner != -1:
 				return false
 		a.hand = ["F05"]
+		a.energy = 2
 		if not g.act("play", 0, 0) or a.meter != 0:
 			return false
 		g.sides[1].row[3].hp = 1
@@ -285,3 +286,33 @@ func elimination(db: Dictionary) -> bool:
 	poison.sides[0].row[0].poison = 1
 	poison._begin()
 	return poison.winner == 1
+
+
+func budget(db: Dictionary) -> bool:
+	for level in 8:
+		var g := Rules.new(db, 42, level)
+		if not g.act("play", g.sides[0].hand.find("C02"), 0):
+			return false
+		for step in 18:
+			var side: Dictionary = g.sides[g.active]
+			if side.energy != mini(10, 4 + floori(step / 2.0)):
+				return false
+			var count := g.units(g.active).size() + side.discard.size()
+			for k in side.hand:
+				count += int(db.cards[k].hp > 0)
+			if count != side.roster.size() or count > 5:
+				return false
+			if not g.act("end"):
+				return false
+	var ai := Rules.new(db, 4, 2)
+	ai._spawn(0, "C02", 0)
+	ai._spawn(1, "C02", 0)
+	ai.turn = 3
+	ai.active = 1
+	ai._begin()
+	ai.sides[1].hand = []
+	ai.bot()
+	if ai.last_action != "attack" or ai.sides[1].hand != ["SP03"]:
+		return false
+	ai.bot()
+	return ai.last_action == "play" and ai.last_card == "SP03" and ai.sides[1].meter == 1

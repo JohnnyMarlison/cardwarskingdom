@@ -701,9 +701,16 @@ func versus(i: int) -> void:
 	message.text = "Кукурузная колода" if i == 1 else db.stages[i][1]
 
 
+func promote(key: String) -> void:
+	draft.erase(key)
+	draft.push_front(key)
+	lineup()
+
+
 func lineup(offset: int = 0) -> void:
 	reset("Состав колоды", collection)
-	var roster := []
+	var team := Rules.roster(db.cards, draft)
+	var roster := team.duplicate()
 	for k in draft:
 		if db.cards[k].hp and k not in roster:
 			roster.append(k)
@@ -721,7 +728,7 @@ func lineup(offset: int = 0) -> void:
 		var x := 290 + n * 190
 		_box(x, 142, 178, 320, Color("382d42"))
 		_miniature(k, Vector2(x + 16, 156), 1.1)
-		_label("Копий: %d" % draft.count(k), x + 21, 368, 145, 17, MINT)
+		_btn("На первое место" if team.has(k) else "Взять в бой", x + 14, 351, 150, promote.bind(k))
 		_btn("Осмотреть", x + 14, 402, 150, _inspect.bind(k))
 	if offset > 0:
 		_btn("‹", 275, 475, 70, lineup.bind(offset - 5))
@@ -740,7 +747,7 @@ func lineup(offset: int = 0) -> void:
 	_btn("Изменить колоду", 45, 554, 210, collection, true)
 	for i in draft.size():
 		_miniature(draft[i], Vector2(281 + i * 30, 547), 0.54)
-	message.text = "Внизу — весь черновик колоды. Для сохранения вернитесь в редактор."
+	message.text = "В бой идут первые пять разных бойцов. Сохраните в редакторе."
 
 
 func _pool(key: String, next: int, magic: int) -> void:

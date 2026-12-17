@@ -109,6 +109,7 @@ func _ready() -> void:
 	board_content.cards.B04.text = "Рывок"
 	board_content.cards.I02.text = "Дальний удар • без ответа"
 	board_content.cards.B03.text = "Лечится на 2 при нанесении урона"
+	board_content.stages[5][1] = "Поддержка по чётным ходам"
 	board_content.stages[3][1] = "Болото: +3 HP и лечение 1 при ударе"
 	var effects := {
 		"SP01": "%s урона цели",
@@ -794,7 +795,7 @@ func check_duel() -> void:
 	practice = false
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
-	for test in ["elimination", "cycles", "targeting", "lands", "cards", "profile"]:
+	for test in ["budget", "elimination", "cycles", "targeting", "lands", "cards", "profile"]:
 		if not verify.call(test, board_content):
 			push_error("Campaign check failed: " + test)
 			get_tree().quit(1)

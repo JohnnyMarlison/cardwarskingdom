@@ -46,6 +46,13 @@ func run(scene) -> bool:
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return false
 	await snapshot(scene, "showcase")
+	await gesture(scene, scene.panel.offset + Vector2(60, 100))
+	if not scene.hub.visible:
+		return false
+	await snapshot(scene, "preview")
+	await gesture(scene, scene.panel.offset + Vector2(650, 605))
+	if scene.hub.visible:
+		return false
 	await gesture(scene, scene.panel.offset + Vector2(89, 542))
 	if not scene.hub.visible:
 		return false
