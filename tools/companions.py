@@ -82,10 +82,10 @@ class Companion(Sculpt):
                 )
 
     def beast(self, k):
-        mount = k == "C02"
+        mount = k in ["C02", "B04"]
         tri = k == "C01"
         c = GOLD if tri else HIDE if mount else "3a596c"
-        c = {"B02": "cf645d", "S03": "df2657", "B04": "7da12c"}.get(k, c)
+        c = {"B02": "cf645d", "S03": "df2657", "B04": "cfa870"}.get(k, c)
         self.joint = "spine"
         self.loft(
             c,
@@ -186,7 +186,7 @@ class Companion(Sculpt):
                     0.051,
                     0.05,
                 )
-        if mount:
+        if k == "C02":
             self.joint = "spine"
             self.plate("a62e2a", 0, 0.331, -0.112, 0.399, 0.091, 0.337)
             self.oval(JADE, 0, 0.574, -0.12, 0.217, 0.308, 0.188)
@@ -343,199 +343,192 @@ class Companion(Sculpt):
             self.legs(2, robe, HIDE)
 
     def frontier(self, k):
-        candy = k[0] == "S"
-        if k in ("S03", "B02", "B04"):
-            self.beast(k)
-            self.joint = "neck"
-            if k == "B02":
-                self.oval("fc979e", 0, 0.01, 0.459, 0.184, 0.115, 0.071)
-                for s in [-1, 1]:
-                    self.oval(INK, s * 0.063, 0.02, 0.524, 0.026, 0.043, 0.013)
-                    self.spike(
-                        MILK, s * 0.158, -0.095, 0.378, 0.049, 0.197, s * 0.059, 0.032
-                    )
-            if k == "B04":
-                self.joint = "spine"
-                self.oval("344438", 0, 0.21, -0.043, 0.49, 0.33, 0.6)
-                for j in range(5):
-                    self.spike("9fcc45", 0, 0.47, 0.31 - 0.17 * j, 0.11, 0.23, 0, -0.13)
-            if k == "S03":
-                for s in [-1, 1]:
-                    self.oval(MILK, 0.17 * s, -0.037, 0.26, 0.14, 0.114, 0.118)
-                    for j in range(5):
-                        self.oval(
-                            MILK if j % 2 else "d52758",
-                            s * (0.225 + j * 0.037),
-                            0.25 + j * 0.061,
-                            0,
-                            0.072,
-                            0.062,
-                            0.073,
-                        )
-                self.joint = "spine"
-                for a in range(10):
-                    self.oval(
-                        "fff3db" if a % 2 else "ff3054",
-                        0.36 * cos(a * tau / 10),
-                        0.028 + 0.338 * sin(a * tau / 10),
-                        0.28,
-                        0.105,
-                        0.102,
-                        0.071,
-                    )
-            return
-        skin = {
-            "S01": "f57383",
-            "S02": "ee5399",
-            "S04": "e984cf",
-            "S05": "aa528b",
-            "B01": "428269",
-            "B03": "607147",
-            "B05": "78ad47",
-        }[k]
-        heavy = k in ("B03", "S02", "S05")
-        w = 0.48 if heavy else 0.354
-        trim = MILK if candy else "a1c048"
+        sand, linen, reed, berry = "cda76c", "ffebbd", "528b30", "d73538"
         self.joint = "spine"
-        self.loft(
-            skin,
-            [
-                (-0.52, w * 0.53, 0.23, 0, 0),
-                (-0.37, w, 0.314, 0, 0),
-                (-0.12, w * 1.03, 0.34, 0, 0),
-                (0.091, w, 0.329, 0, 0),
-                (0.215, w * 0.62, 0.21, 0, 0),
-            ],
-            18,
-        )
-        self.plate("573448", 0, -0.34, 0, w * 1.04, 0.068, 0.34)
-        self.plate(GOLD, 0, -0.34, 0.335, 0.087, 0.082, 0.038)
-        for a in range(12):
-            self.oval(
-                trim,
-                w * cos(tau * a / 12),
-                0.091,
-                0.315 * sin(tau * a / 12),
-                0.119,
-                0.098,
-                0.09,
+        if k == "B04":
+            self.beast(k)
+            self.joint = "spine"
+            self.plate("326583", 0, 0.294, -0.1, 0.414, 0.093, 0.35)
+            self.oval(linen, 0, 0.559, -0.119, 0.252, 0.311, 0.191)
+            self.plate(sand, 0, 0.922, -0.1, 0.204, 0.299, 0.175)
+            self.plate(INK, 0, 0.928, 0.076, 0.151, 0.037, 0.026)
+            for j in [-1, 0, 1]:
+                self.plate(linen, j * 0.148, 1.246, -0.1, 0.049, 0.074, 0.149)
+            for d in [-1, 1]:
+                self.oval(sand, d * 0.243, 0.572, -0.04, 0.081, 0.174, 0.129)
+                self.plate(HIDE, d * 0.293, 0.322, -0.082, 0.079, 0.187, 0.109)
+            for j in range(10):
+                y = 0.161 * j
+                w = 0.031 if j < 4 else 0.015 + 0.013 * (9 - j)
+                self.loft(
+                    HIDE if j < 4 else "419ad4" if j % 2 else linen,
+                    [
+                        (y, w, w, 0.266 + 0.117 * y, 0.034),
+                        (y + 0.163, w, w, 0.285 + 0.117 * y, 0.034),
+                    ],
+                )
+            return
+        skin = {"B01": sand, "B02": "ab6636", "B03": reed, "B05": linen}[k]
+        if k == "B01":
+            self.oval(sand, 0, -0.074, 0, 0.531, 0.555, 0.513, 18)
+            self.oval("86623e", 0, -0.054, 0.369, 0.361, 0.381, 0.196, 16)
+            self.oval(linen, 0, -0.056, 0.399, 0.333, 0.354, 0.189, 16)
+            self.oval("442c27", -0.049, -0.045, 0.575, 0.112, 0.132, 0.057)
+            self.oval("ffffff", -0.089, 0.006, 0.618, 0.035, 0.04, 0.022)
+            for d in [-1, 1]:
+                self.spike(linen, d * 0.403, 0.113, 0, 0.157, 0.407, d * 0.275, -0.044)
+            self.legs(2, sand, sand)
+            return
+        if k == "B02":
+            for j, c in enumerate(
+                ["a66236", "ffc549", "cd3937", "75ac36", "9e4e25", "f1c584"]
+            ):
+                z = -0.26 + j * 0.103
+                self.plate(c, 0, -0.023, z, 0.554, 0.451, 0.081)
+                self.oval(c, 0, 0.322, z, 0.614, 0.281, 0.086, 16)
+            for j in range(7):
+                self.oval(
+                    "6cae39", j * 0.113 - 0.339, 0.567, 0.051, 0.079, 0.088, 0.089
+                )
+            self.oval(INK, -0.172, 0.199, 0.336, 0.034, 0.065, 0.023)
+            self.oval(INK, 0.205, 0.174, 0.334, 0.121, 0.108, 0.038)
+            for j in range(10):
+                self.oval(
+                    INK,
+                    -0.177 + 0.069 * j,
+                    0.586 - 0.067 * j,
+                    0.344,
+                    0.039,
+                    0.041,
+                    0.019,
+                    6,
+                )
+            self.oval("562432", 0, 0.021, 0.341, 0.173, 0.093, 0.028)
+            self.oval(berry, 0, -0.021, 0.363, 0.095, 0.031, 0.011)
+        if k == "B03":
+            self.oval("24582d", 0, -0.064, 0, 0.527, 0.579, 0.4, 16)
+            for j in range(10):
+                a = tau * j / 10
+                x = 0.398 * cos(a)
+                z = 0.29 * sin(a)
+                self.oval(
+                    reed if j % 2 else "6ca633", x, -0.062, z, 0.153, 0.523, 0.137
+                )
+                for h in [-0.27, 0, 0.21]:
+                    self.spike(
+                        linen,
+                        x * 1.3,
+                        h,
+                        z * 1.35,
+                        0.017,
+                        0.052,
+                        0.059 * cos(a),
+                        0.068 * sin(a),
+                    )
+            self.joint = "neck"
+            self.oval(reed, 0, 0.187, 0, 0.316, 0.326, 0.289)
+            self.eyes(0, 0.19, 0.267, 0.118)
+            self.oval(INK, 0, 0.063, 0.27, 0.109, 0.053, 0.029)
+            for d in [-1, 1]:
+                self.spike(linen, d * 0.054, 0.083, 0.298, 0.023, -0.047)
+            for j in range(6):
+                self.oval(
+                    berry,
+                    0.117 + 0.087 * cos(j * tau / 6),
+                    0.487,
+                    0.082 * sin(j * tau / 6),
+                    0.077,
+                    0.069,
+                    0.066,
+                )
+        if k == "B05":
+            for j in range(7):
+                y = -0.33 + 0.104 * j
+                w = 0.192 + 0.014 * j
+                self.loft(
+                    linen if j % 3 else "b29778",
+                    [(y, w, 0.15, 0, 0), (y + 0.124, w + 0.009, 0.16, 0, 0)],
+                    10,
+                    0.23 if j % 2 else -0.23,
+                )
+            self.joint = "neck"
+            for j in range(6):
+                self.plate(
+                    INK if j == 2 else linen if j % 2 else sand,
+                    0.018 * j,
+                    0.069 + 0.095 * j,
+                    0,
+                    0.178,
+                    0.062,
+                    0.166,
+                )
+            for d in [-1, 1]:
+                self.oval(GOLD, 0.039 + 0.074 * d, 0.26, 0.164, 0.019, 0.028, 0.016)
+        for j, d in enumerate([-1, 1]):
+            self.joint = "leg" + str(j)
+            self.loft(
+                skin,
+                [
+                    (-0.834, 0.047, 0.049, d * 0.135, 0),
+                    (-0.554, 0.068, 0.066, d * 0.062, 0.059),
+                    (-0.138, 0.083, 0.081, 0, 0),
+                ],
             )
-        self.joint = "neck"
-        self.oval(skin, 0, 0.16, 0.046, w * 1.05, 0.377, 0.362, 16)
-        if candy:
-            self.oval(INK, 0, 0.117, 0.306, w * 0.87, 0.207, 0.146, 16)
-            for d in [-1, 1]:
-                self.oval("fff8dd", 0.124 * d, 0.127, 0.443, 0.047, 0.078, 0.026)
-                self.oval("ff93aa", 0.207 * d, 0.058, 0.421, 0.048, 0.021, 0.025)
-            if k == "S02":
-                self.plate("fff8e4", 0, 0.42, 0, 0.468, 0.136, 0.38)
-                self.oval("e3225c", 0, 0.61, 0.01, 0.145, 0.133, 0.135)
-                self.spike(JADE, 0, 0.674, 0, 0.032, 0.186, 0.103)
-            elif k == "S04":
-                for j in range(6):
-                    self.oval(
-                        "8be5ed" if j % 2 else MILK,
-                        cos(j * tau / 6) * 0.225,
-                        0.416,
-                        sin(j * tau / 6) * 0.211,
-                        0.154,
-                        0.152,
-                        0.151,
-                    )
-                self.oval(GOLD, 0, 0.547, 0, 0.159, 0.15, 0.154)
-            else:
-                self.plate("833461", 0, 0.38, 0, w * 1.11, 0.06, 0.376)
-                self.spike(
-                    "f24f84" if k == "S01" else "6e467f",
-                    0,
-                    0.39,
-                    0,
-                    w,
-                    0.383,
-                    0.078,
-                    -0.106,
-                )
-                for j in range(-2, 3):
-                    self.spike(
-                        GOLD, j * 0.117, 0.402, 0.293, 0.061, 0.18 if j % 2 else 0.267
-                    )
-        else:
-            for d in [-1, 1]:
-                self.oval(skin, 0.2 * d, 0.369, 0.192, 0.16, 0.169, 0.158)
-                self.oval("f9dd5b", d * 0.2, 0.399, 0.323, 0.089, 0.088, 0.043)
-                self.oval(INK, d * 0.2, 0.402, 0.364, 0.025, 0.065, 0.023)
-            self.oval(INK, 0, 0.081, 0.34, w * 0.81, 0.178 if heavy else 0.075, 0.138)
-            for j in range(-2, 3):
-                self.oval(
-                    MILK,
-                    j * 0.096,
-                    0.18 if heavy else 0.12,
-                    0.431,
-                    0.03,
-                    0.081 if heavy else 0.032,
-                    0.028,
-                )
-            if k == "B05":
-                self.oval(JADE, 0, 0.5, -0.06, 0.58, 0.078, 0.419, 16)
-                for j in range(8):
-                    self.oval(
-                        "ff90bb",
-                        0.19 * cos(j * tau / 8),
-                        0.616,
-                        -0.063 + 0.18 * sin(j * tau / 8),
-                        0.111,
-                        0.149,
-                        0.104,
-                    )
-                self.oval(GOLD, 0, 0.68, -0.06, 0.13, 0.15, 0.13)
-            else:
-                for j in range(-2, 3):
-                    self.spike(
-                        trim,
-                        j * 0.149,
-                        0.383,
-                        -0.064,
-                        0.117,
-                        0.26 + 0.1 * (j % 2),
-                        j * 0.098,
-                        -0.163,
-                    )
-        for d in [-1, 1]:
+            self.oval(skin, d * 0.135, -0.797, 0.048, 0.074, 0.067, 0.113)
             self.joint = "arm" + str(d)
-            self.oval(trim, d * 0.07, 0.035, 0, 0.226, 0.198, 0.21)
-            self.oval(skin, d * 0.129, -0.16, 0.081, 0.152, 0.218, 0.143)
-            self.oval(skin, d * 0.136, -0.339, 0.18, 0.176, 0.177, 0.153)
-            for j in range(3):
-                self.oval(
-                    trim,
-                    d * 0.135 + (j - 1) * 0.084,
-                    -0.391,
-                    0.277,
-                    0.045,
-                    0.081,
-                    0.052,
+            w = 0.142 if k == "B03" else 0.053
+            self.loft(
+                skin,
+                [
+                    (-0.343, w * 0.69, w * 0.68, d * 0.332, 0.141),
+                    (-0.134, w, w, d * 0.302, 0.057),
+                    (0.142, w * 1.12, w, d * 0.156, 0),
+                    (0.177, w, w, 0, 0),
+                ],
+            )
+            self.oval(skin, d * 0.333, -0.324, 0.15, w * 1.35, w * 1.33, w * 1.33)
+            if k == "B05":
+                for h in range(4):
+                    self.plate(
+                        sand,
+                        d * (0.045 + 0.032 * h),
+                        -0.25 - h * 0.146,
+                        0,
+                        0.069,
+                        0.037,
+                        0.073,
+                    )
+                    self.plate(
+                        sand,
+                        d * (0.265 + 0.03 * h),
+                        -0.032 - 0.087 * h,
+                        0.045 * h,
+                        0.067,
+                        0.024,
+                        0.077,
+                    )
+                self.loft(
+                    linen,
+                    [
+                        (-0.735, 0.047, 0.012, d * 0.389, 0.147),
+                        (-0.544, 0.051, 0.013, d * 0.295, 0.147),
+                        (-0.317, 0.046, 0.013, d * 0.335, 0.147),
+                    ],
                 )
-            if d == 1 and k in ("S04", "B05", "S01"):
+            if d == 1 and k == "B03":
+                self.oval(berry, 0.178, 0.194, 0.091, 0.107, 0.099, 0.112)
                 self.loft(
                     HIDE,
                     [
-                        (-0.637, 0.044, 0.046, 0.136, 0.235),
-                        (0.44, 0.044, 0.046, 0.196, 0.284),
+                        (-0.456, 0.048, 0.043, 0.33, 0.16),
+                        (-0.171, 0.071, 0.069, 0.356, 0.159),
+                        (0.227, 0.109, 0.111, 0.443, 0.159),
+                        (0.342, 0.073, 0.072, 0.46, 0.158),
                     ],
                 )
-                self.oval(
-                    "52f7d4" if not candy else "ff4a88",
-                    0.2,
-                    0.483,
-                    0.294,
-                    0.147,
-                    0.156,
-                    0.141,
-                )
-            if d == -1 and k == "S05":
-                self.plate(VIOLET, 0, -0.206, 0.354, 0.262, 0.337, 0.083)
-                self.plate(GOLD, 0, -0.192, 0.441, 0.109, 0.129, 0.024)
-        self.legs(2, skin, "592d48" if candy else "264638")
+            if d == 1 and k == "B02":
+                self.plate("4263a6", 0.334, -0.324, 0.147, 0.048, 0.15, 0.047)
+                self.plate("e2edfa", 0.341, -0.042, 0.147, 0.084, 0.162, 0.023)
 
     def sweets(self, k):
         cream, red, rose, crust = "fff4db", "e52642", "ff8ca1", "c57637"

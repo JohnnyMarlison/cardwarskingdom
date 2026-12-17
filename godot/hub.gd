@@ -1149,7 +1149,7 @@ func _town(target: int = -1) -> void:
 	var town := preload("res://orchard.gd").new()
 	view.add_child(town)
 	town.build(level, f)
-	view.scale = Vector2(1, .8)
+	view.scale = Vector2.ONE
 	for j in 5:
 		var p: Vector2 = town.LOTS[j]
 		var at := town.camera.unproject_position(Vector3(p.x, 0, p.y)) * view.scale + view.position
@@ -1166,13 +1166,22 @@ func _town(target: int = -1) -> void:
 		)
 		var btn := _btn(
 			label + (" • 150" if available else ""),
-			int(at.x) - 94,
-			int(at.y),
-			188,
+			int(at.x) - 83,
+			int(at.y) + 5,
+			166,
 			_town_action.bind(trip.hire.bind(j)),
 			available
 		)
 		btn.disabled = not available
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.size.y = 30
+		var plaque := StyleBoxFlat.new()
+		plaque.bg_color = Color("282132ed" if open else "473027ed")
+		plaque.border_color = MINT if open else GOLD
+		plaque.set_border_width_all(1)
+		plaque.set_corner_radius_all(6)
+		btn.add_theme_stylebox_override("disabled", plaque)
+		btn.add_theme_color_override("font_disabled_color", PALE if open else GOLD)
 		btn.tooltip_text = (
 			content.cards[key].name
 			+ (" • уровень %d" % maxi(0, j - 1) if not open else " • один найм в неделю")

@@ -260,6 +260,15 @@ func landmark(k: int, s: Dictionary, i: int) -> void:
 				for d in [-1, 1]:
 					part(0, "96352b", 0, .22 + d * .13, 0, .98, .085, .16)
 				return
+			if faction == 2:
+				for tier in 5:
+					var w := .96 - .155 * tier
+					part(0, "706a49", 0, .08 + tier * .142, -.12, w, .151, w * .8)
+					part(0, "344b3c", 0, .145 + tier * .142, -.12, w + .044, .043, w * .8 + .04)
+				part(0, "ffbb4f", 0, .621, .035, .12, .148, .04)
+				for j in 6:
+					part(0, "bf9851", 0, .04 + j * .034, .41 - j * .061, .24, .073 + j * .068, .067)
+				return
 			for j in 7:
 				part(0, IVORY, (j - 3) * .12, .48, .135, .076, .13, .11)
 			part(0, "c8a077", 0, .23, -.12, .82, .46, .65)

@@ -119,10 +119,10 @@ jobs:
           awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           trap 'head -30 visual.log | while read -r line; do echo "::error title=Mesa::$line"; done' ERR
-          timeout 255 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot --quit-after 560 -- --check-input --capture > visual.log 2>&1
+          timeout 255 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot --quit-after 800 -- --check-input --capture > visual.log 2>&1
           grep -q INPUT_OK visual.log
           if grep -q 'ERROR:' visual.log; then false; fi
-          for name in realm{1..3} menu setup atlas pass orchard book{0..9} duel campaign collection inspect reward showcase target gallery equipped orbit flop rig1 rig2 rig3; do test -s "godot/$name.png"; done
+          for name in realm{1..3} menu setup atlas pass orchard town{0..3} book{0..19} duel campaign collection inspect reward showcase target gallery equipped orbit flop rig1 rig2 rig3; do test -s "godot/$name.png"; done
       - uses: actions/upload-artifact@v5
         with:
           name: Beta-Screens

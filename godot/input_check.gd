@@ -84,7 +84,13 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
 	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 1100:
 		return false
-	for n in 10:
+	if "--capture" in OS.get_cmdline_user_args():
+		for realm in 4:
+			trip.start(realm)
+			trip.state.levels[realm] = 3
+			scene.hub._town(realm)
+			await snapshot(scene, "town%d" % realm)
+	for n in 20:
 		scene.hub._catalog(n)
 		await scene.get_tree().process_frame
 		await snapshot(scene, "book%d" % n)
