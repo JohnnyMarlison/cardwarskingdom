@@ -64,8 +64,33 @@ func _draw() -> void:
 		draw_circle(center, 11, paper)
 	draw_rect(Rect2(8, 110, 116, 69), paper)
 	draw_rect(Rect2(5, 108, 122, 3), ink)
-	draw_circle(Vector2(19, 21), 18, ink)
-	draw_circle(Vector2(19, 21), 15, Color("673598"))
+	var gem := PackedVector2Array(
+		[
+			Vector2(19, 1),
+			Vector2(37, 15),
+			Vector2(32, 34),
+			Vector2(19, 41),
+			Vector2(4, 33),
+			Vector2(1, 14),
+			Vector2(19, 1)
+		]
+	)
+	draw_colored_polygon(gem, Color("743cc1"))
+	draw_polyline(gem, ink, 3, true)
+	draw_line(Vector2(7, 15), Vector2(18, 6), Color("ffccff"), 4, true)
+	var sash := PackedVector2Array(
+		[
+			Vector2(2, 112),
+			Vector2(130, 112),
+			Vector2(124, 129),
+			Vector2(131, 147),
+			Vector2(1, 147),
+			Vector2(7, 129),
+			Vector2(2, 112)
+		]
+	)
+	draw_colored_polygon(sash, Color("ffdb7c"))
+	draw_polyline(sash, ink, 2, true)
 	var font := preload("res://lettering.gd").face()
 	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
 	draw_multiline_string(

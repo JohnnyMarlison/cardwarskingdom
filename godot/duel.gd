@@ -45,6 +45,7 @@ var hero_button: Button
 var border := preload("res://border.gd").new()
 var meters: Array[ProgressBar] = []
 var next_ai := 0.0
+var history: Label
 var board_content: Dictionary
 
 
@@ -148,11 +149,27 @@ func _ready() -> void:
 	panel.add_child(hand)
 	flip_button = button("Флюп", 1109, 395, 143, select_mode.bind("flip"))
 	hero_button = button("Сила +2", 1109, 451, 143, select_mode.bind("hero"))
-	controls = [
-		flip_button, hero_button, button("Конец хода", 1114, 282, 145, command.bind("end", 0, 0))
-	]
-	button("Снова  [R]", 1114, 226, 145, restart)
-	button("Меню  [Esc]", 1114, 339, 145, leave)
+	history = caption(Vector2(1104, 505), 170, 15)
+	history.size.y = 133
+	var finish := button("Конец\nхода", 1142, 251, 88, command.bind("end", 0, 0))
+	finish.size = Vector2(88, 88)
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color("148353")
+	ring.set_border_width_all(5)
+	ring.border_color = Color("ffd261")
+	ring.set_corner_radius_all(44)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style: StyleBoxFlat = ring.duplicate()
+		style.bg_color = {
+			"normal": Color("148353"),
+			"disabled": Color("51495e"),
+			"pressed": Color("13654a"),
+			"hover": Color("21a662")
+		}[state]
+		finish.add_theme_stylebox_override(state, style)
+	controls = [flip_button, hero_button, finish]
+	button("Снова  [R]", 1114, 197, 145, restart)
+	button("Меню  [Esc]", 1114, 345, 145, leave)
 	button("Бойцы  ›", 18, 435, 120, _next_reserve)
 	button("‹", 184, 610, 58, page.bind(-1))
 	button("›", 1038, 610, 58, page.bind(1))
@@ -206,6 +223,7 @@ func start_match(chapter: int, training: bool) -> void:
 	source = -1
 	dragging = false
 	offset = 0
+	history.text = ""
 	reserve_page = 0
 	showcase = chapter == -1
 	if showcase:
@@ -731,6 +749,24 @@ func check_contract() -> bool:
 
 
 func feedback() -> void:
+	var verbs := {
+		"attack": "Удар",
+		"drag": "Удар + карта",
+		"flip": "Флюп",
+		"play": "Карта",
+		"hero": "Сила",
+		"end": "Конец хода"
+	}
+	var lines := history.text.split("\n", false)
+	lines.append(
+		(
+			("ИИ" if game.last_side else "Вы")
+			+ " • "
+			+ verbs.get(game.last_action, "Ход")
+			+ ("  %d" % (game.last_lane + 1) if game.last_action != "end" else "")
+		)
+	)
+	history.text = "\n".join(lines.slice(maxi(0, lines.size() - 5)))
 	var pos := point(game.last_lane, game.last_side)
 	audio.cue(game.last_action, pos)
 	if game.last_action == "end":

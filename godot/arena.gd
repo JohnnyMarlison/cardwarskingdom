@@ -172,6 +172,20 @@ func render_frame(frame: Dictionary) -> void:
 		if not figures.has(uid):
 			figures[uid] = spirit(unit)
 		var root: Node3D = figures[uid]
+		var biome: int = unit.get("land", -1)
+		if biome != root.get_meta("biome", -1):
+			root.set_meta("biome", biome)
+			var patch := root.get_node_or_null("Terrain") as Sprite3D
+			if not patch:
+				patch = Sprite3D.new()
+				patch.name = "Terrain"
+				patch.rotation.x = -PI / 2
+				patch.pixel_size = 0.0045
+				patch.position.y = 0.025
+				root.add_child(patch)
+			patch.texture = (
+				preload("res://paintings.gd").find("L0%d" % (biome + 1)) if biome >= 0 else null
+			)
 		var stats: Label3D = root.get_node("Stats")
 		var resting: bool = unit.get("tired", false)
 		var rig = root.get_node("Body/Rig")

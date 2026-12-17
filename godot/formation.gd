@@ -21,17 +21,33 @@ func _draw() -> void:
 		var u: Dictionary = roster[i]
 		var center := anchors[i] + Vector2(0, 23)
 		var ratio := clampf(float(u.hp) / maxf(1, u.cap), 0, 1)
-		var left := center - Vector2(29, 0)
-		draw_line(left, center + Vector2(31, 0), ink, 23, true)
-		draw_line(left, center + Vector2(31, 0), Color("553c53"), 15, true)
-		if ratio > 0:
-			draw_line(
-				left,
-				left + Vector2(60 * ratio, 0),
-				Color("48aa71" if ratio > 0.3 else "c34a46"),
-				15,
+		var pivot := center - Vector2(0, 86)
+		var start := PI / 2 - 0.39
+		for width in [24, 16]:
+			draw_arc(
+				pivot,
+				86,
+				start,
+				start + 0.78,
+				25,
+				ink if width == 24 else Color("553c53"),
+				width,
 				true
 			)
+		if ratio > 0:
+			draw_arc(
+				pivot,
+				86,
+				start,
+				start + 0.78 * ratio,
+				25,
+				Color("48aa71" if ratio > 0.3 else "c34a46"),
+				16,
+				true
+			)
+		if u.shield:
+			draw_circle(center + Vector2(-57, -11), 12, ink)
+			draw_circle(center + Vector2(-57, -11), 9, Color("4faaff"))
 		draw_circle(center + Vector2(-35, 0), 15, ink)
 		draw_circle(center + Vector2(-35, 0), 12, Color("a63f35"))
 		draw_string(
