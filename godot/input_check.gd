@@ -29,26 +29,27 @@ func snapshot(scene, title: String) -> void:
 
 func run(scene) -> bool:
 	await scene.get_tree().process_frame
+	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
-	await gesture(scene, Vector2(777, 580))
+	await gesture(scene, scene.panel.offset + Vector2(777, 580))
 	await snapshot(scene, "gallery")
 	for i in 5:
-		await gesture(scene, Vector2(1055, 461))
-	await gesture(scene, Vector2(1000, 530))
+		await gesture(scene, scene.panel.offset + Vector2(1055, 461))
+	await gesture(scene, scene.panel.offset + Vector2(1000, 530))
 	if not scene.showcase or scene.game.units(0).size() != 3:
 		return false
 	await snapshot(scene, "showcase")
 	var from_px: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var to_px: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
-	await gesture(scene, Vector2(640, 601), to_px)
+	await gesture(scene, scene.panel.offset + Vector2(640, 601), to_px)
 	if scene.game.sides[0].row[0].land != -1:
 		return false
-	await gesture(scene, Vector2(640, 601), from_px)
+	await gesture(scene, scene.panel.offset + Vector2(640, 601), from_px)
 	if scene.game.sides[0].row[0].land != 0:
 		return false
 	scene.hub.examine(scene, scene.game.sides[0].row[0])
 	await snapshot(scene, "equipped")
-	await gesture(scene, Vector2(712, 611))
+	await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	if scene.hub.visible:
 		return false
 	await gesture(scene, from_px)
@@ -60,30 +61,30 @@ func run(scene) -> bool:
 	if not scene.model.p.is_empty():
 		return false
 	await scene.get_tree().process_frame
-	await gesture(scene, Vector2(196, 358))
+	await gesture(scene, scene.panel.offset + Vector2(196, 358))
 	if scene.hub.visible or not scene.practice:
 		return false
 	var ally: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var enemy: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
-	await gesture(scene, Vector2(60, 79), ally)
+	await gesture(scene, scene.panel.offset + Vector2(60, 79), ally)
 	await snapshot(scene, "duel")
 	await gesture(scene, ally, enemy)
-	await gesture(scene, Vector2(694, 607), ally)
-	await gesture(scene, Vector2(1190, 640))
-	await gesture(scene, Vector2(1140, 542))
+	await gesture(scene, scene.panel.offset + Vector2(694, 607), ally)
+	await gesture(scene, scene.panel.offset + Vector2(1190, 640))
+	await gesture(scene, scene.panel.offset + Vector2(1140, 542))
 	await gesture(scene, ally)
 	await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != 5:
 		return false
-	await gesture(scene, Vector2(191, 302))
-	await gesture(scene, Vector2(192, 461))
+	await gesture(scene, scene.panel.offset + Vector2(191, 302))
+	await gesture(scene, scene.panel.offset + Vector2(192, 461))
 	await snapshot(scene, "campaign")
-	await gesture(scene, Vector2(1225, 315))
-	await gesture(scene, Vector2(48, 315))
-	await gesture(scene, Vector2(217, 476))
+	await gesture(scene, scene.panel.offset + Vector2(1225, 315))
+	await gesture(scene, scene.panel.offset + Vector2(48, 315))
+	await gesture(scene, scene.panel.offset + Vector2(217, 476))
 	await snapshot(scene, "versus")
-	await gesture(scene, Vector2(957, 610))
+	await gesture(scene, scene.panel.offset + Vector2(957, 610))
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
 		return false
 	# Exercise the real settlement route on an isolated in-memory profile.
@@ -94,12 +95,12 @@ func run(scene) -> bool:
 	if scene.model.p.wins != 1 or scene.model.p.stage != 1:
 		return false
 	await snapshot(scene, "reward")
-	await gesture(scene, Vector2(230, 526))
-	await gesture(scene, Vector2(190, 599))
+	await gesture(scene, scene.panel.offset + Vector2(230, 526))
+	await gesture(scene, scene.panel.offset + Vector2(190, 599))
 	await snapshot(scene, "collection")
-	await gesture(scene, Vector2(145, 621))
+	await gesture(scene, scene.panel.offset + Vector2(145, 621))
 	await snapshot(scene, "team")
-	await gesture(scene, Vector2(134, 575))
-	await gesture(scene, Vector2(445, 184))
+	await gesture(scene, scene.panel.offset + Vector2(134, 575))
+	await gesture(scene, scene.panel.offset + Vector2(445, 184))
 	await snapshot(scene, "inspect")
 	return scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50

@@ -28,7 +28,7 @@ jobs:
       - name: Mouse walkthrough
         run: |
           trap 'head -25 input.log | while read -r line; do echo "::error title=Input::$line"; done' ERR
-          timeout 20 "$RUNNER_TEMP/godot" --headless --path godot --quit-after 150 -- --check-input >input.log 2>&1
+          timeout 20 "$RUNNER_TEMP/godot" --headless --resolution 1680x720 --path godot --quit-after 150 -- --check-input >input.log 2>&1
           grep -q INPUT_OK input.log
           if grep -q 'ERROR:' input.log; then false; fi
       - name: Native campaign and balance
