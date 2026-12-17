@@ -176,6 +176,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"key": key,
 		"uid": serial,
 		"name": c.name,
+		"expedition": c.has("book"),
 		"suit": key[0],
 		"atk": int(c.atk),
 		"attack_cost": int(c.cost),
@@ -732,11 +733,7 @@ func bot() -> void:
 					continue
 				if key == "SP06" and ally and ally.shield:
 					continue
-				if (
-					key == "SP04"
-					and target
-					and (target.ice or target.key == "I03" and not u.get("aim", 0))
-				):
+				if key == "SP04" and target and (target.ice or target.key == "I03"):
 					continue
 				if key in ["SP09", "F02"] and not units(1).any(func(u): return u.suit == "C"):
 					continue

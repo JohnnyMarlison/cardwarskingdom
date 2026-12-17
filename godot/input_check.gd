@@ -52,6 +52,11 @@ func run(scene) -> bool:
 	if not inspected:
 		return false
 	await snapshot(scene, "atlas")
+	for n in 10:
+		scene.hub._catalog(n)
+		await scene.get_tree().process_frame
+		if n in [0, 5]:
+			await snapshot(scene, "book%d" % n)
 	scene.hub.home()
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(777, 580))

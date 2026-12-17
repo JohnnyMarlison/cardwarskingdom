@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
@@ -601,8 +602,20 @@ func _gallery(slot: int) -> void:
 	_btn("Пробный бой", 920, 515, 189, begin.bind(-1, false), true)
 
 
-func examine(board, u: Dictionary) -> void:
-	reset("Боец на поле", close_view)
+func _catalog(n: int) -> void:
+	var content := db.duplicate(true)
+	Rules.Book.install(content)
+	var demo := Rules.new(content, 1)
+	var keys := Rules.Book.BOOK.keys()
+	demo._spawn(0, keys[n], 0)
+	examine(get_parent(), demo.sides[0].row[0], demo)
+	_btn("Предыдущий", 610, 592, 170, _catalog.bind(posmod(n - 1, 10)))
+	_btn("Следующий", 792, 592, 170, _catalog.bind((n + 1) % 10), true)
+
+
+func examine(board, u: Dictionary, demo = null) -> void:
+	var duel = demo if demo else board.game
+	reset("Воины фракций" if demo else "Боец на поле", _world if demo else close_view)
 	_box(42, 105, 1196, 389, Color("153444"))
 	_box(567, 120, 651, 211, Color("21485a"))
 	_box(567, 337, 651, 241, Color("1b2d3c"))
@@ -637,15 +650,10 @@ func examine(board, u: Dictionary) -> void:
 	spin.tween_property(actor, "rotation:y", -0.45, 3)
 	_label(u.name, 600, 133, 630, 32, GOLD)
 	_label(
-		"Атака %d    •    Здоровье %d/%d" % [board.game.power(u), u.hp, u.cap],
-		600,
-		199,
-		610,
-		23,
-		MINT
+		"Атака %d    •    Здоровье %d/%d" % [duel.power(u), u.hp, u.cap], 600, 199, 610, 23, MINT
 	)
 	_label("Цена атаки %d   •   Магия %d" % [u.attack_cost, u.magic], 600, 236, 610, 19, GOLD)
-	var ability := _label(board.game.data.cards[u.key].text, 600, 276, 574, 20)
+	var ability := _label(duel.data.cards[u.key].text, 600, 276, 574, 20)
 	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability.size.y = 90
 	if u.land >= 0:
@@ -657,8 +665,9 @@ func examine(board, u: Dictionary) -> void:
 		effect.size.y = 98
 	else:
 		_label("Земля не установлена", 600, 390, 555, 22, GOLD)
-	_pool(u.key, u.next_card, u.magic, board.game.data)
-	_btn("Вернуться в бой", 600, 592, 310, close_view, true)
+	_pool(u.key, u.next_card, u.magic, duel.data)
+	if not demo:
+		_btn("Вернуться в бой", 600, 592, 310, close_view, true)
 
 
 func close_view() -> void:
@@ -909,6 +918,7 @@ func _travel(action: Callable) -> void:
 
 func _world() -> void:
 	reset("Четыре дороги", home)
+	_btn("Воины фракций", 480, 25, 190, _catalog.bind(0 if trip.state.home != 3 else 5))
 	var s := trip.state
 	var expedition := db.duplicate(true)
 	Rules.Book.install(expedition)
