@@ -471,6 +471,7 @@ func command(kind: String, i: int, j: int) -> void:
 	var played: String = (
 		game.sides[0].hand[i] if kind == "play" and i < game.sides[0].hand.size() else ""
 	)
+	var previous_meter: int = game.sides[0].meter
 	var ok: bool = game.act(kind, i, j)
 	selection = ""
 	source = -1
@@ -486,7 +487,7 @@ func command(kind: String, i: int, j: int) -> void:
 		tile.position = slots[i].global_position
 		var fly := tile.create_tween().set_parallel()
 		var end := camera.unproject_position(
-			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07"] else 0)
+			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07", "F01"] else 0)
 		)
 		fly.tween_property(tile, "position", end - panel.offset - tile.pivot_offset, 0.26)
 		fly.tween_property(tile, "scale", Vector2.ONE * 0.32, 0.26)
@@ -501,6 +502,10 @@ func command(kind: String, i: int, j: int) -> void:
 			hub.message.text = "Тренировка завершена. Теперь можно начать кампанию!"
 			return
 	offset = 0
+	if kind == "play" and game.sides[0].meter < previous_meter:
+		offset = maxi(0, _indices(false).size() - 6)
+		var reward: String = game.sides[0].hand.back()
+		_announce("Флоп • " + board_content.cards[reward].name, false)
 	next_ai = delay
 	feedback()
 	refresh()
@@ -520,7 +525,17 @@ func cell(pos: Vector2) -> Vector2i:
 
 func _drop(square: Vector2i) -> void:
 	var k: String = game.sides[0].hand[source]
-	if square.y != 0 and (k.begins_with("L") or board_content.cards[k].hp):
+	if k in ["SP01", "SP04", "SP05", "SP07", "F01"] and square.y != 1:
+		hint.text = "Выберите вражеского бойца"
+		return
+	if (
+		square.y != 0
+		and (
+			k.begins_with("L")
+			or board_content.cards[k].hp
+			or k in ["SP02", "SP03", "SP06", "SP08", "SP11"]
+		)
+	):
 		hint.text = "Нужен нижний ряд"
 		return
 	if k.begins_with("L") and not game.sides[0].row[square.x]:
@@ -531,11 +546,8 @@ func _drop(square: Vector2i) -> void:
 
 func choose(square: Vector2i, pos: Vector2) -> void:
 	var lane := square.x
-	if selection in ["play", "hero"]:
-		if selection == "play":
-			_drop(square)
-		else:
-			command(selection, maxi(source, 0), lane)
+	if selection == "play":
+		_drop(square)
 	elif source >= 0:
 		if selection == "attack" and square.y != 1:
 			hint.text = "Выберите вражескую цель или отмените выбор правой кнопкой."
@@ -761,12 +773,16 @@ func check_duel() -> void:
 	practice = false
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
-	for test in ["elimination", "cycles", "targeting", "lands", "cards", "profile", "walkthrough"]:
+	for test in ["elimination", "cycles", "targeting", "lands", "cards", "profile"]:
 		if not verify.call(test, board_content):
 			push_error("Campaign check failed: " + test)
 			get_tree().quit(1)
 			return
-	if not verify.matches(board_content, n) or (n == 100 and not verify.extended(board_content)):
+	if (
+		not verify.matches(board_content, n)
+		or not verify.walkthrough(board_content)
+		or (n == 100 and not verify.extended(board_content))
+	):
 		push_error("Balance checks failed")
 		get_tree().quit(1)
 		return

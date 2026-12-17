@@ -117,6 +117,7 @@ func walkthrough(db: Dictionary) -> bool:
 						break
 					g.bot()
 				if g.winner == -1:
+					push_error("Stall %d %d %d turn %d" % [level, h, trial, g.turn])
 					return false
 				save.finish(level, g.winner == 0, g.turn)
 				if save.dirty:
@@ -125,6 +126,7 @@ func walkthrough(db: Dictionary) -> bool:
 				if save.p.stage == level + 1:
 					break
 			if save.p.stage != level + 1 or save.p.wins != level + 1:
+				push_error("Stage locked %d hero %d" % [level, h])
 				return false
 		var backup := Save.new(db, file)
 		if not backup.load_copy(file + ".bak") or backup.p.stage != 7:

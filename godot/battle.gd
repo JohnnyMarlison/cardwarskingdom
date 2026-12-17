@@ -91,7 +91,7 @@ func _init(
 		for key in data.decks[p]:
 			if data.cards[key].hp:
 				side.deck.append(key)
-			else:
+			elif not key.begins_with("F"):
 				side.support.append(key)
 		sides.append(side)
 		_shuffle_deck(side.support)
@@ -275,7 +275,9 @@ func _begin() -> void:
 				draw_card(a)
 		if turn % (2 if phase >= 2 else 3) == 0:
 			if chapter >= 6:
-				_boom()
+				for ally in units(active):
+					if ally.suit == "C":
+						ally.temp = 1
 			var targets := units(0)
 			if chapter == 4 and targets.size():
 				targets[rng.randi_range(0, targets.size() - 1)].ice = true
