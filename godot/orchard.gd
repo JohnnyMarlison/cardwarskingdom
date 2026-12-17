@@ -17,13 +17,13 @@ func build(level: int) -> void:
 		part(2, "7b9942", j * 1.55 - 12, .25, -9 + j % 3, 5, 2.6 + j % 4, 5)
 	for side in [-1, 1]:
 		for j in 16:
-			var x := side * (7.4 + (j % 3) * .64)
+			var x: float = side * (7.4 + (j % 3) * .64)
 			var z := j * .86 - 7
 			part(3, BARK, x, .58, z, .19, 1.2, .19)
 			part(2, MOSS, x, 1.2, z, 1.2, 1.6, 1.25)
 			part(2, "93bf30", x - .15, 1.7, z, 1, 1, 1)
 		for j in 38:
-			var x := side * (2.4 + (j % 10) * .43)
+			var x: float = side * (2.4 + (j % 10) * .43)
 			var z := 4.6 + floori(j / 10.0) * .44
 			part(3, MOSS, x, .38, z, .065, .8, .065)
 			part(2, "ffcf38", x, .82, z, .22, .51, .23)

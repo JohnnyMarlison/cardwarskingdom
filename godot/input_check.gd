@@ -54,6 +54,12 @@ func run(scene) -> bool:
 	await snapshot(scene, "atlas")
 	scene.hub._town()
 	await snapshot(scene, "orchard")
+	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
+	if scene.hub.trip.state.levels[0] != 1:
+		return false
+	await gesture(scene, scene.panel.offset + Vector2(980, 345))
+	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 600:
+		return false
 	for n in 10:
 		scene.hub._catalog(n)
 		await scene.get_tree().process_frame
