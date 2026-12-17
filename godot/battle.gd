@@ -172,6 +172,10 @@ func power(u: Dictionary) -> int:
 	return u.atk + u.temp + int(u.land == 0 and u.suit == "C")
 
 
+static func magic_for(key: String, c: Dictionary) -> int:
+	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if c.cost >= 3 else 2)
+
+
 func _spawn(p: int, key: String, lane: int) -> void:
 	var c: Dictionary = data.cards[key]
 	var hp := int(c.hp) + 2 * int(chapter == 2 and p == 1)
@@ -185,7 +189,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"suit": key[0],
 		"atk": int(c.atk),
 		"attack_cost": ceili(c.cost / 2.0),
-		"magic": 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if c.cost >= 3 else 2),
+		"magic": magic_for(key, c),
 		"temp": 0,
 		"hp": hp,
 		"cap": hp,

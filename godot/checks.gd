@@ -224,3 +224,36 @@ func targeting(db: Dictionary) -> bool:
 	g.turn = 15
 	g._begin()
 	return a.energy == 10
+
+
+func cycles(db: Dictionary) -> bool:
+	for k in db.cards:
+		if not db.cards[k].hp:
+			continue
+		if not Rules.POOLS.has(k) or Rules.POOLS[k].size() != 5:
+			return false
+		for id in Rules.POOLS[k]:
+			if not db.cards.has(id) or db.cards[id].hp:
+				return false
+	var g := Rules.new(db, 42)
+	var a: Dictionary = g.sides[0]
+	g.turn = 8
+	a.energy = 10
+	a.hand = []
+	g._spawn(0, "S03", 0)
+	g._spawn(0, "B05", 1)
+	for i in [1, 2]:
+		g._spawn(1, "C06", i)
+		g.sides[1].row[i].hp = 50
+	for i in 6:
+		if not g.act("attack" if i % 2 else "drag", 0, 1 if i < 3 else 2):
+			return false
+		if a.hand[i] != Rules.POOLS.S03[i % 5] or a.row[0].tired:
+			return false
+	if g.spell_damage("SP01", 0) != 2 or not g.act("play", 0, 2):
+		return false
+	if a.energy != 2 or a.origins[4].key != "S03":
+		return false
+	if not g.act("attack", 0, 0) or a.hand.size() != 5:
+		return false
+	return g.act("attack", 0, 1) and a.energy == 0 and not g.act("attack", 0, 1)

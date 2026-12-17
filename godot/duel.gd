@@ -727,7 +727,8 @@ func check_duel() -> void:
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
 	if (
-		not verify.targeting(board_content)
+		not verify.cycles(board_content)
+		or not verify.targeting(board_content)
 		or not verify.lands(board_content)
 		or not verify.cards(board_content)
 		or not verify.profile(board_content)

@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
+const Mini = preload("res://folio.gd")
+const Rules = preload("res://battle.gd")
 const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
@@ -481,7 +483,7 @@ func _compare(a: String, b: String) -> bool:
 
 
 func _miniature(k: String, at: Vector2, factor: float) -> void:
-	var tile := preload("res://folio.gd").new()
+	var tile := Mini.new()
 	tile.configure(k, db.cards[k], Color(SUITS[db.factions[k]]), 0)
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.pivot_offset = Vector2.ZERO
@@ -493,7 +495,9 @@ func _miniature(k: String, at: Vector2, factor: float) -> void:
 func _inspect(k: String) -> void:
 	var c: Dictionary = db.cards[k]
 	reset("Книга коллекции", collection)
-	_miniature(k, Vector2(136, 137), 2.55)
+	_miniature(k, Vector2(161, 107), 1.98)
+	if c.hp:
+		_pool(k, 0, Rules.magic_for(k, c))
 	_label(c.name, 576, 180, 656, 31, GOLD)
 	_label(c.rarity + "   •   Энергия %d" % c.cost, 576, 243, 636, 22, MINT)
 	var note := _label(c.text, 576, 314, 628, 21)
@@ -591,12 +595,12 @@ func _gallery(slot: int) -> void:
 
 func examine(board, u: Dictionary) -> void:
 	reset("Боец на поле", close_view)
-	_box(86, 142, 464, 445, Color("493657"))
+	_box(86, 142, 464, 344, Color("493657"))
 	var display := SubViewportContainer.new()
 	display.position = Vector2(90, 146)
 	screen.add_child(display)
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(455, 430)
+	viewport.size = Vector2i(455, 330)
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
 	display.add_child(viewport)
@@ -604,7 +608,7 @@ func examine(board, u: Dictionary) -> void:
 	viewport.add_child(lens)
 	lens.position = Vector3(0, 2, 5)
 	lens.look_at(Vector3.UP)
-	lens.fov = 34
+	lens.fov = 36
 	var light := DirectionalLight3D.new()
 	viewport.add_child(light)
 	light.rotation_degrees = Vector3(-40, -30, 0)
@@ -625,7 +629,7 @@ func examine(board, u: Dictionary) -> void:
 		23,
 		MINT
 	)
-	_label("Стамина %d   •   Магия %d" % [u.attack_cost, u.magic], 600, 236, 610, 19, GOLD)
+	_label("Цена атаки %d   •   Магия %d" % [u.attack_cost, u.magic], 600, 236, 610, 19, GOLD)
 	var ability := _label(db.cards[u.key].text, 600, 276, 574, 20)
 	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability.size.y = 90
@@ -638,6 +642,7 @@ func examine(board, u: Dictionary) -> void:
 		effect.size.y = 98
 	else:
 		_label("Земля не установлена", 600, 390, 555, 22, GOLD)
+	_pool(u.key, u.next_card, u.magic)
 	_btn("Вернуться в бой", 600, 592, 310, close_view, true)
 
 
@@ -728,3 +733,24 @@ func lineup(offset: int = 0) -> void:
 	for i in draft.size():
 		_miniature(draft[i], Vector2(281 + i * 30, 547), 0.54)
 	message.text = "Внизу — весь черновик колоды. Для сохранения вернитесь в редактор."
+
+
+func _pool(key: String, next: int, magic: int) -> void:
+	var cards: Array = Rules.POOLS[key]
+	for i in 5:
+		var x := 54 + 105 * i
+		var id: String = cards[i]
+		var card: Dictionary = db.cards[id].duplicate()
+		if id in Rules.SPELL_SHIFT:
+			var damage := maxi(1, magic + int(Rules.SPELL_SHIFT[id]))
+			card.text = card.text.replace("Магия", str(damage))
+		if i == next:
+			_box(x - 4, 520, 104, 149, GOLD)
+			_label("Следующая", x, 492, 102, 16, GOLD)
+		var tile := Mini.new()
+		tile.configure(id, card, Color(SUITS[db.factions[id]]), 0)
+		tile.pivot_offset = Vector2.ZERO
+		tile.scale = Vector2.ONE * 0.73
+		tile.position = Vector2(x, 526)
+		screen.add_child(tile)
+	message.text = "Удар по существу даёт следующую карту. После пятой цикл начинается заново."
