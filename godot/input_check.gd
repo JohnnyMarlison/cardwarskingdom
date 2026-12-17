@@ -39,8 +39,14 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
-	scene.hub._choose_realm()
+	scene.hub.trip.start(2)
+	scene.hub.trip.state.day = 21
+	scene.hub._expedition()
 	await scene.get_tree().process_frame
+	await gesture(scene, scene.panel.offset + Vector2(310, 190))
+	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
+		return false
+	await gesture(scene, scene.panel.offset + Vector2(125, 190))
 	await gesture(scene, scene.panel.offset + Vector2(508, 390))
 	await snapshot(scene, "setup")
 	await gesture(scene, scene.panel.offset + Vector2(1025, 580))

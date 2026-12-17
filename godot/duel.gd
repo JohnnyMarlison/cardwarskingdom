@@ -36,7 +36,7 @@ var panel := CanvasLayer.new()
 var badges := preload("res://formation.gd").new()
 var hand := Control.new()
 var hint: Label
-var resources: Label
+var resources := preload("res://vitals.gd").new()
 var selection := ""
 var source := -1
 var slots: Dictionary = {}
@@ -168,12 +168,9 @@ func _ready() -> void:
 		badge.add_child(fan)
 		fans.append(fan)
 	hud = caption(Vector2(0, 10), 1280, 23)
-	resources = caption(Vector2(782, 10), 312, 16)
-	var strip := StyleBoxFlat.new()
-	strip.bg_color = Color("292134f5")
-	strip.set_corner_radius_all(16)
-	resources.add_theme_stylebox_override("normal", strip)
-	resources.modulate = Color("94f4db")
+	resources.position = Vector2(161, 490)
+	resources.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(resources)
 	hint = caption(Vector2(20, 49), 1240, 17)
 	hint.modulate = Color("ffe195")
 	hand.position = Vector2(574, 514)
@@ -361,14 +358,17 @@ func refresh_hand() -> void:
 				btn.tooltip_text += (
 					"\nНоситель: " + game.data.cards[game.sides[0].origins[i].key].name
 				)
+			btn.payable = c.cost <= game.sides[0].energy and (game.turn > 0 or game.cheap(key))
 			if c.hp:
-				btn.compact = true
+				btn.reserve = true
 				btn.pivot_offset = Vector2.ZERO
-				btn.custom_minimum_size = Vector2(142, 78)
-				btn.size = btn.custom_minimum_size
-				btn.position = Vector2(15, 71 + n * 82) - hand.position
+				btn.scale = Vector2.ONE * .66
+				btn.position = Vector2(13 + n % 2 * 94, 82 + floori(n / 2.0) * 132) - hand.position
 			else:
-				btn.position = Vector2(spread * 101, spread * spread * .48 - 1)
+				var spacing := minf(101, 610.0 / maxi(1, tray.size() - 1))
+				btn.position = Vector2(
+					55 + (n - (tray.size() - 1) * .5) * spacing, spread * spread * .48 - 1
+				)
 			btn.disabled = locked()
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)
@@ -426,6 +426,8 @@ func refresh() -> void:
 				snapshot.meter[side]
 			]
 		)
+		if not side:
+			names[side].text = board_content.heroes[game.hero]
 		var total := 0
 		for id in game.sides[side].hand:
 			if not game.data.cards[id].hp:
@@ -434,9 +436,7 @@ func refresh() -> void:
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
-	resources.text = (
-		"Энергия %d  •  Флоп %d/5  •  Рука %d" % [a.energy, a.meter, _indices(false).size()]
-	)
+	resources.sync(a, _indices(false).size())
 	if game.rush:
 		hud.text += "   •   Рывок"
 	if game.chapter == 7:
@@ -725,6 +725,7 @@ func _process(delta: float) -> void:
 		if game.sides[1].row[lane]:
 			path_arrow.points = PackedVector2Array([origin_px + delta_px * 40, tip])
 	guide.update_view(delta)
+	resources.preview(guide.cost)
 	if game.winner != -1 or game.active == 0:
 		return
 	next_ai -= delta

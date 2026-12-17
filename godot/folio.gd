@@ -2,7 +2,8 @@ extends Button
 const Letters = preload("res://lettering.gd")
 const Art = preload("res://paintings.gd")
 ## Ink miniature; the same drawing is used for inspection and in hand.
-var compact := false
+var reserve := false
+var payable := true
 var painting: Texture2D
 var card: Dictionary
 var tint: Color
@@ -37,41 +38,8 @@ func lift(up: bool) -> void:
 	motion.tween_property(
 		self,
 		"scale",
-		Vector2.ONE * ((1.12 if up else 1.0) if compact else (1.23 if up else 1.0)),
+		Vector2.ONE * ((.92 if up else .66) if reserve else (1.23 if up else 1.0)),
 		0.13
-	)
-
-
-func _reserve(frame: StyleBoxFlat, ink: Color, paper: Color) -> void:
-	draw_style_box(frame, Rect2(Vector2.ZERO, size))
-	draw_rect(Rect2(5, 5, 132, 68), ink)
-	if painting:
-		draw_texture_rect(painting, Rect2(7, 5, 68, 68), false)
-	var font := Letters.face()
-	var title: String = card.name.get_slice(" ", card.name.count(" ")).capitalize()
-	var fs := 13
-	while fs > 8 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 65:
-		fs -= 1
-	draw_string(font, Vector2(72, 25), title, HORIZONTAL_ALIGNMENT_CENTER, 65, fs, paper)
-	draw_circle(Vector2(88, 51), 15, Color("8243b9"))
-	draw_string(font, Vector2(74, 57), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 28, 17)
-	draw_string(
-		font,
-		Vector2(104, 47),
-		"АТК %d" % card.atk,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		33,
-		9,
-		Color("ff9280")
-	)
-	draw_string(
-		font,
-		Vector2(104, 62),
-		"HP %d" % card.hp,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		33,
-		10,
-		Color("9cffa4")
 	)
 
 
@@ -86,9 +54,8 @@ func _draw() -> void:
 	frame.bg_color = tint
 	frame.shadow_size = 4
 	frame.shadow_offset = Vector2(1, 3)
-	if compact:
-		_reserve(frame, ink, paper)
-		return
+	if not payable:
+		frame.bg_color = Color("766881")
 	draw_style_box(frame, Rect2(0, 0, 132, 188))
 	var realm: int = {"C": 1, "S": 2, "B": 3, "I": 4}.get(code.left(1), 1)
 	if code.begins_with("SP") or code.begins_with("F"):
@@ -123,7 +90,7 @@ func _draw() -> void:
 			Vector2(19, 1)
 		]
 	)
-	draw_colored_polygon(gem, Color("743cc1"))
+	draw_colored_polygon(gem, Color("743cc1") if payable else Color("992f44"))
 	draw_polyline(gem, ink, 3, true)
 	draw_line(Vector2(7, 15), Vector2(18, 6), Color("ffccff"), 4, true)
 	var sash := PackedVector2Array(
@@ -161,7 +128,7 @@ func _draw() -> void:
 		draw_multiline_string(
 			font, Vector2(8, 161), card.text, HORIZONTAL_ALIGNMENT_CENTER, 116, 10, 2, ink
 		)
-	if disabled:
+	if disabled or not payable:
 		draw_rect(Rect2(5, 5, 122, 178), Color("16132352"))
 
 

@@ -1,11 +1,13 @@
 extends Control
+signal changed
+signal open_city(q: int)
 signal travel(id: int)
 const Trip = preload("res://journey.gd")
 const COLORS = ["abc35a", "e3a1ad", "579781", "7962a0", "efc680", "31637a"]
 const ROOFS = ["b0442f", "ac377c", "395952", "467bbc"]
 const INK = Color("28283e")
 const GOLD = Color("ffda76")
-const MINI = Rect2(741, 441, 121, 121)
+
 var board
 var trip: Trip
 var path: Array = []
@@ -45,6 +47,7 @@ func pan(delta: Vector2) -> void:
 	var span := size / (scale_px * 2)
 	focus = (focus + delta).clamp(span, Vector2.ONE * Trip.W - span)
 	world.frame(focus, scale_px)
+	changed.emit()
 	inspect.hide()
 	hovered = -1
 	path.clear()
@@ -68,12 +71,6 @@ func _gui_input(event: InputEvent) -> void:
 	var tile := Vector2i(((m - size * .5) / scale_px + focus).floor())
 	var id := tile.x + tile.y * Trip.W
 	var s := trip.state
-	if MINI.has_point(m):
-		tooltip_text = "Обзор местности"
-		if event is InputEventMouseButton and event.pressed:
-			focus = (m - MINI.position) / MINI.size * Trip.W
-			pan(Vector2.ZERO)
-		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if not event.pressed and not panning and id in s.seen:
 			inspect.text = report(id)
@@ -91,7 +88,9 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
-				if id in s.seen and id != s.pos:
+				if id == s.pos and trip.town() >= 0:
+					open_city.emit(trip.town())
+				elif id in s.seen and id != s.pos:
 					_request(id)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				scale_px = clampf(
@@ -223,22 +222,3 @@ func _draw() -> void:
 		if i in s.guards or i == s.bot:
 			break
 	_markers(start)
-	draw_rect(MINI, INK)
-	var unit := MINI.size.x / Trip.W
-	for i in s.seen:
-		draw_rect(
-			Rect2(MINI.position + Vector2(trip.cell(i)) * unit, Vector2.ONE * (unit + .3)),
-			Color(COLORS[trip.zone(i)])
-		)
-	for id in s.towns + Trip.GATE:
-		if id in s.seen:
-			draw_circle(
-				MINI.position + Vector2(trip.cell(id)) * unit,
-				2.3,
-				Color.RED if id in Trip.GATE and id in s.guards else GOLD
-			)
-	if s.bot in s.seen:
-		draw_circle(MINI.position + Vector2(trip.cell(s.bot)) * unit, 3, Color.RED)
-	draw_rect(Rect2(MINI.position + start * unit, size / scale_px * unit), Color.WHITE, false, 1)
-	draw_circle(MINI.position + Vector2(trip.cell(s.pos)) * unit, 3, Color.CYAN)
-	draw_rect(MINI, GOLD, false, 2)

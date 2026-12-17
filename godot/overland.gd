@@ -1,7 +1,7 @@
 extends SubViewport
 ## Orthographic diorama. Stretch depth to keep projected ground squares aligned with input.
 const DEPTH = 1.25
-const PALETTE = ["9ea950", "cf8392", "497a59", "665a82", "daae69", "26597a"]
+const PALETTE = ["74904c", "b27081", "3e704d", "564974", "bc9255", "26597a"]
 const ROOFS = ["aa3830", "953572", "314d46", "346799"]
 const BARK = "593830"
 const IVORY = "ffdfa1"
@@ -30,6 +30,7 @@ func _lighting(extent: Vector2) -> void:
 	add_child(camera)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-1, -.65, 0)
+	sun.light_energy = .78
 	sun.shadow_enabled = quality > 0
 	sun.directional_shadow_max_distance = 80
 	add_child(sun)

@@ -908,6 +908,10 @@ func preview(key: String, info: Dictionary) -> void:
 
 
 func _expedition() -> void:
+	_choose_realm()
+
+
+func _resume() -> void:
 	if trip.pending >= 0:
 		begin(-2, false)
 	elif trip.state.is_empty():
@@ -938,12 +942,23 @@ func _setup(row: int, index: int) -> void:
 	else:
 		gift = index
 	reset("Jebus Cross", home)
+	if not trip.state.is_empty():
+		var title := "Вернуться в бой" if trip.pending >= 0 else "Продолжить"
+		_btn(title + " • день %d" % trip.state.day, 885, 28, 350, _resume)
+		_label(trip.REALMS[trip.state.home], 552, 34, 320, 18, GOLD)
 	_box(36, 94, 824, 552, Color("192f48"))
 	_box(878, 94, 365, 552, Color("392335"))
 	_label("I   •   Родная земля", 60, 105, 550, 21, GOLD)
 	for i in 4:
 		var x := 60 + i * 195
-		_icon(Art.find("L0%d" % (i + 1)), x + 39, 147, 104)
+		_box(x, 142, 181, 110, GOLD if realm == i else Color("121f32"))
+		_icon(Art.find("L0%d" % (i + 1)), x + 39, 147, 100)
+		var pick := Button.new()
+		pick.flat = true
+		pick.position = Vector2(x, 142)
+		pick.size = Vector2(181, 110)
+		pick.pressed.connect(_setup.bind(0, i))
+		screen.add_child(pick)
 		_btn(
 			["Кукуруза", "Карамель", "Трясина", "Пустошь"][i],
 			x,
@@ -973,17 +988,28 @@ func _setup(row: int, index: int) -> void:
 		_icon(Art.find("unit_" + trip.ARMY[realm][j]), 912 + 143 * j, 254, 124)
 	_label("Соперник: " + trip.REALMS[(realm + 2) % 4], 900, 386, 330, 16, GOLD)
 	_label("Пройдите перевал.\nПобедите героя врага.", 900, 436, 320, 17).size.y = 105
-	_btn("Начать путешествие", 901, 560, 318, _found.bind(realm, leader, gift), true)
+	_btn("Новая игра", 901, 560, 318, _found.bind(realm, leader, gift), true)
 	message.text = "Старт заменит прошлую карту. Артефакт: +1 к случайному параметру."
 
 
 func _found(i: int, h: int = -1, bonus: int = -1) -> void:
+	castle = i
 	trip.start(i, h, bonus)
 	_world()
 
 
 func _travel(action: Callable) -> void:
 	action.call()
+	if trip.pending >= 0:
+		begin(-2, false)
+	else:
+		_world()
+
+
+func _march(id: int) -> void:
+	trip.move(id)
+	if trip.town() >= 0:
+		castle = trip.town()
 	if trip.pending >= 0:
 		begin(-2, false)
 	else:
@@ -1004,7 +1030,14 @@ func _world() -> void:
 	map.size = Vector2(870, 570)
 	map.clip_contents = true
 	map.center_on(s.pos)
-	map.travel.connect(func(id: int): _travel(trip.move.bind(id)))
+	map.travel.connect(_march)
+	map.open_city.connect(_town)
+	var compass := preload("res://compass.gd").new()
+	compass.atlas = map
+	compass.position = Vector2(912, 90)
+	compass.size = Vector2(166, 166)
+	screen.add_child(compass)
+	map.changed.connect(compass.queue_redraw)
 	for h in 3:
 		_btn(
 			db.heroes[h] + (" • 300" if h not in s.party else ""),
@@ -1014,49 +1047,61 @@ func _world() -> void:
 			_travel.bind(trip.select.bind(h)),
 			h == s.hero
 		)
-	_box(900, 78, 365, 581, Color("19394a"))
-	_label(
-		"День %d   •   Ход %d   •   Неделя %d" % [s.day, s.moves, trip.week()],
-		918,
-		92,
-		340,
-		18,
-		GOLD
-	)
-	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 918, 128, 340, 18)
-	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
-	for i in s.army.size():
-		var token := TextureRect.new()
-		token.texture = Art.card_face(s.army[i], expedition.cards[s.army[i]])
-		token.tooltip_text = expedition.cards[s.army[i]].name
-		token.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		token.position = Vector2(916 + 66 * i, 205)
-		token.size = Vector2(64, 64)
-		screen.add_child(token)
-	_label("Ртуть %d    Сера %d    Кристаллы %d    Самоцветы %d" % s.rare, 914, 280, 345, 14, GOLD)
+	_box(1087, 85, 175, 173, Color("392539"))
+	_label("День %d  •  Нед. %d" % [s.day, trip.week()], 1098, 94, 158, 16, GOLD)
+	_icon(Art.find("H%d" % s.hero), 1098, 130, 54)
+	_label(db.heroes[s.hero], 1158, 134, 98, 16)
+	_label("Ход: %d" % s.moves, 1158, 158, 99, 15, MINT)
+	for j in 8:
+		_box(1099 + j * 19, 194, 16, 10, MINT if s.moves > j * 100 else Color("221929"))
+	_label("А %d   З %d   Ч %d   Зн %d" % s.traits, 1098, 217, 160, 14, GOLD)
+	for i in 5:
+		_box(911 + 69 * i, 267, 65, 65, Color("302132"))
+		if i < s.army.size():
+			var key: String = s.army[i]
+			_icon(Art.card_face(key, expedition.cards[key]), 914 + 69 * i, 270, 59)
 	var owned := OptionButton.new()
-	owned.position = Vector2(914, 322)
-	owned.size = Vector2(337, 44)
+	owned.position = Vector2(912, 344)
+	owned.size = Vector2(344, 36)
 	screen.add_child(owned)
-	var nearby := trip.town()
+	if not trip.owns(castle):
+		castle = s.home
 	for q in s.towns.size():
 		if trip.owns(q):
 			owned.add_item("%s №%d • %d/3" % [trip.REALMS[trip.faction(q)], q + 1, s.levels[q]], q)
-			if q == nearby or (nearby < 0 and q == s.home):
+			if q == castle:
 				owned.select(owned.item_count - 1)
-	_btn("Открыть замок", 914, 373, 337, func(): _town(owned.get_selected_id()), true)
-	_label("Артефакты", 918, 423, 320, 16, GOLD)
+	var preview := _label("", 914, 428, 341, 15, GOLD)
+	var show_city := func(idx: int):
+		castle = owned.get_item_id(idx)
+		map.center_on(s.towns[castle])
+		preview.text = (
+			("Герой здесь" if trip.town() == castle else "Удалённо")
+			+ " • "
+			+ (
+				"Строили сегодня"
+				if s.built.get(castle, 0) == s.day
+				else "Уровень %d/3" % s.levels[castle]
+			)
+		)
+	owned.item_selected.connect(show_city)
+	preview.text = "Герой здесь" if trip.town() == castle else "Удалённое управление"
+	_btn("Открыть замок", 914, 383, 202, func(): _town(castle), true)
+	_btn("К герою", 1123, 383, 133, map.center_on.bind(s.pos))
 	var relics := PackedStringArray()
 	if s.get("start_owner", -1) == s.hero:
 		relics.append(trip.RELICS[s.start_relic])
 	for id in s.taken:
 		if s.sites[id] == 5 and trip.RELICS[s.loot[id]] not in relics:
 			relics.append(trip.RELICS[s.loot[id]])
-	var list := _label("  •  ".join(relics), 918, 452, 325, 15)
+	var list := _label("Реликвии: " + "  •  ".join(relics), 918, 459, 325, 14)
 	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	list.size.y = 88
-	_btn("Завершить день", 914, 551, 337, _travel.bind(trip.rest), true)
-	_btn("Новое путешествие", 914, 603, 337, _choose_realm)
+	list.size.y = 49
+	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 914, 508, 345, 16, GOLD)
+	_label("Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare, 914, 534, 345, 14)
+
+	_btn("Завершить день", 914, 561, 337, _travel.bind(trip.rest), true)
+	_btn("Новое путешествие", 914, 610, 337, _choose_realm)
 	message.text = (
 		"Победа! Соперник повержен."
 		if s.bot < 0

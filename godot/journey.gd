@@ -346,9 +346,9 @@ func move(id: int) -> void:
 
 func reveal(id: int) -> void:
 	var c := cell(id)
-	for x in range(maxi(0, c.x - 7), mini(W, c.x + 8)):
-		for y in range(maxi(0, c.y - 7), mini(W, c.y + 8)):
-			if c.distance_squared_to(Vector2i(x, y)) <= 52:
+	for x in range(maxi(0, c.x - 3), mini(W, c.x + 4)):
+		for y in range(maxi(0, c.y - 3), mini(W, c.y + 4)):
+			if c.distance_squared_to(Vector2i(x, y)) <= 10:
 				state.seen[x + y * W] = true
 
 
