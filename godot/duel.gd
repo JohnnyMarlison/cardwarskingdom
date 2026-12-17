@@ -1,5 +1,6 @@
 extends "res://arena.gd"
 
+const Folio = preload("res://folio.gd")
 const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
 const Save = preload("res://campaign.gd")
@@ -13,6 +14,8 @@ const LESSON = [
 var hub := preload("res://hub.gd").new()
 var model: Save
 var checking := false
+var showcase := false
+var path_arrow := Line2D.new()
 var practice := false
 var lesson := 0
 var recorded := false
@@ -80,6 +83,10 @@ func _ready() -> void:
 	camera.fov = 36
 	camera.v_offset = -0.8
 	add_child(panel)
+	panel.add_child(path_arrow)
+	path_arrow.width = 8
+	path_arrow.default_color = Color("8143c9")
+	path_arrow.joint_mode = Line2D.LINE_JOINT_ROUND
 	add_child(audio)
 	add_child(guardians)
 	add_child(border)
@@ -135,7 +142,7 @@ func _ready() -> void:
 
 
 func restart() -> void:
-	start_match(game.chapter, practice)
+	start_match(-1 if showcase else game.chapter, practice)
 
 
 func apply_options(music: bool, quality: int, fast: bool) -> void:
@@ -150,7 +157,7 @@ func apply_options(music: bool, quality: int, fast: bool) -> void:
 func leave() -> void:
 	panel.hide()
 	marker.visible = false
-	if practice:
+	if practice or showcase:
 		hub.home()
 	else:
 		hub.campaign()
@@ -164,10 +171,24 @@ func start_match(chapter: int, training: bool) -> void:
 	source = -1
 	dragging = false
 	offset = 0
+	showcase = chapter == -1
+	if showcase:
+		chapter = 0
 	practice = training
+	path_arrow.clear_points()
 	lesson = 0
 	recorded = false
-	if training:
+	if showcase:
+		game = Battle.new(board_content, 137)
+		game.turn = 5
+		game.sides[0].energy = 8
+		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02"]
+		for i in 3:
+			game._spawn(0, game.sides[0].hand[i], i)
+			game.sides[0].row[i].tired = false
+			game._spawn(1, game.sides[0].hand[2 - i], i)
+		game.sides[0].row[0].hp -= 1
+	elif training:
 		game = Battle.new(board_content, 888)
 		game.sides[0].hand = ["C02", "S03", "SP01", "I04"]
 	else:
@@ -195,10 +216,11 @@ func refresh_hand() -> void:
 		hand.remove_child(node)
 		node.queue_free()
 	var cards: Array = game.sides[0].hand
+	hand.position.x = 107 if practice else 107 + 89 * (6 - mini(6, cards.size()))
 	offset = mini(offset, maxi(0, cards.size() - 6))
 	for i in range(offset, mini(cards.size(), offset + 6)):
 		var c: Dictionary = game.data.cards[cards[i]]
-		var btn := preload("res://folio.gd").new()
+		var btn := Folio.new()
 		var key: String = cards[i]
 		var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
 		btn.configure(key, c, color, (i - offset - (mini(6, cards.size()) - 1) * 0.5) * 0.032)
@@ -277,6 +299,12 @@ func refresh() -> void:
 		hint.text = "Ход соперника…"
 	if practice and lesson < LESSON.size():
 		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
+	if showcase:
+		hint.text = "Без сохранения • Призыв справа или атака напротив • R — заново"
+		if game.winner != -1:
+			hud.text = "Победа!" if game.winner == 0 else "Поражение"
+			hint.text = "R — повторить   •   Esc — в меню"
+		return
 	if game.winner != -1 and not recorded and not practice:
 		recorded = true
 		var old_xp := int(model.p.xp)
@@ -296,6 +324,9 @@ func command(kind: String, i: int, j: int) -> void:
 		dragging = false
 		hint.text = "Повторите: " + LESSON[lesson][3]
 		return
+	var played: String = (
+		game.sides[0].hand[i] if kind == "play" and i < game.sides[0].hand.size() else ""
+	)
 	var ok: bool = game.act(kind, i, j)
 	selection = ""
 	source = -1
@@ -303,6 +334,20 @@ func command(kind: String, i: int, j: int) -> void:
 	if not ok:
 		hint.text = "Действие недоступно: проверьте цель, энергию и готовность бойца."
 		return
+	if played != "":
+		var tile := Folio.new()
+		tile.configure(played, board_content.cards[played], Color("ffcc63"), 0)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(tile)
+		tile.position = hand.position + Vector2(179 * (i - offset), 0)
+		var fly := tile.create_tween().set_parallel()
+		var end := camera.unproject_position(
+			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07"] else 0)
+		)
+		fly.tween_property(tile, "position", end - tile.pivot_offset, 0.26)
+		fly.tween_property(tile, "scale", Vector2.ONE * 0.32, 0.26)
+		fly.tween_property(tile, "modulate:a", 0, 0.14).set_delay(0.15)
+		fly.chain().tween_callback(tile.queue_free)
 	if practice:
 		lesson += 1
 		if game.active:
@@ -428,6 +473,22 @@ func _process(delta: float) -> void:
 			)
 		)
 	previous_cell = target
+	path_arrow.clear_points()
+	if selection == "attack" and source >= 0 and not locked():
+		var origin_px := camera.unproject_position(point(source, 0) + Vector3.UP * 0.45)
+		var end_px := camera.unproject_position(point(source, 1) + Vector3.UP * 0.45)
+		var delta_px := (end_px - origin_px).normalized()
+		var tip := end_px - delta_px * 32
+		var wing := delta_px.orthogonal() * 14
+		path_arrow.points = PackedVector2Array(
+			[
+				origin_px + delta_px * 40,
+				tip,
+				tip - delta_px * 16 + wing,
+				tip,
+				tip - delta_px * 16 - wing
+			]
+		)
 	marker.visible = target.x >= 0 and not locked()
 	if marker.visible:
 		marker.position = point(target.x, target.y) + Vector3.UP * 0.04

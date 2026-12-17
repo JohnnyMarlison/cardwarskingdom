@@ -139,7 +139,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("241e23eb"))
-	_label("КАМПАНИЯ   /   BETA 1.2", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   BETA 1.3", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -147,6 +147,7 @@ func home() -> void:
 	_btn("Импорт профиля Alpha v2", 85, 459, 390, _confirm_import)
 	_btn("Выйти", 85, 517, 390, _quit_game)
 	message.text = "Начните с тренировки: она не влияет на профиль."
+	_btn("Пробный бой   •   Кукурузная долина", 636, 503, 483, begin.bind(-1, false), true)
 	if model.recovered:
 		message.text = "Загружена резервная копия профиля."
 	elif model.p.is_empty() and FileAccess.file_exists(model.path):

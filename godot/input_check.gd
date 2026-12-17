@@ -1,3 +1,4 @@
+# gdlint: disable=max-returns
 extends RefCounted
 
 
@@ -29,6 +30,21 @@ func snapshot(scene, title: String) -> void:
 func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	await snapshot(scene, "menu")
+	await gesture(scene, Vector2(777, 521))
+	if not scene.showcase or scene.game.units(0).size() != 3:
+		return false
+	await snapshot(scene, "showcase")
+	var from_px: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
+	var to_px: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
+	await gesture(scene, from_px)
+	await snapshot(scene, "target")
+	await gesture(scene, to_px)
+	if not scene.game.sides[0].row[0].tired:
+		return false
+	scene.leave()
+	if not scene.model.p.is_empty():
+		return false
+	await scene.get_tree().process_frame
 	await gesture(scene, Vector2(196, 358))
 	if scene.hub.visible or not scene.practice:
 		return false
