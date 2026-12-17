@@ -1,5 +1,6 @@
 extends "res://arena.gd"
 
+const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Folio = preload("res://folio.gd")
 const Battle = preload("res://battle.gd")
@@ -45,7 +46,9 @@ var hero_button: Button
 var border := preload("res://border.gd").new()
 var meters: Array[ProgressBar] = []
 var next_ai := 0.0
-var history: Label
+var history := VBoxContainer.new()
+var banner: Label
+var banner_motion: Tween
 var board_content: Dictionary
 
 
@@ -147,17 +150,20 @@ func _ready() -> void:
 	hand.position = Vector2(574, 514)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(hand)
-	flip_button = button("Флюп", 1109, 395, 143, select_mode.bind("flip"))
-	hero_button = button("Сила +2", 1109, 451, 143, select_mode.bind("hero"))
-	history = caption(Vector2(1104, 505), 170, 15)
-	history.size.y = 133
-	var finish := button("Конец\nхода", 1142, 251, 88, command.bind("end", 0, 0))
-	finish.size = Vector2(88, 88)
+	flip_button = button("Флюп", 1098, 523, 82, select_mode.bind("flip"))
+	hero_button = button("Сила +2", 1184, 523, 95, select_mode.bind("hero"))
+	history.position = Vector2(1144, 195)
+	panel.add_child(history)
+	banner = caption(Vector2(438, 94), 404, 28)
+	banner.pivot_offset = Vector2(202, 23)
+	banner.hide()
+	var finish := button("Конец\nхода", 1151, 595, 100, command.bind("end", 0, 0))
+	finish.size = Vector2(100, 100)
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = Color("148353")
 	ring.set_border_width_all(5)
 	ring.border_color = Color("ffd261")
-	ring.set_corner_radius_all(44)
+	ring.set_corner_radius_all(50)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style: StyleBoxFlat = ring.duplicate()
 		style.bg_color = {
@@ -168,8 +174,8 @@ func _ready() -> void:
 		}[state]
 		finish.add_theme_stylebox_override(state, style)
 	controls = [flip_button, hero_button, finish]
-	button("Снова  [R]", 1114, 197, 145, restart)
-	button("Меню  [Esc]", 1114, 345, 145, leave)
+	button("Снова", 1098, 468, 82, restart)
+	button("Меню", 1184, 468, 95, leave)
 	button("Бойцы  ›", 18, 435, 120, _next_reserve)
 	button("‹", 184, 610, 58, page.bind(-1))
 	button("›", 1038, 610, 58, page.bind(1))
@@ -223,7 +229,9 @@ func start_match(chapter: int, training: bool) -> void:
 	source = -1
 	dragging = false
 	offset = 0
-	history.text = ""
+	for item in history.get_children():
+		item.free()
+	banner.hide()
 	reserve_page = 0
 	showcase = chapter == -1
 	if showcase:
@@ -250,13 +258,15 @@ func start_match(chapter: int, training: bool) -> void:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
 	border.grow(self, chapter)
-	var art := preload("res://paintings.gd")
+	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "C04", "S04", "I04", "I05", "S01", "H1", "H1"][chapter])
 	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
 	hub.hide()
 	panel.show()
 	refresh()
+	if not showcase:
+		_announce("Расстановка", false)
 
 
 func locked() -> bool:
@@ -308,7 +318,9 @@ func refresh_hand() -> void:
 				btn.compact = true
 				btn.pivot_offset = Vector2.ZERO
 				btn.scale = Vector2.ONE * 0.59
-				btn.position = Vector2(26, 51 + n * 67) - hand.position
+				btn.resting = 0.15 + n * 0.025
+				btn.rotation = btn.resting
+				btn.position = Vector2(30, 45 + n * 67) - hand.position
 			else:
 				btn.position = Vector2(spread * 101, spread * spread * 4.8)
 			btn.disabled = (
@@ -768,16 +780,39 @@ func feedback() -> void:
 		"hero": "Сила",
 		"end": "Конец хода"
 	}
-	var lines := history.text.split("\n", false)
-	lines.append(
-		(
+	if game.last_action == "end":
+		_announce("Ход соперника" if game.active else "Ваш ход", game.active == 1)
+	if game.last_card != "":
+		var tile := TextureRect.new()
+		tile.custom_minimum_size = Vector2(48, 48)
+		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tile.texture = Art.find(game.last_card)
+		var card: Dictionary = board_content.cards[game.last_card]
+		tile.tooltip_text = (
 			("ИИ" if game.last_side else "Вы")
 			+ " • "
-			+ verbs.get(game.last_action, "Ход")
-			+ ("  %d" % (game.last_lane + 1) if game.last_action != "end" else "")
+			+ verbs[game.last_action]
+			+ " • "
+			+ card.name
+			+ " • линия %d" % (game.last_lane + 1)
 		)
-	)
-	history.text = "\n".join(lines.slice(maxi(0, lines.size() - 5)))
+		var frame := PanelContainer.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("392742")
+		style.border_color = Color("ff7562" if game.last_side else "62dffd")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(8)
+		frame.add_theme_stylebox_override("panel", style)
+		frame.add_child(tile)
+		if not tile.texture:
+			var mark := Label.new()
+			mark.text = game.last_card
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(mark)
+		history.add_child(frame)
+		history.move_child(frame, 0)
+		if history.get_child_count() > 5:
+			history.get_child(5).free()
 	var pos := point(game.last_lane, game.last_side)
 	audio.cue(game.last_action, pos)
 	if game.last_action == "end":
@@ -805,3 +840,27 @@ func feedback() -> void:
 		tween.tween_property(spark, "position", pos + Vector3(cos(a), 1.6, sin(a)), 0.44)
 		tween.tween_property(spark, "scale", Vector3.ONE * 0.001, 0.44)
 		tween.chain().tween_callback(spark.queue_free)
+
+
+func _announce(title: String, enemy: bool) -> void:
+	if banner_motion:
+		banner_motion.kill()
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(22)
+	style.set_border_width_all(4)
+	style.border_color = Color("ffc753")
+	style.bg_color = Color("b53449" if enemy else "165b95")
+	banner.add_theme_stylebox_override("normal", style)
+	banner.text = title
+	banner.show()
+	banner.modulate.a = 1
+	banner.scale = Vector2.ONE * 0.5
+	banner_motion = banner.create_tween()
+	(
+		banner_motion
+		. tween_property(banner, "scale", Vector2.ONE, 0.15)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	banner_motion.tween_interval(0.38)
+	banner_motion.tween_property(banner, "modulate:a", 0.0, 0.19)

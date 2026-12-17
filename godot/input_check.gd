@@ -70,8 +70,8 @@ func run(scene) -> bool:
 	await snapshot(scene, "duel")
 	await gesture(scene, ally, enemy)
 	await gesture(scene, Vector2(694, 607), ally)
-	await gesture(scene, Vector2(1172, 300))
-	await gesture(scene, Vector2(1150, 410))
+	await gesture(scene, Vector2(1190, 640))
+	await gesture(scene, Vector2(1140, 542))
 	await gesture(scene, ally)
 	await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != 5:

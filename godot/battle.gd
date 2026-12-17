@@ -21,6 +21,7 @@ var specialty := ""
 var extra := false
 var serial := 0
 var rng := RandomNumberGenerator.new()
+var last_card := ""
 var last_action := "deploy"
 var last_side := 0
 var impact := -1
@@ -517,6 +518,11 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 		return false
 	var p := active
 	var a: Dictionary = sides[p]
+	var card_id := ""
+	if kind == "play" and index < a.hand.size():
+		card_id = a.hand[index]
+	elif kind in ["attack", "drag", "flip"] and index < 4 and a.row[index]:
+		card_id = a.row[index].key
 	match kind:
 		"play":
 			if not _play(index, lane):
@@ -562,6 +568,7 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			u.tired = true
 		_:
 			return false
+	last_card = card_id
 	last_side = p
 	last_lane = lane
 	last_action = kind
