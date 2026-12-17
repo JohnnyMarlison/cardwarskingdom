@@ -140,7 +140,7 @@ func _ready() -> void:
 			meter.add_theme_stylebox_override(state, style)
 		meters.append(meter)
 	hud = caption(Vector2(0, 10), 1280, 23)
-	resources = caption(Vector2(390, 464), 500, 18)
+	resources = caption(Vector2(390, 479), 500, 18)
 	var strip := StyleBoxFlat.new()
 	strip.bg_color = Color("292134f5")
 	strip.set_corner_radius_all(16)
@@ -716,7 +716,8 @@ func check_duel() -> void:
 	var verify := preload("res://checks.gd").new()
 	var n := 100 if "--balance" in OS.get_cmdline_user_args() else 3
 	if (
-		not verify.lands(board_content)
+		not verify.targeting(board_content)
+		or not verify.lands(board_content)
 		or not verify.cards(board_content)
 		or not verify.profile(board_content)
 		or not verify.walkthrough(board_content)

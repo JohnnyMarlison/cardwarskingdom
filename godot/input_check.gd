@@ -54,7 +54,13 @@ func run(scene) -> bool:
 		return false
 	await gesture(scene, from_px)
 	await snapshot(scene, "target")
-	await gesture(scene, to_px)
+	await gesture(scene, scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3))
+	if scene.game.impact != 2 or scene.game.sides[0].stamina != 5:
+		return false
+	var next_px: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
+	await gesture(scene, next_px, to_px)
+	if scene.game.impact != 0 or scene.game.sides[0].stamina != 4:
+		return false
 	if not scene.game.sides[0].row[0].tired:
 		return false
 	scene.leave()
