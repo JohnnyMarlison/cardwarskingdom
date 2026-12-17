@@ -85,13 +85,21 @@ func assemble(b, u: Dictionary) -> void:
 	var accent: String = {"C": "609f43", "S": "fff0d7", "B": "285951", "I": "bcf4ff", "N": "fbc574"}[
 		u.suit
 	]
-	if gait == "heavy":
-		b.cube(chest, Vector3.ZERO, Vector3(w, h, z) * 0.84, hue)
-	b.orb(chest, Vector3.ZERO, Vector3(w, h, z), hue)
-	b.orb(head, Vector3.ZERO, Vector3(w * 0.85, h * 0.64, 0.48), INK)
+	preload("res://costume.gd").dress(
+		self, b, chest, head, tail, key, Vector3(w, h, z), hue, accent
+	)
+	b.orb(
+		head,
+		Vector3.ZERO,
+		Vector3(w * 0.79, h * 0.61, 0.48),
+		hue if gait == "trot" or key in ["S04", "I03"] else INK
+	)
 	for d in [-1, 1]:
 		var eye: Node3D = b.orb(
-			head, Vector3(d * 0.17, 0.04, 0.23), Vector3(0.09, 0.16, 0.07), MILK
+			head,
+			Vector3(d * 0.17, 0.04, 0.23),
+			Vector3(0.09, 0.16, 0.07),
+			INK if gait == "trot" or key in ["S04", "I03"] else MILK
 		)
 		eyes.append(eye)
 	b.orb(head, Vector3(0, -0.08, 0.235), Vector3(0.12, 0.044, 0.04), MILK)
@@ -184,12 +192,12 @@ func _details(b, chest, head, tail, w: float, h: float, z: float, accent: String
 
 func _physics_process(dt: float) -> void:
 	chill += dt
-	rotation.z = 0.025 * sin(chill * 48) if frozen else (0.1 * sin(chill * 6) if poisoned else 0.0)
+	rotation.z = 0.014 * sin(chill * 24) if frozen else (0.06 * sin(chill * 4) if poisoned else 0.0)
 	if frozen:
 		return
 	cheer = maxf(0, cheer - dt * 1.8)
 	phase += dt * (2.8 if not tired else 1.7) / sqrt(mass)
-	swing = maxf(0, swing - dt * 2.3)
+	swing = maxf(0, swing - dt * 1.9)
 	blink -= dt
 	if blink < 0:
 		blink = 2.8 + 0.8 * sin(phase)
@@ -215,7 +223,7 @@ func _physics_process(dt: float) -> void:
 	set_bone_pose_rotation(1, Quaternion(Vector3.UP, sin(phase * 0.65) * 0.14))
 	set_bone_pose_rotation(2, Quaternion(Vector3.UP, 0.24 * sin(phase * 1.6) - lean))
 	for i in 2:
-		var flap := sin(phase * 3.5) * 0.64 if key == "I04" else sin(phase) * 0.13 + swing * 0.9
+		var flap := sin(phase * 2.7) * 0.64 if key == "I04" else sin(phase) * 0.13 + swing * 0.9
 		set_bone_pose_rotation(3 + i, Quaternion(Vector3.BACK, (1 - 2 * i) * flap))
 	for i in range(5, get_bone_count()):
 		var step := sin(swing * TAU * 2) * 0.92 if i in [5, 8] else -sin(swing * TAU * 2) * 0.92

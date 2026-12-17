@@ -55,7 +55,10 @@ func _draw() -> void:
 	draw_style_box(frame, Rect2(0, 0, 132, 188))
 	var realm: int = {"C": 1, "S": 2, "B": 3, "I": 4}.get(code.left(1), 1)
 	if code.begins_with("SP") or code.begins_with("F"):
-		realm = 1 + posmod(code.hash(), 4)
+		realm = (
+			{"SP03": 1, "SP09": 1, "SP02": 2, "SP06": 2, "SP05": 3, "SP07": 3, "SP04": 4, "SP10": 4}
+			. get(code, 1 + posmod(code.hash(), 4))
+		)
 	var backdrop := Art.find("L0%d" % realm)
 	var landscape := code.begins_with("L")
 	draw_texture_rect(painting if landscape else backdrop, Rect2(7, 7, 118, 104), false)
