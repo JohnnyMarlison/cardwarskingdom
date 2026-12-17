@@ -39,7 +39,7 @@ func _init(
 	# Cross-lane focus fire accelerates mid-campaign eliminations.
 	if level in [2, 3, 4, 5]:
 		var delta: Vector2i = {
-			2: Vector2i(1, 1), 3: Vector2i(4, 0), 4: Vector2i(1, 3), 5: Vector2i(1, 1)
+			2: Vector2i(1, 1), 3: Vector2i(4, 0), 4: Vector2i(1, 2), 5: Vector2i(1, 1)
 		}[level]
 		data.hp[0] += delta.x
 		data.hp[1] += delta.y
