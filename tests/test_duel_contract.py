@@ -9,6 +9,7 @@ PATH = Path(__file__).resolve().parents[1] / "godot" / "commands.json"
 
 def trace():
     b = Battle(0, 0, starter(0), 1)
+    b.land = [-1] * 4  # Controlled trace without equipped landscapes.
     setup = [
         dict(hand=["C02", "S03", "SP01", "S02"], deck=["I04", "B03", "B01"]),
         dict(hand=["S01", "B02", "N01", "SP06"], deck=["SP02", "B02", "N01"]),

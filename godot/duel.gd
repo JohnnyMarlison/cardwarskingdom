@@ -6,9 +6,9 @@ const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
 const Save = preload("res://campaign.gd")
 const LESSON = [
-	["play", 0, 0, "Перетащите первую карту на первую нижнюю ячейку. Призыв бесплатный."],
+	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв бесплатный."],
 	["drag", 0, 0, "Перетащите бойца на ячейку прямо над ним. Вы получите заклинание."],
-	["play", 4, 0, "Примените пятую карту Corn Growth к своему бойцу за 1 энергию."],
+	["play", 4, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
 	["end", 0, 0, "Нажмите «Конец хода». Боец снова будет готов, энергии станет 2."],
 	["flip", 0, 1, "Выберите «Флюп», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
 ]
@@ -32,6 +32,8 @@ var hint: Label
 var resources: Label
 var selection := ""
 var source := -1
+var reserve_page := 0
+var slots: Dictionary = {}
 var offset := 0
 var origin := Vector2.ZERO
 var dragging := false
@@ -144,13 +146,14 @@ func _ready() -> void:
 	hand.position = Vector2(574, 514)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(hand)
-	flip_button = button("Флюп", 22, 226, 143, select_mode.bind("flip"))
-	hero_button = button("Сила +2", 22, 282, 143, select_mode.bind("hero"))
+	flip_button = button("Флюп", 1109, 395, 143, select_mode.bind("flip"))
+	hero_button = button("Сила +2", 1109, 451, 143, select_mode.bind("hero"))
 	controls = [
 		flip_button, hero_button, button("Конец хода", 1114, 282, 145, command.bind("end", 0, 0))
 	]
 	button("Снова  [R]", 1114, 226, 145, restart)
 	button("Меню  [Esc]", 1114, 339, 145, leave)
+	button("Бойцы  ›", 18, 435, 120, _next_reserve)
 	button("‹", 184, 610, 58, page.bind(-1))
 	button("›", 1038, 610, 58, page.bind(1))
 	marker = cube(self, Vector3.ZERO, Vector3(2.38, 0.012, 2.76), "64b796")
@@ -203,6 +206,7 @@ func start_match(chapter: int, training: bool) -> void:
 	source = -1
 	dragging = false
 	offset = 0
+	reserve_page = 0
 	showcase = chapter == -1
 	if showcase:
 		chapter = 0
@@ -214,7 +218,7 @@ func start_match(chapter: int, training: bool) -> void:
 		game = Battle.new(board_content, 137)
 		game.turn = 5
 		game.sides[0].energy = 8
-		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02"]
+		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02", "L01", "L02", "L04"]
 		for i in 3:
 			game._spawn(0, game.sides[0].hand[i], i)
 			game.sides[0].row[i].tired = false
@@ -223,6 +227,7 @@ func start_match(chapter: int, training: bool) -> void:
 	elif training:
 		game = Battle.new(board_content, 888)
 		game.sides[0].hand = ["C02", "S03", "SP01", "I04"]
+		game.sides[0].support.clear()
 	else:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
@@ -240,8 +245,20 @@ func locked() -> bool:
 	return hub.visible or game.active != 0 or game.winner != -1
 
 
+func _indices(creatures: bool) -> Array:
+	var cards: Array = game.sides[0].hand
+	return range(cards.size()).filter(
+		func(i): return bool(board_content.cards[cards[i]].hp) == creatures
+	)
+
+
 func page(direction: int) -> void:
-	offset = clampi(offset + direction, 0, maxi(0, game.sides[0].hand.size() - 6))
+	offset = clampi(offset + direction, 0, maxi(0, _indices(false).size() - 6))
+	refresh_hand()
+
+
+func _next_reserve() -> void:
+	reserve_page += 1
 	refresh_hand()
 
 
@@ -249,22 +266,36 @@ func refresh_hand() -> void:
 	for node in hand.get_children():
 		hand.remove_child(node)
 		node.queue_free()
-	var cards: Array = game.sides[0].hand
-	hand.position.x = 574
-	offset = mini(offset, maxi(0, cards.size() - 6))
-	for i in range(offset, mini(cards.size(), offset + 6)):
-		var c: Dictionary = game.data.cards[cards[i]]
-		var btn := Folio.new()
-		var key: String = cards[i]
-		var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
-		var spread: float = i - offset - (mini(6, cards.size()) - 1) * 0.5
-		btn.configure(key, c, color, spread * 0.095)
-		btn.position = Vector2(spread * 101, spread * spread * 4.8)
-		btn.disabled = (
-			locked() or not (game.cheap(key) if not game.turn else game.sides[0].energy >= c.cost)
-		)
-		btn.button_down.connect(select_card.bind(i))
-		hand.add_child(btn)
+	slots.clear()
+	var units := _indices(true)
+	reserve_page = posmod(reserve_page, maxi(1, ceili(units.size() / 5.0)))
+	var spells := _indices(false)
+	offset = mini(offset, maxi(0, spells.size() - 6))
+	for tray in [
+		units.slice(5 * reserve_page, 5 * reserve_page + 5), spells.slice(offset, offset + 6)
+	]:
+		for n in tray.size():
+			var i: int = tray[n]
+			var key: String = game.sides[0].hand[i]
+			var c: Dictionary = board_content.cards[key]
+			var btn := Folio.new()
+			var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
+			var spread: float = n - (tray.size() - 1) * 0.5
+			btn.configure(key, c, color, 0 if c.hp else spread * 0.095)
+			if c.hp:
+				btn.compact = true
+				btn.pivot_offset = Vector2.ZERO
+				btn.scale = Vector2.ONE * 0.59
+				btn.position = Vector2(26, 51 + n * 67) - hand.position
+			else:
+				btn.position = Vector2(spread * 101, spread * spread * 4.8)
+			btn.disabled = (
+				locked()
+				or not (game.cheap(key) if not game.turn else game.sides[0].energy >= c.cost)
+			)
+			btn.button_down.connect(select_card.bind(i))
+			hand.add_child(btn)
+			slots[i] = btn
 
 
 func select_card(i: int) -> void:
@@ -275,7 +306,7 @@ func select_card(i: int) -> void:
 	dragging = true
 	origin = get_viewport().get_mouse_position()
 	var c: Dictionary = game.data.cards[game.sides[0].hand[i]]
-	hint.text = c.name + "  •  " + c.text + "  •  Выберите дорожку"
+	hint.text = c.name + " • " + c.text + " • Выберите цель"
 
 
 func select_mode(mode: String) -> void:
@@ -318,7 +349,7 @@ func refresh() -> void:
 	var a: Dictionary = game.sides[0]
 	resources.text = (
 		"Энергия %d   •   Урон %d/2   •   Флюп %d/5   •   Рука %d"
-		% [a.energy, game.pressure, a.meter, a.hand.size()]
+		% [a.energy, game.pressure, a.meter, _indices(false).size()]
 	)
 	if game.rush:
 		hud.text += "   •   Рывок"
@@ -377,7 +408,7 @@ func command(kind: String, i: int, j: int) -> void:
 		tile.configure(played, board_content.cards[played], Color("ffcc63"), 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tile)
-		tile.position = hand.get_child(i - offset).global_position
+		tile.position = slots[i].global_position
 		var fly := tile.create_tween().set_parallel()
 		var end := camera.unproject_position(
 			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07"] else 0)
@@ -412,10 +443,24 @@ func cell(pos: Vector2) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+func _drop(square: Vector2i) -> void:
+	var k: String = game.sides[0].hand[source]
+	if square.y != 0 and (k.begins_with("L") or board_content.cards[k].hp):
+		hint.text = "Нужен нижний ряд"
+		return
+	if k.begins_with("L") and not game.sides[0].row[square.x]:
+		hint.text = "Выберите своего бойца. Новая земля заменяет старую."
+		return
+	command("play", source, square.x)
+
+
 func choose(square: Vector2i, pos: Vector2) -> void:
 	var lane := square.x
 	if selection in ["play", "hero"]:
-		command(selection, maxi(source, 0), lane)
+		if selection == "play":
+			_drop(square)
+		else:
+			command(selection, maxi(source, 0), lane)
 	elif source >= 0:
 		if selection == "attack" and square.y != 1:
 			hint.text = "Выберите противоположную ячейку или отмените выбор правой кнопкой."
@@ -469,7 +514,10 @@ func _input(event: InputEvent) -> void:
 		if selection == "attack" and target.y == 1:
 			command("drag", source, target.x)
 		elif selection in ["flip", "play"]:
-			command(selection, source, target.x)
+			if selection == "play":
+				_drop(target)
+			else:
+				command(selection, source, target.x)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -510,7 +558,7 @@ func _process(delta: float) -> void:
 	):
 		var hovered = game.sides[target.y].row[target.x]
 		hint.text = (
-			LANDS[game.land[target.x]]
+			(LANDS[hovered.land] if hovered and hovered.land >= 0 else "Без земли")
 			+ (
 				"   •   " + game.data.cards[hovered.key].text
 				if hovered
@@ -659,6 +707,7 @@ func check_contract() -> bool:
 	var trace: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://commands.json"))
 	game = Battle.new(board_content, 1)
 	for p in 2:
+		game.sides[p].support.clear()
 		game.sides[p].hand = trace.setup[p].hand
 		game.sides[p].deck = trace.setup[p].deck
 	for step in trace.steps:

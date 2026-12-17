@@ -1,5 +1,6 @@
 extends Button
 ## Ink miniature; the same drawing is used for inspection and in hand.
+var compact := false
 var painting: Texture2D
 var card: Dictionary
 var tint: Color
@@ -31,7 +32,12 @@ func lift(up: bool) -> void:
 	z_index = int(up) * 4
 	motion = create_tween().set_parallel()
 	motion.tween_property(self, "rotation", 0.0 if up else resting, 0.13)
-	motion.tween_property(self, "scale", Vector2.ONE * (1.23 if up else 1.0), 0.13)
+	motion.tween_property(
+		self,
+		"scale",
+		Vector2.ONE * ((0.83 if up else 0.59) if compact else (1.23 if up else 1.0)),
+		0.13
+	)
 
 
 func _draw() -> void:
@@ -65,7 +71,15 @@ func _draw() -> void:
 	draw_multiline_string(
 		font, Vector2(10, 128), card.name, HORIZONTAL_ALIGNMENT_CENTER, 112, 13, 2, ink
 	)
-	var line: String = "%d АТК  •  %d HP" % [card.atk, card.hp] if card.hp else card.rarity
+	var line: String = (
+		"%d АТК  •  %d HP" % [card.atk, card.hp]
+		if card.hp
+		else (
+			"Земля"
+			if card.name in ["Corn Field", "Candy Meadow", "Ice Field", "Swamp"]
+			else "Заклинание"
+		)
+	)
 	draw_string(font, Vector2(7, 166), line, HORIZONTAL_ALIGNMENT_CENTER, 118, 13, ink)
 	if disabled:
 		draw_rect(Rect2(5, 5, 122, 178), Color("16132352"))

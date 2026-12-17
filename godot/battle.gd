@@ -1,6 +1,7 @@
 # gdlint: disable=max-returns
 extends RefCounted
 ## Campaign duel. No nodes, input, timers or animation dependencies.
+const EARTH = ["L01", "L02", "L03", "L04"]
 const SPECIALS = [["F01", "F06"], ["F02", "F04"], ["F03", "F05"]]
 const LINK = {"N": "SP01", "S": "SP06", "C": "SP03", "B": "SP07", "I": "SP04"}
 var data: Dictionary
@@ -13,7 +14,6 @@ var skill_used := false
 var cooldown := 0
 var chapter := 0
 var hero := 0
-var land := [0, 1, 2, 3]
 var forts := [0, 0]
 var phase := 1
 var rush := false
@@ -46,15 +46,16 @@ func _init(
 			factions[suit] = true
 	if factions.size() == 1:
 		specialty = factions.keys()[0]
-	if chapter == 1:
-		land.fill(0)
 	if chapter >= 5:
 		forts.fill(6)
 	rng.seed = initial_seed
 	for p in 2:
 		var side := {
 			"hp": int(data.hp[p]),
-			"deck": data.decks[p].duplicate(),
+			"deck": [],
+			"support": [],
+			"used": [],
+			"draws": 0,
 			"discard": [],
 			"hand": [],
 			"row": [null, null, null, null],
@@ -62,10 +63,22 @@ func _init(
 			"meter": 0,
 			"heal": 2
 		}
+		# Independent draw and discard piles. Keep stable command indices across both trays.
+		for key in data.decks[p]:
+			if data.cards[key].hp:
+				side.deck.append(key)
+			else:
+				side.support.append(key)
+		# Each represented faction contributes a landscape even for older saved lists.
+		for k in side.deck:
+			var suit_index := "CSBI".find(k[0])
+			if suit_index >= 0 and not side.support.has(EARTH[suit_index]):
+				side.support.append(EARTH[suit_index])
 		sides.append(side)
+		_shuffle_deck(side.support)
 		_shuffle_deck(side.deck)
 		for n in 4:
-			draw_card(side)
+			_creature(side)
 		if not side.hand.any(cheap):
 			for j in side.deck.size():
 				if cheap(side.deck[j]):
@@ -73,6 +86,8 @@ func _init(
 					side.hand[0] = side.deck[j]
 					side.deck[j] = swap
 					break
+		for n in 3:
+			_support(side)
 
 
 func _shuffle_deck(deck: Array) -> void:
@@ -83,7 +98,23 @@ func _shuffle_deck(deck: Array) -> void:
 		deck[n] = tmp
 
 
+func _support(side: Dictionary) -> void:
+	if side.support.is_empty():
+		side.support = side.used
+		side.used = []
+		_shuffle_deck(side.support)
+	if not side.support.is_empty():
+		side.hand.append(side.support.pop_back())
+
+
 func draw_card(side: Dictionary) -> void:
+	side.draws += 1
+	_creature(side)
+	if side.draws % 2 == 0:
+		_support(side)
+
+
+func _creature(side: Dictionary) -> void:
 	if side.deck.is_empty():
 		side.deck = side.discard
 		side.discard = []
@@ -97,7 +128,7 @@ func cheap(key: String) -> bool:
 
 
 func power(u: Dictionary) -> int:
-	return u.atk + u.temp + int(land[u.lane] == 0 and u.suit == "C")
+	return u.atk + u.temp + int(u.land == 0 and u.suit == "C")
 
 
 func _spawn(p: int, key: String, lane: int) -> void:
@@ -121,6 +152,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"ice": false,
 		"linked": true,
 		"growth": 0,
+		"land": -1,
 		"bonus": 0
 	}
 
@@ -135,9 +167,7 @@ func _terrain(lane: int) -> void:
 		var u = a.row[lane]
 		if not u:
 			continue
-		var bonus := int(
-			(land[lane] == 1 and u.suit == "S") or (land[lane] == 0 and u.key == "C04")
-		)
+		var bonus := int((u.land == 1 and u.suit == "S") or (u.land == 0 and u.key == "C04"))
 		u.cap += bonus - u.bonus
 		u.hp = mini(u.cap, u.hp + maxi(0, bonus - u.bonus))
 		u.bonus = bonus
@@ -160,12 +190,19 @@ func _breach() -> void:
 		victim.hp = maxi(0, victim.hp - 1)
 
 
+func _release_land(u: Dictionary) -> void:
+	if u.land >= 0:
+		sides[u.side].used.append(EARTH[u.land])
+		u.land = -1
+
+
 func _clean() -> void:
 	for p in 2:
 		var side: Dictionary = sides[p]
 		for lane in 4:
 			var u = side.row[lane]
 			if u and u.hp <= 0:
+				_release_land(u)
 				side.discard.append(u.key)
 				side.row[lane] = null
 				if p != active:
@@ -279,7 +316,7 @@ func strike(u: Dictionary, safe: bool = false) -> void:
 			_hit(u, 1)
 		if u.key == "B01":
 			target.poison = 3
-		if u.suit == "I" and land[u.lane] == 3 and rng.randf() < 0.1:
+		if u.suit == "I" and u.land == 3 and rng.randf() < 0.1:
 			target.ice = true
 	elif u.lane == 3 and forts[1 - active] > 0:
 		_siege(power(u))
@@ -289,7 +326,7 @@ func strike(u: Dictionary, safe: bool = false) -> void:
 	_heal_hero(
 		(
 			(damage if u.key == "B03" else 0)
-			+ int(u.suit == "B" and land[u.lane] == 2)
+			+ int(u.suit == "B" and u.land == 2)
 			+ int(active == 1 and chapter == 3)
 		)
 	)
@@ -330,12 +367,16 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		"F01":
 			_hit(y, 4)
 		"L01", "L02", "L03", "L04":
-			land[lane] = int(key.right(1)) - 1
+			if not x or x.land == EARTH.find(key):
+				return false
+			_release_land(x)
+			x.land = EARTH.find(key)
 			_terrain(lane)
 		"SP05":
 			_hit(y, 2)
 			y.poison = 3
 		"SP08":
+			_release_land(x)
 			sides[active].hand.append(x.key)
 			sides[active].row[lane] = null
 		"SP11":
@@ -397,7 +438,8 @@ func _play(index: int, lane: int) -> bool:
 	else:
 		if not _cast(key, a.row[lane], sides[1 - active].row[lane], lane):
 			return false
-		a.discard.append(key)
+		if not key in EARTH:
+			a.used.append(key)
 		if key.begins_with("SP"):
 			a.meter += 1
 			if a.meter == 5:
@@ -554,6 +596,8 @@ func bot() -> void:
 		var lanes := [0, 1, 2, 3]
 		lanes.sort_custom(func(x, y): return _priority(key, x) < _priority(key, y))
 		for j in lanes:
+			if key in EARTH and (not a.row[j] or a.row[j].suit != "CSBI"[EARTH.find(key)]):
+				continue
 			if active and chapter >= 2:
 				var ally = a.row[j]
 				var target = sides[0].row[j]
@@ -590,7 +634,6 @@ func frame() -> Dictionary:
 				units.append(view)
 	return {
 		"side": last_side,
-		"land": land,
 		"forts": forts,
 		"action": last_action,
 		"lane": last_lane,
