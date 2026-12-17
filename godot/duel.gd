@@ -40,21 +40,19 @@ var resources: Label
 var selection := ""
 var source := -1
 var slots: Dictionary = {}
-var offset := 0
 var origin := Vector2.ZERO
 var dragging := false
 var guide := preload("res://guide.gd").new()
 var previous_cell := Vector2i(-1, -1)
 var controls := []
 var border := preload("res://border.gd").new()
-var meters: Array[ProgressBar] = []
+var fans := []
 var next_ai := 0.0
 var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
 var impact_point := Vector3.ZERO
 var pointer := Vector2.ZERO
-var punch := 0.0
 var zoom_angle := 36.0
 var board_content: Dictionary
 
@@ -131,7 +129,7 @@ func _ready() -> void:
 	landscape()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 36
-	camera.v_offset = -0.8
+	camera.v_offset = -1.18
 	add_child(panel)
 	panel.add_child(path_arrow)
 	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,24 +160,11 @@ func _ready() -> void:
 		badge.add_child(face)
 		portraits.append(face)
 		names.append(caption(at + Vector2(0, 98), 136, 14))
-		var meter := ProgressBar.new()
-		badge.add_child(meter)
-		meter.position = Vector2(10, 132)
-		meter.size = Vector2(116, 14)
-		meter.show_percentage = false
-		for state in ["background", "fill"]:
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color("100e17") if state == "background" else Color("ffbf58")
-			style.set_corner_radius_all(6)
-			meter.add_theme_stylebox_override(state, style)
-		for notch in range(1, 5):
-			var seam := ColorRect.new()
-			seam.color = Color("292337")
-			seam.size = Vector2(3, 14)
-			seam.position = Vector2(116.0 * notch / 5 - 1.5, 0)
-			seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			meter.add_child(seam)
-		meters.append(meter)
+		var fan := preload("res://backs.gd").new()
+		fan.enemy = side == 1
+		fan.position = Vector2(68, 151)
+		badge.add_child(fan)
+		fans.append(fan)
 	hud = caption(Vector2(0, 10), 1280, 23)
 	resources = caption(Vector2(390, 479), 500, 18)
 	var strip := StyleBoxFlat.new()
@@ -199,7 +184,7 @@ func _ready() -> void:
 	avatar.tooltip_text = "Книга флопа"
 	avatar.pressed.connect(_show_flop)
 	panel.add_child(avatar)
-	history.position = Vector2(1144, 195)
+	history.position = Vector2(1144, 210)
 	panel.add_child(history)
 	banner = caption(Vector2(438, 94), 404, 28)
 	banner.pivot_offset = Vector2(202, 23)
@@ -226,8 +211,6 @@ func _ready() -> void:
 	var gear := preload("res://gear.gd").new()
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.add_child(gear)
-	button("‹", 184, 610, 58, page.bind(-1))
-	button("›", 1038, 610, 58, page.bind(1))
 	guide.board = self
 	panel.add_child(guide)
 	model = Save.new(board_content, "" if checking else "user://campaign.json")
@@ -280,13 +263,12 @@ func start_match(chapter: int, training: bool) -> void:
 	selection = ""
 	source = -1
 	dragging = false
-	offset = 0
 	for item in history.get_children():
 		item.free()
 	banner.hide()
 	orbiting = false
 	angle = 0
-	tilt = 12
+	tilt = 14.5
 	aim()
 	showcase = chapter == -1
 	if showcase:
@@ -341,11 +323,6 @@ func _indices(creatures: bool) -> Array:
 	)
 
 
-func page(direction: int) -> void:
-	offset = clampi(offset + direction, 0, maxi(0, _indices(false).size() - 6))
-	refresh_hand()
-
-
 func refresh_hand() -> void:
 	if selection == "play":
 		selection = ""
@@ -357,15 +334,16 @@ func refresh_hand() -> void:
 	slots.clear()
 	var units := _indices(true)
 	var spells := _indices(false)
-	offset = mini(offset, maxi(0, spells.size() - 6))
-	for tray in [units, spells.slice(offset, offset + 6)]:
+	for tray in [units, spells]:
 		for n in tray.size():
 			var i: int = tray[n]
 			var key: String = game.sides[0].hand[i]
 			var c: Dictionary = _hand_info(key, i)
 			var btn := Folio.new()
 			var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
-			var spread: float = n - (tray.size() - 1) * 0.5
+			var spread: float = (
+				(n - (tray.size() - 1) * 0.5) * minf(1.0, 6.8 / maxi(1, tray.size() - 1))
+			)
 			btn.configure(key, c, color, 0 if c.hp else spread * 0.095)
 			if game.sides[0].origins.has(i):
 				btn.tooltip_text += (
@@ -379,7 +357,7 @@ func refresh_hand() -> void:
 				btn.rotation = btn.resting
 				btn.position = Vector2(30, 68 + n * 67) - hand.position
 			else:
-				btn.position = Vector2(spread * 101, spread * spread * 4.8)
+				btn.position = Vector2(spread * 101, spread * spread * 2.1 - 8)
 			btn.disabled = locked()
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)
@@ -425,7 +403,7 @@ func refresh() -> void:
 		node.get_node("Stats").hide()
 	badges.sync(self, snapshot.units)
 	for side in 2:
-		if meters[side].value > snapshot.meter[side]:
+		if fans[side].charge > snapshot.meter[side]:
 			portraits[side].scale = Vector2(1.15, 0.81)
 			portraits[side].create_tween().tween_property(
 				portraits[side], "scale", Vector2.ONE, 0.23
@@ -437,9 +415,11 @@ func refresh() -> void:
 				snapshot.meter[side]
 			]
 		)
-	for side in 2:
-		meters[side].max_value = 5
-		meters[side].value = snapshot.meter[side]
+		var total := 0
+		for id in game.sides[side].hand:
+			if not board_content.cards[id].hp:
+				total += 1
+		fans[side].sync(total, snapshot.meter[side])
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
@@ -520,9 +500,7 @@ func command(kind: String, i: int, j: int) -> void:
 			leave()
 			hub.message.text = "Тренировка завершена. Теперь можно начать кампанию!"
 			return
-	offset = 0
 	if kind == "play" and game.sides[0].meter < previous_meter:
-		offset = maxi(0, _indices(false).size() - 6)
 		var reward: String = game.sides[0].hand.back()
 		_announce("Флоп • " + board_content.cards[reward].name, false)
 	next_ai = delay
@@ -533,6 +511,7 @@ func command(kind: String, i: int, j: int) -> void:
 func point(lane: int, side: int) -> Vector3:
 	var pos := super.point(lane, side)
 	if game and lane >= 0 and lane < 4:
+		pos.z = 2.83 if side == 0 else -2.83
 		pos.x = Staging.position_for(game.sides[side].row, lane)
 	return pos
 
@@ -692,9 +671,6 @@ func _process(delta: float) -> void:
 	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
 	angle = wrapf(angle + Input.get_axis("ui_left", "ui_right") * delta, -PI, PI)
 	aim()
-	if punch > 0:
-		punch = maxf(0, punch - delta)
-		camera.position = camera.position.lerp(impact_point, sin(PI * punch / 0.45) * 0.075)
 	if camera.global_transform != old_view:
 		badges.sync(self, badges.roster)
 	var target := cell(get_viewport().get_mouse_position())
@@ -936,13 +912,12 @@ func feedback() -> void:
 		return
 	if game.last_action in ["drag", "attack"]:
 		pos = impact_point
-		punch = 0.45 if not checking else 0.0
 		audio.cue("thump", pos)
 		for j in 8:
 			var axis := Vector3(cos(j * PI / 4), 0, sin(j * PI / 4))
 			var puff := orb(self, pos + Vector3.UP * 0.48, Vector3.ONE * 0.01, "ffedbc")
 			var burst := puff.create_tween()
-			burst.tween_interval(0.19)
+			burst.tween_interval(0.28)
 			burst.tween_property(puff, "scale", Vector3.ONE * 0.48, 0.07)
 			burst.parallel().tween_property(
 				puff, "position", pos + axis * 0.83 + Vector3.UP * 0.69, 0.17

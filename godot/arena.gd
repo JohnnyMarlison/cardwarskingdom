@@ -148,7 +148,7 @@ func spirit(unit: Dictionary) -> Node3D:
 	rig.name = "Rig"
 	body.add_child(rig)
 	rig.assemble(self, unit)
-	rig.scale = Vector3.ONE * 0.83
+	rig.scale = Vector3.ONE * 0.79
 	var label := Label3D.new()
 	label.name = "Stats"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -218,11 +218,16 @@ func render_frame(frame: Dictionary) -> void:
 			if root.has_node("Body/Rig"):
 				root.get_node("Body/Rig").set("swing", 1.0)
 			var actor: Node3D = root.get_node("Body")
+			if actor.has_meta("action"):
+				var previous: Tween = actor.get_meta("action")
+				if previous and previous.is_valid():
+					previous.kill()
 			var tween := actor.create_tween()
+			actor.set_meta("action", tween)
 			tween.set_trans(Tween.TRANS_SINE)
-			tween.tween_property(actor, "scale:y", 0.8, 0.09)
-			tween.parallel().tween_property(actor, "position:z", -0.14 if unit.side else 0.14, 0.09)
-			tween.tween_property(actor, "scale:y", 1.1, 0.14)
+			tween.tween_property(actor, "scale:y", 0.91, 0.12)
+			tween.parallel().tween_property(actor, "position:z", -0.14 if unit.side else 0.14, 0.12)
+			tween.tween_property(actor, "scale:y", 1.06, 0.19)
 			tween.parallel()
 			var dest: Vector3 = (
 				frame.get("contact", point(frame.get("impact", unit.lane), 1 - int(unit.side)))
@@ -231,15 +236,15 @@ func render_frame(frame: Dictionary) -> void:
 
 			rig.heading = atan2(dest.x, dest.z) - (PI if unit.side == 0 else 0.0)
 			rig.heading = wrapf(rig.heading, -PI, PI)
-			tween.tween_property(actor, "position", dest * 0.84 + Vector3.UP * 0.28, 0.14)
+			tween.tween_property(actor, "position", dest * 0.84 + Vector3.UP * 0.28, 0.19)
 			tween.tween_property(actor, "scale:y", 0.9, 0.06)
-			tween.tween_property(actor, "position", Vector3.ZERO, 0.19)
-			tween.parallel().tween_property(actor, "scale:y", 1.0, 0.19).set_trans(Tween.TRANS_BACK)
+			tween.tween_property(actor, "position", Vector3.ZERO, 0.26)
+			tween.parallel().tween_property(actor, "scale:y", 1.0, 0.26)
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
-			rig.velocity -= 4.5 / rig.mass
+			rig.velocity -= 3.0 / rig.mass
 			var hit := root.create_tween()
-			hit.tween_property(root.get_node("Body"), "rotation:z", 0.21, 0.11)
+			hit.tween_property(root.get_node("Body"), "rotation:z", 0.14, 0.15)
 			hit.tween_property(root.get_node("Body"), "rotation:z", 0, 0.23)
 		if not smoke and root.get_meta("hp", unit.hp) < unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
