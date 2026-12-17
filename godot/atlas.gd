@@ -10,10 +10,28 @@ var trip: Trip
 var path: Array = []
 var focus := Vector2.ZERO
 var scale_px := 48.0
+var world := preload("res://overland.gd").new()
+var inspect := Label.new()
+var anchor := Vector2.ZERO
+var panning := false
 var hovered := -1
 
 
 func center_on(id: int) -> void:
+	add_child(world)
+	world.setup(trip, size)
+	add_child(inspect)
+	inspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inspect.add_theme_font_override("font", preload("res://lettering.gd").face())
+	inspect.add_theme_font_size_override("font_size", 19)
+	inspect.add_theme_color_override("font_color", GOLD)
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("30202af7")
+	frame.border_color = GOLD
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(9)
+	frame.set_content_margin_all(16)
+	inspect.add_theme_stylebox_override("normal", frame)
 	focus = Vector2(trip.cell(id)) + Vector2.ONE * .5
 	pan(Vector2.ZERO)
 
@@ -21,6 +39,8 @@ func center_on(id: int) -> void:
 func pan(delta: Vector2) -> void:
 	var span := size / (scale_px * 2)
 	focus = (focus + delta).clamp(span, Vector2.ONE * Trip.W - span)
+	world.frame(focus, scale_px)
+	inspect.hide()
 	hovered = -1
 	path.clear()
 	tooltip_text = ""
@@ -30,8 +50,14 @@ func pan(delta: Vector2) -> void:
 func _gui_input(event: InputEvent) -> void:
 	var m: Vector2 = event.position
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		pan(-event.relative / scale_px)
+		if panning or m.distance_to(anchor) > 5:
+			panning = true
+			pan(-event.relative / scale_px)
 		return
+	if event is InputEventMouseButton and event.pressed:
+		inspect.hide()
+		anchor = m
+		panning = false
 	if not Rect2(Vector2.ZERO, size).has_point(m):
 		return
 	var tile := Vector2i(((m - size * .5) / scale_px + focus).floor())
@@ -43,16 +69,19 @@ func _gui_input(event: InputEvent) -> void:
 			focus = (m - MINI.position) / MINI.size * Trip.W
 			pan(Vector2.ZERO)
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if not event.pressed and not panning and id in s.seen:
+			inspect.text = report(id)
+			inspect.reset_size()
+			inspect.position = (m + Vector2(12, 12)).min(size - inspect.size)
+			inspect.show()
+		return
 	if event is InputEventMouseMotion and hovered != id:
 		hovered = id
 		path = trip.route(s.pos, id) if id in s.seen else []
 		tooltip_text = "Не разведано" if id not in s.seen else ""
 		if id in s.seen and id in s.sites:
 			tooltip_text = Trip.SITES[s.sites[id]]
-			if id in s.guards:
-				tooltip_text += " • Охрана: %d" % s.guards[id].size()
-			if id in s.values:
-				tooltip_text += " • Ценность %d" % s.values[id]
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -66,121 +95,43 @@ func _gui_input(event: InputEvent) -> void:
 				pan(Vector2.ZERO)
 
 
-func poly(points: Array, color: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in range(0, points.size(), 2):
-		pts.append(Vector2(points[i], points[i + 1]))
-	draw_colored_polygon(pts, color)
-	pts.append(pts[0])
-	draw_polyline(pts, INK, 1.5, true)
-
-
-func tree(x: int, y: int, c: Color) -> void:
-	draw_line(Vector2(x, y), Vector2(x, y - 11), INK, 4)
-	poly([x - 9, y - 6, x, y - 27, x + 9, y - 6], c)
-	draw_line(Vector2(x, y - 23), Vector2(x - 5, y - 10), c.lightened(.32), 2)
-
-
-func land(i: int, z: int) -> void:
-	var hue := Color(COLORS[z])
-	draw_rect(Rect2(-24, -24, 49, 49), hue.darkened((i * 37 % 11) * .007))
-	draw_rect(Rect2(-24, -24, 48, 48), Color("19293921"), false, 1)
-	if i in trip.state.roads:
-		var horizontal := trip.cell(i).y == 27
-		draw_rect(Rect2(-24, -8, 49, 16) if horizontal else Rect2(-8, -24, 16, 49), Color("dba566"))
-	elif z == 5 and i not in Trip.GATE:
-		if i % 5 < 2:
-			poly([-24, 18, -6, -22, 9, -4, 14, -12, 24, 18], Color("686788"))
-			poly([-14, -5, -6, -22, 3, -10, -4, -12], Color.WHITE)
-		else:
-			draw_polyline(
-				PackedVector2Array(
-					[Vector2(-16, 2), Vector2(-5, -2), Vector2(7, 2), Vector2(16, 0)]
-				),
-				Color("7fbfcb"),
-				2
-			)
-	elif i in trip.state.walls:
-		var leaf := Color(["548235", "ce518a", "215b50", "6196ac", "ac713e"][z])
-		tree(-11, 10, leaf)
-		tree(9, 6, leaf)
-		tree(1, 21, leaf.lightened(.12))
-	else:
-		for j in 3:
-			var p := Vector2((i * 17 + j * 11) % 40 - 20, (i * 23 + j * 7) % 40 - 20)
-			draw_line(p, p + Vector2(2, -4), hue.darkened(.22), 2)
-
-
-func site(i: int, k: int) -> void:
+func report(id: int) -> String:
 	var s := trip.state
-	draw_circle(Vector2(0, 5), 18, Color("28253b60"))
-	match k:
-		0, 4:
-			var roof := Color(ROOFS[trip.faction(s.towns.find(i))]) if k == 0 else Color("904638")
-			for x in [-13, 13, 0]:
-				var y := -9 if x == 0 else 0
-				poly([x - 7, y - 5, x + 7, y - 5, x + 7, 15, x - 7, 15], Color("ffe2ad"))
-				poly([x - 10, y - 4, x, y - 18, x + 10, y - 4], roof)
-				draw_line(Vector2(x, y), Vector2(x, y + 5), INK, 3)
-			draw_rect(Rect2(-4, 6, 8, 10), INK)
-		5:
-			poly([-12, -5, 0, -18, 12, -5, 0, 15], Color("9a55fa"))
-			poly([-12, -5, 0, -18, 0, -3], Color("e5dbff"))
-		6:
-			poly([-16, -8, 14, -8, 14, 12, -16, 12], Color("a85b33"))
-			draw_rect(Rect2(-15, -4, 29, 4), GOLD)
-			draw_rect(Rect2(-4, -5, 7, 9), GOLD)
-		3:
-			draw_circle(Vector2.ZERO, 14, INK)
-			draw_circle(Vector2.ZERO, 11, Color("81cdff"))
-			draw_arc(Vector2.ZERO, 17, 0, TAU, 28, GOLD, 2)
-		_:
-			poly([-20, 14, -13, -9, 1, -15, 15, -6, 20, 14], Color("897478"))
-			draw_rect(Rect2(-9, -4, 18, 18), INK)
-			var gem := Color(
-				[
-					"ffffff",
-					"bf6635",
-					"bec7dc",
-					"ffffff",
-					"ffffff",
-					"ffffff",
-					"ffffff",
-					"64cce0",
-					"ffe866",
-					"ef4861",
-					"ad7ef1",
-					"ffb432"
-				][k]
-			)
-			poly([-9, -11, 0, -19, 9, -11, 0, -2], gem)
-	if i in s.guards:
-		poly([7, 4, 22, 4, 21, 16, 15, 22, 8, 16], Color("c83142"))
-		draw_line(Vector2(14, 7), Vector2(14, 15), Color.WHITE, 3)
-	elif i in s.taken:
-		draw_circle(Vector2(15, -14), 5, Color.AQUAMARINE)
+	var text: String = ["Колосья", "Карамель", "Трясина", "Ледники", "Пески", "Граница"][trip.zone(
+		id
+	)]
+	if id in s.sites:
+		text = Trip.SITES[s.sites[id]]
+		if id in s.taken:
+			text += "  •  Посещено"
+		elif s.sites[id] == 5:
+			text += "\n" + Trip.RELICS[s.loot[id]]
+		elif s.sites[id] == 6:
+			text += "\nЗолото: %d" % maxi(25, roundi(s.values[id] / 50.0))
+	if id == s.bot:
+		return text + "\nВражеский герой • 4–5 бойцов"
+	if id in s.guards:
+		var count: int = s.guards[id].size()
+		text += (
+			"\nОхрана: "
+			+ ("1–2 бойца" if count <= 2 else ("2–4 бойца" if count <= 4 else "4–5 бойцов"))
+		)
+	elif id in s.sites:
+		text += "\nБез охраны"
+	return text
 
 
 func _draw() -> void:
 	var s := trip.state
 	var start := focus - size / (2 * scale_px)
-	draw_rect(Rect2(Vector2.ZERO, size), Color("19263b"))
-	for i in s.seen:
-		var p: Vector2 = (Vector2(trip.cell(i)) + Vector2.ONE * .5 - start) * scale_px
-		if not Rect2(Vector2.ZERO, size).grow(scale_px).has_point(p):
-			continue
-		draw_set_transform(p, 0, Vector2.ONE * scale_px / 48)
-		land(i, trip.zone(i))
-		if i in s.sites and (i not in s.taken or s.sites[i] < 3 or s.sites[i] >= 7):
-			site(i, s.sites[i])
-		if i in [s.pos, s.bot]:
-			var c := Color.RED if i == s.bot else Color.CYAN
-			draw_circle(Vector2.ZERO, 17, INK)
-			draw_circle(Vector2.ZERO, 14, c)
-			poly([-10, 10, 0, -12, 10, 10, 0, 6], INK)
-		if i == hovered:
-			draw_rect(Rect2(-23, -23, 46, 46), GOLD, false, 2)
-	draw_set_transform(Vector2.ZERO)
+	draw_texture(world.get_texture(), Vector2.ZERO)
+	if hovered >= 0:
+		draw_rect(
+			Rect2((Vector2(trip.cell(hovered)) - start) * scale_px, Vector2.ONE * scale_px),
+			GOLD,
+			false,
+			2
+		)
 	var budget: int = s.moves
 	var prev: int = s.pos
 	for i in path:

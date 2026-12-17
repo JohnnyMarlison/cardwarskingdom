@@ -39,6 +39,18 @@ func run(scene) -> bool:
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
 	scene.hub._found(0)
+	await scene.get_tree().process_frame
+	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
+	var inspected := false
+	for node in scene.hub.screen.get_children():
+		if node.get_script() == preload("res://atlas.gd"):
+			inspected = (
+				node.inspect.visible
+				and node.inspect.text.contains("Замок")
+				and node.report(node.trip.GATE[0]).contains("4–5")
+			)
+	if not inspected:
+		return false
 	await snapshot(scene, "atlas")
 	scene.hub.home()
 	await scene.get_tree().process_frame
