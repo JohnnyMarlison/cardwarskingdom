@@ -19,6 +19,10 @@ var hovered := -1
 
 
 func center_on(id: int) -> void:
+	if world.is_inside_tree():
+		focus = Vector2(trip.cell(id)) + Vector2.ONE * .5
+		pan(Vector2.ZERO)
+		return
 	add_child(world)
 	world.setup(trip, size, board)
 	add_child(inspect)
