@@ -129,9 +129,13 @@ func _ready() -> void:
 			meter.add_theme_stylebox_override(state, style)
 		meters.append(meter)
 	hud = caption(Vector2(0, 10), 1280, 23)
-	resources = caption(Vector2(0, 49), 1280, 18)
+	resources = caption(Vector2(390, 464), 500, 18)
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color("292134f5")
+	strip.set_corner_radius_all(16)
+	resources.add_theme_stylebox_override("normal", strip)
 	resources.modulate = Color("94f4db")
-	hint = caption(Vector2(20, 474), 1240, 17)
+	hint = caption(Vector2(20, 49), 1240, 17)
 	hint.modulate = Color("ffe195")
 	hand.position = Vector2(574, 514)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -313,11 +317,11 @@ func refresh() -> void:
 		% [a.energy, game.pressure, a.meter, a.hand.size()]
 	)
 	if game.rush:
-		resources.text += "   •   Рывок"
+		hud.text += "   •   Рывок"
 	if game.chapter == 7:
-		resources.text += "   •   Фаза %d/3" % game.phase
+		hud.text += "   •   Фаза %d/3" % game.phase
 	if game.cooldown > 0 and game.hero:
-		resources.text += "   •   Сила через %d" % game.cooldown
+		hud.text += "   •   Сила через %d" % game.cooldown
 	for btn in controls:
 		btn.disabled = locked() or game.turn == 0
 	hero_button.disabled = hero_button.disabled or game.skill_used
