@@ -11,7 +11,7 @@ var batches := [[], [], [], []]
 var origin := Vector3.ZERO
 
 
-func setup(trip, extent: Vector2) -> void:
+func _lighting(extent: Vector2) -> void:
 	size = Vector2i(extent)
 	own_world_3d = true
 	render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -32,10 +32,18 @@ func setup(trip, extent: Vector2) -> void:
 	sun.shadow_enabled = quality > 0
 	sun.directional_shadow_max_distance = 80
 	add_child(sun)
+
+
+func setup(trip, extent: Vector2) -> void:
+	_lighting(extent)
 	for i in trip.state.seen:
 		var c: Vector2i = trip.cell(i)
 		origin = Vector3(c.x + .5, 0, (c.y + .5) * DEPTH)
 		terrain(trip, i)
+	_flush()
+
+
+func _flush() -> void:
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0
 	cone.radial_segments = 8

@@ -958,7 +958,9 @@ func _world() -> void:
 		var q := trip.town()
 		var level: int = s.levels[q]
 		_label(trip.REALMS[trip.faction(q)] + " • %d/3" % level, 920, 302, 330, 17, GOLD)
-		if level < 3:
+		if trip.faction(q) == 0:
+			_btn("Войти в город", 914, 340, 335, _town, true)
+		elif level < 3:
 			_btn(
 				["Казармы", "Башня", "Цитадель"][level] + " • 200 з. + 1 дерево + 1 руда",
 				914,
@@ -979,7 +981,12 @@ func _world() -> void:
 				_travel.bind(trip.hire.bind(j))
 			)
 			hire.size.y = 30
-			hire.disabled = key in s.army or s.army.size() >= 5 or s.gold < 150
+			hire.disabled = (
+				s.stock.get(key, 0) == trip.week()
+				or key in s.army
+				or s.army.size() >= 5
+				or s.gold < 150
+			)
 	else:
 		var info := _label(
 			(
@@ -1007,3 +1014,85 @@ func _world() -> void:
 			+ " • ПКМ — осмотр, тянуть — обзор   •   Колесо — масштаб   •   Таверна — герои вверху"
 		)
 	)
+
+
+func _town_action(action: Callable) -> void:
+	action.call()
+	_town()
+
+
+func _town() -> void:
+	var q := trip.town()
+	if q < 0 or trip.faction(q) != 0:
+		_world()
+		return
+	reset("Янтарные ворота", _world)
+	var s := trip.state
+	var level: int = s.levels[q]
+	var view := SubViewportContainer.new()
+	view.position = Vector2(16, 99)
+	screen.add_child(view)
+	var town := preload("res://orchard.gd").new()
+	view.add_child(town)
+	town.build(level)
+	for j in 5:
+		var p: Vector2 = town.LOTS[j]
+		var at := town.camera.unproject_position(Vector3(p.x, 0, p.y)) + view.position
+		var key: String = trip.ARMY[0][j]
+		var label: String = town.NAMES[j]
+		var open := j < level + 2
+		var available: bool = (
+			open
+			and key not in s.army
+			and s.stock.get(key, 0) != trip.week()
+			and s.army.size() < 5
+			and s.gold >= 150
+		)
+		var btn := _btn(
+			label + (" • 150" if available else ""),
+			int(at.x) - 94,
+			int(at.y),
+			188,
+			_town_action.bind(trip.hire.bind(j)),
+			available
+		)
+		btn.disabled = not available
+		btn.tooltip_text = (
+			Rules.Book.NAMES[key]
+			+ (" • уровень %d" % maxi(0, j - 1) if not open else " • один найм в неделю")
+		)
+	_box(902, 99, 360, 479, Color("233447"))
+	_label("День %d   •   Замок %d/3" % [s.day, level], 920, 111, 325, 22, GOLD)
+	_label("Золото %d    Дерево %d    Руда %d" % [s.gold, s.wood, s.ore], 920, 153, 327, 17)
+	if level < 3:
+		var build := _btn(
+			"Строить: " + town.NAMES[level + 2], 918, 198, 328, _town_action.bind(trip.build), true
+		)
+		build.disabled = s.built.get(q, 0) == s.day
+		_label("200 золота, 1 дерево, 1 руда", 920, 245, 325, 17, MINT)
+	_label("Рынок  •  100 золота", 920, 289, 325, 20, GOLD)
+	for j in 2:
+		var trade := _town_action.bind(trip.trade.bind(["wood", "ore"][j]))
+		_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = s.gold < 100
+	_label("Таверна  •  300 золота", 920, 382, 328, 20, GOLD)
+	for h in 3:
+		_btn(db.heroes[h], 918, 423 + h * 48, 328, _town_action.bind(trip.select.bind(h))).disabled = (
+			h in s.party or s.gold < 300
+		)
+	_label("Отряд  ⇄  гарнизон", 24, 601, 198, 19, GOLD)
+	var reserve: Array = s.get("garrison", {}).get(q, [])
+	for j in 5:
+		var key: String = trip.ARMY[0][j]
+		var in_army: bool = key in s.army
+		var button := _btn(
+			Rules.Book.NAMES[key].get_slice(" ", 1).capitalize(),
+			225 + 166 * j,
+			596,
+			159,
+			_town_action.bind(trip.station.bind(key)),
+			in_army
+		)
+		button.disabled = not in_army and key not in reserve
+		button.tooltip_text = "Оставить в замке" if in_army else "Взять в отряд"
+	_btn("На карту", 1060, 596, 185, _world)
+	message.text = trip.note + "   •   Найм — нажмите на жилище. Зелёные кнопки внизу — ваш отряд."

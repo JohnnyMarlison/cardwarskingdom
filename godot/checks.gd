@@ -330,6 +330,13 @@ func roads(db: Dictionary) -> bool:
 	for q in 4:
 		trip.start(q)
 		var s := trip.state
+		var recruit: String = s.army[0]
+		trip.station(recruit)
+		if recruit in s.army or recruit not in s.garrison[q]:
+			return false
+		trip.station(recruit)
+		if s.army.size() != 2 or not s.garrison[q].is_empty():
+			return false
 		if not valid_cross(trip):
 			return false
 		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):

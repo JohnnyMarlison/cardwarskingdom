@@ -101,14 +101,14 @@ func start(f: int) -> void:
 				else:
 					pool.append(i)
 		pool.shuffle()
-		populate(q, pool)
+		_populate(q, pool)
 	reveal(state.pos)
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
 	save()
 
 
-func populate(q: int, pool: Array) -> void:
+func _populate(q: int, pool: Array) -> void:
 	var center := q == 4
 	var objects: Array = [11, 11, 11, 11] if center else MINES.duplicate()
 	objects.append_array([0, 0, 3])
@@ -120,7 +120,7 @@ func populate(q: int, pool: Array) -> void:
 			state.factions.append(randi_range(0, 3))
 			state.levels.append(0)
 		if center or kind == 0 or randf() < 0.2:
-			guard(id, 5 if center else 2)
+			_guard(id, 5 if center else 2)
 	# Density is a relative weight, not a fixed count per map.
 	var bands: Array = CENTER if center else OUTER
 	for j in 12 if center else 9:
@@ -134,10 +134,10 @@ func populate(q: int, pool: Array) -> void:
 		state.sites[id] = 5 if randf() < 0.35 else 6
 		state.loot[id] = randi_range(0, 3)
 		if center or state.values[id] >= 5000 or state.sites[id] == 5:
-			guard(id, clampi(1 + ceili(state.values[id] / 12000.0), 4 if center else 2, 5))
+			_guard(id, clampi(1 + ceili(state.values[id] / 12000.0), 4 if center else 2, 5))
 
 
-func guard(id: int, count: int) -> void:
+func _guard(id: int, count: int) -> void:
 	var team: Array = ARMY.pick_random().duplicate()
 	team.shuffle()
 	state.guards[id] = team.slice(0, count)
@@ -371,3 +371,30 @@ func encounter(db: Dictionary):
 	game.round_limit = 100
 	game.traits = state.traits.duplicate()
 	return game
+
+
+func trade(resource: String) -> void:
+	if town() < 0 or resource not in ["wood", "ore"] or state.gold < 100:
+		return
+	state.gold -= 100
+	state[resource] += 1
+	note = "Обмен завершён."
+	save()
+
+
+func station(key: String) -> void:
+	var q := town()
+	if q < 0:
+		return
+	if not state.has("garrison"):
+		state.garrison = {}
+	if not state.garrison.has(q):
+		state.garrison[q] = []
+	var reserve: Array = state.garrison[q]
+	if key in state.army and key not in reserve and reserve.size() < 5:
+		state.army.erase(key)
+		reserve.append(key)
+	elif key in reserve and key not in state.army and state.army.size() < 5:
+		reserve.erase(key)
+		state.army.append(key)
+	save()

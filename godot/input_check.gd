@@ -52,6 +52,8 @@ func run(scene) -> bool:
 	if not inspected:
 		return false
 	await snapshot(scene, "atlas")
+	scene.hub._town()
+	await snapshot(scene, "orchard")
 	for n in 10:
 		scene.hub._catalog(n)
 		await scene.get_tree().process_frame
