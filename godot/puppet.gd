@@ -77,7 +77,7 @@ func assemble(b, u: Dictionary) -> void:
 		height += 0.21
 	phase = float(u.uid) * 2.4
 	blink = 1.1 + fmod(phase, 3.0)
-	expedition = u.get("expedition", false)
+	expedition = u.get("expedition", false) or key in preload("res://grimoire.gd").FRONTIER
 	if expedition:
 		preload("res://harvest.gd").mount(self, u.get("mini", false))
 		return

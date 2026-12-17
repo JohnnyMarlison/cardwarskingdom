@@ -2,6 +2,12 @@ extends RefCounted
 static var cache: Dictionary = {}
 
 
+static func card_face(key: String, data: Dictionary) -> Texture2D:
+	if data.has("book") or key in preload("res://grimoire.gd").FRONTIER:
+		return find("unit_" + key)
+	return find(key)
+
+
 static func find(key: String) -> Texture2D:
 	if not FileAccess.file_exists("res://art/%s.art" % key):
 		return null

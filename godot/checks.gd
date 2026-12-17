@@ -397,6 +397,12 @@ func valid_cross(trip) -> bool:
 
 
 func books(db: Dictionary) -> bool:
+	for key in Rules.Book.BOOK.keys() + Rules.Book.FRONTIER.keys():
+		if not preload("res://paintings.gd").card_face(key, db.cards[key]):
+			return false
+		for detail in 2:
+			if not preload("res://harvest.gd").load_parts(key, detail).has("spine"):
+				return false
 	for key in Rules.Book.BOOK:
 		var g := Rules.new(db, 123)
 		g._spawn(0, key, 0)

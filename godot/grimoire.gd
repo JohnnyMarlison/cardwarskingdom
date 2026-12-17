@@ -12,6 +12,18 @@ const NAMES = {
 	"I05": "Древний чародей",
 	"I04": "Ультрапёс"
 }
+const FRONTIER = {
+	"S01": "Страж карамели",
+	"S02": "Зефирный голем",
+	"S03": "Мятный разведчик",
+	"S04": "Мармеладный лекарь",
+	"S05": "Сахарный рыцарь",
+	"B01": "Болотник",
+	"B02": "Кабан",
+	"B03": "Топяной ужас",
+	"B04": "Грязевой ползун",
+	"B05": "Жабий шаман"
+}
 const BOOK = {
 	"C06": ["Primal Rage", "Cornish Rage", "Cornlands", "Cripple Seeds", "Ghost of Maize"],
 	"C01": ["Toxic Toughness", "Frenzy Ring", "Brazenness", "Lucky Penny", "Lost Kung Fu Manual"],
@@ -67,6 +79,8 @@ const SPELLS = {
 
 
 static func install(db: Dictionary) -> void:
+	for key in FRONTIER:
+		db.cards[key].name = FRONTIER[key]
 	for key in BOOK:
 		db.cards[key].name = NAMES[key]
 		db.cards[key].book = BOOK[key]

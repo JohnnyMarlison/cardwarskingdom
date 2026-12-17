@@ -608,11 +608,11 @@ func _catalog(n: int) -> void:
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
 	var demo := Rules.new(content, 1)
-	var keys := Rules.Book.BOOK.keys()
+	var keys := Rules.Book.BOOK.keys() + Rules.Book.FRONTIER.keys()
 	demo._spawn(0, keys[n], 0)
 	examine(get_parent(), demo.sides[0].row[0], demo)
-	_btn("Предыдущий", 610, 592, 170, _catalog.bind(posmod(n - 1, 10)))
-	_btn("Следующий", 792, 592, 170, _catalog.bind((n + 1) % 10), true)
+	_btn("Предыдущий", 610, 592, 170, _catalog.bind(posmod(n - 1, keys.size())))
+	_btn("Следующий", 792, 592, 170, _catalog.bind((n + 1) % keys.size()), true)
 
 
 func examine(board, u: Dictionary, demo = null) -> void:
@@ -663,9 +663,12 @@ func examine(board, u: Dictionary, demo = null) -> void:
 	if demo:
 		_label("Личная колода", 600, 356, 555, 22, GOLD)
 		for j in 5:
-			var spell: String = Rules.Book.BOOK[u.key][j]
+			var spell: String = duel.data.cards[u.key].get("book", Rules.POOLS[u.key])[j]
 			_label(
-				"%d.  %s   •   %d энерг." % [j + 1, spell, duel.data.cards[spell].cost],
+				(
+					"%d.  %s   •   %d энерг."
+					% [j + 1, duel.data.cards[spell].name, duel.data.cards[spell].cost]
+				),
 				602,
 				398 + j * 32,
 				590,
@@ -968,7 +971,13 @@ func _world() -> void:
 	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 918, 128, 340, 18)
 	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
 	for i in s.army.size():
-		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47, expedition)
+		var token := TextureRect.new()
+		token.texture = Art.card_face(s.army[i], expedition.cards[s.army[i]])
+		token.tooltip_text = expedition.cards[s.army[i]].name
+		token.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		token.position = Vector2(916 + 66 * i, 205)
+		token.size = Vector2(64, 64)
+		screen.add_child(token)
 	_label("Ртуть %d    Сера %d    Кристаллы %d    Самоцветы %d" % s.rare, 914, 280, 345, 14, GOLD)
 	if trip.town() >= 0:
 		var q := trip.town()

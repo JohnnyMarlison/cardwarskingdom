@@ -168,7 +168,7 @@ func _ready() -> void:
 		badge.add_child(fan)
 		fans.append(fan)
 	hud = caption(Vector2(0, 10), 1280, 23)
-	resources = caption(Vector2(390, 479), 500, 18)
+	resources = caption(Vector2(782, 10), 312, 16)
 	var strip := StyleBoxFlat.new()
 	strip.bg_color = Color("292134f5")
 	strip.set_corner_radius_all(16)
@@ -364,10 +364,9 @@ func refresh_hand() -> void:
 			if c.hp:
 				btn.compact = true
 				btn.pivot_offset = Vector2.ZERO
-				btn.scale = Vector2.ONE * 0.59
-				btn.resting = 0.15 + n * 0.025
-				btn.rotation = btn.resting
-				btn.position = Vector2(30, 68 + n * 67) - hand.position
+				btn.custom_minimum_size = Vector2(142, 78)
+				btn.size = btn.custom_minimum_size
+				btn.position = Vector2(15, 71 + n * 82) - hand.position
 			else:
 				btn.position = Vector2(spread * 101, spread * spread * .48 - 1)
 			btn.disabled = locked()
@@ -763,7 +762,7 @@ func check_models() -> bool:
 						and part.get_parent() is BoneAttachment3D
 						and part.position.length() < 0.4
 					)
-			ok = ok and attached == {"C02": 2, "S03": 4, "I04": 2, "B05": 2}.get(key, 0)
+			ok = ok and attached == {"C02": 2, "I04": 2}.get(key, 0)
 			rig.velocity = -4.5 / rig.mass
 			for tick in 120:
 				rig._physics_process(1.0 / 60.0)
@@ -877,7 +876,7 @@ func feedback() -> void:
 		var tile := TextureRect.new()
 		tile.custom_minimum_size = Vector2(46, 46)
 		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tile.texture = Art.find(game.last_card)
+		tile.texture = Art.card_face(game.last_card, game.data.cards[game.last_card])
 		var card: Dictionary = game.data.cards[game.last_card]
 		tile.tooltip_text = (
 			("ИИ" if game.last_side else "Вы")

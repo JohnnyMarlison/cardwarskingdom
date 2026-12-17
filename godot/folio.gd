@@ -1,4 +1,5 @@
 extends Button
+const Letters = preload("res://lettering.gd")
 const Art = preload("res://paintings.gd")
 ## Ink miniature; the same drawing is used for inspection and in hand.
 var compact := false
@@ -12,7 +13,7 @@ var motion: Tween
 
 func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	card = data
-	painting = Art.find(key)
+	painting = Art.card_face(key, data)
 	code = key
 	tint = hue
 	resting = angle
@@ -36,8 +37,41 @@ func lift(up: bool) -> void:
 	motion.tween_property(
 		self,
 		"scale",
-		Vector2.ONE * ((0.83 if up else 0.59) if compact else (1.23 if up else 1.0)),
+		Vector2.ONE * ((1.12 if up else 1.0) if compact else (1.23 if up else 1.0)),
 		0.13
+	)
+
+
+func _reserve(frame: StyleBoxFlat, ink: Color, paper: Color) -> void:
+	draw_style_box(frame, Rect2(Vector2.ZERO, size))
+	draw_rect(Rect2(5, 5, 132, 68), ink)
+	if painting:
+		draw_texture_rect(painting, Rect2(7, 5, 68, 68), false)
+	var font := Letters.face()
+	var title: String = card.name.get_slice(" ", card.name.count(" ")).capitalize()
+	var fs := 13
+	while fs > 8 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 65:
+		fs -= 1
+	draw_string(font, Vector2(72, 25), title, HORIZONTAL_ALIGNMENT_CENTER, 65, fs, paper)
+	draw_circle(Vector2(88, 51), 15, Color("8243b9"))
+	draw_string(font, Vector2(74, 57), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 28, 17)
+	draw_string(
+		font,
+		Vector2(104, 47),
+		"АТК %d" % card.atk,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		33,
+		9,
+		Color("ff9280")
+	)
+	draw_string(
+		font,
+		Vector2(104, 62),
+		"HP %d" % card.hp,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		33,
+		10,
+		Color("9cffa4")
 	)
 
 
@@ -52,6 +86,9 @@ func _draw() -> void:
 	frame.bg_color = tint
 	frame.shadow_size = 4
 	frame.shadow_offset = Vector2(1, 3)
+	if compact:
+		_reserve(frame, ink, paper)
+		return
 	draw_style_box(frame, Rect2(0, 0, 132, 188))
 	var realm: int = {"C": 1, "S": 2, "B": 3, "I": 4}.get(code.left(1), 1)
 	if code.begins_with("SP") or code.begins_with("F"):
@@ -59,9 +96,9 @@ func _draw() -> void:
 			{"SP03": 1, "SP09": 1, "SP02": 2, "SP06": 2, "SP05": 3, "SP07": 3, "SP04": 4, "SP10": 4}
 			. get(code, 1 + posmod(code.hash(), 4))
 		)
-	var backdrop := Art.find("L0%d" % realm)
 	if card.has("realm"):
 		realm = 1 if card.realm == "C" else 4
+	var backdrop := Art.find("L0%d" % realm)
 	if code == "Cornlands":
 		painting = backdrop
 	var landscape := code == "Cornlands" or code.length() == 3 and code.begins_with("L")
@@ -105,7 +142,7 @@ func _draw() -> void:
 		Color("ffdb7c") if code.length() != 3 or not code.begins_with("F") else Color("7feadc")
 	)
 	draw_polyline(sash, ink, 2, true)
-	var font := preload("res://lettering.gd").face()
+	var font := Letters.face()
 	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
 	draw_multiline_string(
 		font, Vector2(10, 128), card.name, HORIZONTAL_ALIGNMENT_CENTER, 112, 13, 2, ink
