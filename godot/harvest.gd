@@ -3,12 +3,11 @@ static var cache: Dictionary = {}
 static var quality := 1
 
 
-static func load_parts(detail: int) -> Dictionary:
-	if detail in cache:
-		return cache[detail]
-	var src: Dictionary = JSON.parse_string(
-		FileAccess.get_file_as_string("res://guardian%d.art" % detail)
-	)
+static func load_parts(key: String, detail: int) -> Dictionary:
+	var asset := ("guardian" if key == "C06" else "fighter" + key) + str(detail)
+	if asset in cache:
+		return cache[asset]
+	var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://%s.art" % asset))
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://harvest.gdshader")
 	var meshes := {}
@@ -41,26 +40,28 @@ static func load_parts(detail: int) -> Dictionary:
 		var result := builder.commit()
 		result.surface_set_material(0, material)
 		meshes[joint] = result
-	cache[detail] = meshes
+	cache[asset] = meshes
 	return meshes
 
 
 static func mount(r) -> void:
-	var parts := load_parts(int(quality > 0))
-	r.height = 1.15
-	for name in ["spine", "neck", "tail", "arm-1", "arm1", "leg0", "leg1"]:
-		var at: Vector3 = (
-			{
-				"spine": Vector3.UP * r.height,
-				"neck": Vector3(0, .29, .04),
-				"arm-1": Vector3(-.34, .01, .06),
-				"arm1": Vector3(.34, .01, .06),
-				"leg0": Vector3(-.18, -.14, 0),
-				"leg1": Vector3(.18, -.14, 0)
-			}
-			. get(name, Vector3.ZERO)
+	var parts := load_parts(r.key, int(quality > 0))
+	var dog: bool = r.key in ["C01", "C02", "I04"]
+	r.height = .61 if dog else (1.15 if r.key == "C06" else .98)
+	r.gait = "trot" if dog else ("float" if r.key == "I05" else "march")
+	var joints := {
+		"spine": Vector3.UP * r.height,
+		"neck": Vector3(0, .29, .52 if dog else .04),
+		"tail": Vector3(0, 0, -.48),
+		"arm-1": Vector3(-.34, .01, .06),
+		"arm1": Vector3(.34, .01, .06)
+	}
+	for j in 4 if dog else 2:
+		joints["leg" + str(j)] = Vector3(
+			.18 * (1 if j % 2 else -1), -.14, .32 * (1 if j < 2 else -1) if dog else 0
 		)
-		var pivot = r.joint(name, at, -1 if name == "spine" else 0)
+	for name in joints:
+		var pivot = r.joint(name, joints[name], -1 if name == "spine" else 0)
 		if name in parts:
 			var node := MeshInstance3D.new()
 			node.mesh = parts[name]

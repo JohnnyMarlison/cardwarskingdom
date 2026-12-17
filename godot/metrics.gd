@@ -11,7 +11,8 @@ func _ready() -> void:
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	readout.add_theme_color_override("font_color", Color("ffe29a"))
 	readout.add_theme_constant_override("outline_size", 6)
-	readout.position = Vector2(10, 4)
+	readout.position = Vector2(76, 2)
+	readout.add_theme_font_size_override("font_size", 12)
 	hide()
 	set_process(false)
 
@@ -32,7 +33,7 @@ func _process(dt: float) -> void:
 	if elapsed < .5:
 		return
 	readout.text = (
-		"%d FPS   %.1f ms   пик %.1f ms   draw %d   примитивы %d"
+		"%d FPS   %.1f ms   пик %.1f ms   draw %d   тр. / прим. %d"
 		% [
 			roundi(frames / elapsed),
 			elapsed * 1000 / frames,

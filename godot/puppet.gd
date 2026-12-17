@@ -79,7 +79,7 @@ func assemble(b, u: Dictionary) -> void:
 	blink = 1.1 + fmod(phase, 3.0)
 	expedition = u.get("expedition", false)
 	if expedition:
-		preload("res://warband.gd").new().make(self, b, key)
+		preload("res://harvest.gd").mount(self)
 		return
 	if not expedition and key in ["C02", "S03", "I04", "B05"]:
 		featured(b)
@@ -228,8 +228,16 @@ func _physics_process(dt: float) -> void:
 	set_bone_pose_rotation(1, Quaternion(Vector3.UP, sin(phase * 0.65) * 0.14))
 	set_bone_pose_rotation(2, Quaternion(Vector3.UP, 0.24 * sin(phase * 1.6) - lean))
 	for i in 2:
-		var flap := sin(phase * 2.7) * 0.64 if key == "I04" else sin(phase) * 0.13 + swing * 0.9
+		var flap := (
+			sin(phase * 2.7) * 0.64
+			if key == "I04" and not expedition
+			else sin(phase) * 0.13 + swing * 0.9
+		)
 		set_bone_pose_rotation(3 + i, Quaternion(Vector3.BACK, (1 - 2 * i) * flap))
+	if expedition and key == "C06":
+		pose(4, Vector3.RIGHT, -.08 + .045 * sin(phase - .4) + swing * 1.24)
+	if expedition and key == "C03":
+		pose(2, Vector3.UP, .08 * sin(phase * 1.6))
 	for i in range(5, get_bone_count()):
 		var step := sin(swing * TAU * 2) * 0.92 if i in [5, 8] else -sin(swing * TAU * 2) * 0.92
 		set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, step))

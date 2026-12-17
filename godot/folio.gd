@@ -62,7 +62,9 @@ func _draw() -> void:
 	var backdrop := Art.find("L0%d" % realm)
 	if card.has("realm"):
 		realm = 1 if card.realm == "C" else 4
-	var landscape := code.length() == 3 and code.begins_with("L")
+	if code == "Cornlands":
+		painting = backdrop
+	var landscape := code == "Cornlands" or code.length() == 3 and code.begins_with("L")
 	draw_texture_rect(painting if landscape else backdrop, Rect2(7, 7, 118, 104), false)
 	if painting and not landscape:
 		draw_circle(center, 43, Color("fff1c577"))
@@ -98,7 +100,10 @@ func _draw() -> void:
 			Vector2(2, 112)
 		]
 	)
-	draw_colored_polygon(sash, Color("ffdb7c") if not code.begins_with("F") else Color("7feadc"))
+	draw_colored_polygon(
+		sash,
+		Color("ffdb7c") if code.length() != 3 or not code.begins_with("F") else Color("7feadc")
+	)
 	draw_polyline(sash, ink, 2, true)
 	var font := preload("res://lettering.gd").face()
 	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
@@ -133,6 +138,9 @@ func _insignia(center: Vector2, ink: Color) -> void:
 	draw_arc(center, 40, 0, TAU, 60, gold, 2, true)
 	for n in 12:
 		draw_circle(center + Vector2.UP.rotated(n * TAU / 12) * 35, 1.3, gold)
+	if card.has("realm"):
+		_sigil(center)
+		return
 	match code:
 		"SP04", "SP10":
 			for n in 6:
@@ -219,4 +227,83 @@ func _insignia(center: Vector2, ink: Color) -> void:
 					]
 				),
 				frost if code == "F01" else gold if code == "F04" else scarlet
+			)
+
+
+func _sigil(c: Vector2) -> void:
+	var gold := Color("ffcc4c")
+	var ice := Color("70efff")
+	var leaf := Color("78ef8d")
+	var red := Color("ff5f59")
+	var violet := Color("c094ff")
+	match code:
+		"Primal Rage", "Toxic Toughness", "Brazenness":
+			for j in [-1, 0, 1]:
+				var x := float(j) * 15
+				draw_colored_polygon(
+					PackedVector2Array(
+						[
+							c + Vector2(x - 10, 21),
+							c + Vector2(x + 6, -28 + absf(x)),
+							c + Vector2(x + 1, 12)
+						]
+					),
+					leaf if code == "Toxic Toughness" else red
+				)
+		"Cornish Rage", "Genie's Wish", "Portal To Nowhere":
+			draw_arc(c, 22, -2.8, 2.1, 26, violet if code == "Portal To Nowhere" else gold, 8, true)
+			draw_colored_polygon(
+				PackedVector2Array([c + Vector2(-23, 25), c + Vector2(2, 26), c + Vector2(-13, 5)]),
+				ice
+			)
+		"Cripple Seeds", "Legion of Pops", "Gang Up", "Underdogs", "BFFs":
+			var tint := leaf if code == "Cripple Seeds" else gold
+			for j in [-1, 0, 1]:
+				draw_circle(c + Vector2(j * 17, absf(j) * 16 - 9), 9, tint)
+			draw_arc(c, 24, .5, 2.65, 20, tint, 4, true)
+		"Ghost of Maize", "Ghost Thief":
+			draw_circle(c, 21, ice)
+			draw_rect(Rect2(c + Vector2(-21, 0), Vector2(42, 20)), ice)
+			for j in [-1, 1]:
+				draw_circle(c + Vector2(j * 8, -2), 4, Color("211732"))
+			for j in [-1, 0, 1]:
+				draw_circle(c + Vector2(j * 14, 20), 7, ice)
+		"Maize Arrow", "Glowing Green Shot", "Blue Comet", "Elven Bullying":
+			draw_line(c + Vector2(-21, 21), c + Vector2(20, -20), leaf, 6, true)
+			if code == "Blue Comet":
+				draw_circle(c + Vector2(13, -14), 14, ice)
+			else:
+				draw_colored_polygon(
+					PackedVector2Array(
+						[c + Vector2(25, -25), c + Vector2(-2, -17), c + Vector2(17, 2)]
+					),
+					gold
+				)
+		"Frenzy Ring", "Blue Eye Ring", "Magic Ring", "Ring of Damage", "Lucky Penny":
+			draw_arc(c, 22, 0, TAU, 40, gold, 8, true)
+			draw_circle(c, 10, red if code == "Ring of Damage" else ice)
+			draw_circle(c + Vector2(-5, -6), 4, Color.WHITE)
+		"Lost Kung Fu Manual", "Abraca Amadeus", "School House", "Infant Scholar":
+			for j in [-1, 1]:
+				draw_rect(
+					Rect2(c + Vector2(j * 13 - 11, -20), Vector2(22, 40)), violet if j == 1 else ice
+				)
+				for y in [-11, 0, 11]:
+					draw_line(c + Vector2(j * 20, y), c + Vector2(j * 6, y), Color("49375b"), 2)
+		_:
+			var tint := red if code in ["Blood Transfusion", "Elf Blood"] else ice
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						c + Vector2(0, -29),
+						c + Vector2(23, -6),
+						c + Vector2(0, 29),
+						c + Vector2(-23, -6)
+					]
+				),
+				tint
+			)
+			draw_colored_polygon(
+				PackedVector2Array([c + Vector2(0, -29), c + Vector2(23, -6), c + Vector2(0, 29)]),
+				violet
 			)

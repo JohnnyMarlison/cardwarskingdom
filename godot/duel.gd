@@ -353,7 +353,7 @@ func refresh_hand() -> void:
 			var spread: float = (
 				(n - (tray.size() - 1) * 0.5) * minf(1.0, 6.8 / maxi(1, tray.size() - 1))
 			)
-			btn.configure(key, c, color, 0 if c.hp else spread * 0.095)
+			btn.configure(key, c, color, 0 if c.hp else spread * 0.043)
 			if game.sides[0].origins.has(i):
 				btn.tooltip_text += (
 					"\nНоситель: " + game.data.cards[game.sides[0].origins[i].key].name
@@ -366,7 +366,7 @@ func refresh_hand() -> void:
 				btn.rotation = btn.resting
 				btn.position = Vector2(30, 68 + n * 67) - hand.position
 			else:
-				btn.position = Vector2(spread * 101, spread * spread * 2.1 - 8)
+				btn.position = Vector2(spread * 101, spread * spread * .48 - 1)
 			btn.disabled = locked()
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)

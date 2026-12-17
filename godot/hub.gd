@@ -146,7 +146,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   2.0 • PC Preview", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   2.0 • PC Preview 2", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -622,21 +622,23 @@ func examine(board, u: Dictionary, demo = null) -> void:
 	_box(567, 337, 651, 241, Color("1b2d3c"))
 	_box(86, 142, 464, 344, Color("273047"))
 	var stage := preload("res://dais.gd").new()
-	stage.position = Vector2(318, 315)
+	stage.position = Vector2(318, 297)
 	stage.hue = Color(SUITS[u.suit])
 	screen.add_child(stage)
 	var display := SubViewportContainer.new()
 	display.position = Vector2(90, 146)
 	screen.add_child(display)
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(455, 330)
+	viewport.size = Vector2i(910, 660) if quality > 0 else Vector2i(455, 330)
+	display.scale = Vector2.ONE * (.5 if quality > 0 else 1.0)
+	viewport.msaa_3d = Viewport.MSAA_2X if quality == 2 else Viewport.MSAA_DISABLED
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
 	display.add_child(viewport)
 	var lens := Camera3D.new()
 	viewport.add_child(lens)
 	lens.position = Vector3(0, 2, 5)
-	lens.look_at(Vector3.UP)
+	lens.look_at(Vector3.UP * 1.08)
 	lens.fov = 36
 	var light := DirectionalLight3D.new()
 	viewport.add_child(light)
@@ -657,7 +659,19 @@ func examine(board, u: Dictionary, demo = null) -> void:
 	var ability := _label(duel.data.cards[u.key].text, 600, 276, 574, 20)
 	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability.size.y = 90
-	if u.land >= 0:
+	if demo:
+		_label("Личная колода", 600, 356, 555, 22, GOLD)
+		for j in 5:
+			var spell: String = Rules.Book.BOOK[u.key][j]
+			_label(
+				"%d.  %s   •   %d энерг." % [j + 1, spell, duel.data.cards[spell].cost],
+				602,
+				398 + j * 32,
+				590,
+				18,
+				MINT
+			)
+	elif u.land >= 0:
 		var k: String = "L0%d" % (u.land + 1)
 		_miniature(k, Vector2(598, 354), 1.1)
 		_label(db.cards[k].name, 774, 383, 438, 24, GOLD)
@@ -764,7 +778,7 @@ func lineup(offset: int = 0) -> void:
 func _pool(key: String, next: int, magic: int, source: Dictionary = db) -> void:
 	var cards: Array = source.cards[key].get("book", Rules.POOLS[key])
 	for i in 5:
-		var x := 54 + 105 * i
+		var x := 46 + 103 * i
 		var id: String = cards[i]
 		var card: Dictionary = source.cards[id].duplicate()
 		if id in Rules.SPELL_SHIFT:
