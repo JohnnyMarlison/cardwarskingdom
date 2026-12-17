@@ -394,7 +394,6 @@ func select_card(i: int) -> void:
 	selection = "play"
 	source = i
 	dragging = true
-	origin = get_viewport().get_mouse_position()
 	var c: Dictionary = _hand_info(game.sides[0].hand[i], i)
 	hint.text = c.name + " • " + c.text + " • Выберите цель"
 
@@ -620,6 +619,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if locked() or not event is InputEventMouseButton:
 		return
+	if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		origin = event.position
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		source = -1
 		selection = ""
@@ -628,11 +629,7 @@ func _input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and dragging:
 		dragging = false
 		var target := cell(event.position)
-		if (
-			selection == "play"
-			and slots.has(source)
-			and slots[source].get_global_rect().has_point(event.position)
-		):
+		if selection == "play" and slots.has(source) and origin.distance_to(event.position) < 12:
 			var key: String = game.sides[0].hand[source]
 			hub.preview(key, _hand_info(key, source))
 			selection = ""

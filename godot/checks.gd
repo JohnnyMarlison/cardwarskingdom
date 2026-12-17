@@ -297,7 +297,7 @@ func budget(db: Dictionary) -> bool:
 			var side: Dictionary = g.sides[g.active]
 			if side.energy != mini(10, 4 + floori(step / 2.0)):
 				return false
-			var count := g.units(g.active).size() + side.discard.size()
+			var count: int = g.units(g.active).size() + side.discard.size()
 			for k in side.hand:
 				count += int(db.cards[k].hp > 0)
 			if count != side.roster.size() or count > 5:
