@@ -660,6 +660,19 @@ func _priority(key: String, j: int) -> int:
 
 func bot() -> void:
 	var a: Dictionary = sides[active]
+	if pressure < 2 and not (active and chapter == 0 and turn == 1):
+		for j in 4:
+			var attacker = a.row[j]
+			if not attacker or attacker.tired or attacker.attack_cost > a.energy:
+				continue
+			var dest: int = j
+			if sides[1 - active].row[j]:
+				for foe in units(1 - active):
+					if not foe.shield and foe.hp + int(foe.key == "I03") <= power(attacker):
+						dest = foe.lane
+						break
+			if act("attack" if active and chapter < 2 else "drag", j, dest):
+				return
 	var order := range(a.hand.size())
 	order.sort_custom(func(i, j): return data.cards[a.hand[i]].cost > data.cards[a.hand[j]].cost)
 	for i in order:
@@ -689,21 +702,6 @@ func bot() -> void:
 	if active and chapter >= 6:
 		for j in 4:
 			if a.row[j] and a.row[j].key == "C06" and act("flip", j, j):
-				return
-	if not (active and chapter == 0 and turn == 1):
-		for j in 4:
-			var attacker = a.row[j]
-			if not attacker or attacker.tired or attacker.attack_cost > a.energy:
-				continue
-			var dest: int = j
-			if sides[1 - active].row[j] or pressure >= 2:
-				for foe in units(1 - active):
-					if not foe.shield and foe.hp + int(foe.key == "I03") <= power(attacker):
-						dest = foe.lane
-						break
-			if pressure >= 2 and not sides[1 - active].row[dest]:
-				continue
-			if act("attack" if active and chapter < 2 else "drag", j, dest):
 				return
 	act("end")
 

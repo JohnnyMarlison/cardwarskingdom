@@ -48,6 +48,12 @@ func matches(db: Dictionary, n: int, start_seed := 0, deck: Array = [], caption 
 					if not try_skill(g):
 						g.bot()
 				if g.winner == -1 or (level == 7 and g.turn < 21):
+					push_error(
+						(
+							"Unresolved level %s hero %s seed %s turn %s"
+							% [level, h, seed_value, g.turn]
+						)
+					)
 					return false
 				rounds += g.turn
 				wins += int(g.winner == 0)
