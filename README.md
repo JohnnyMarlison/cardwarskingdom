@@ -1,6 +1,8 @@
-# Долина четырёх троп • Beta 1.2
+# Долина четырёх троп • Beta 1.3.3
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49927981653/artifacts/17057679550) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49927981653/artifacts/17058623851) • [Управление и проверки](docs/godot.md)
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49937619045/artifacts/17064031071) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49937619045/artifacts/17062967340) • [Управление и проверки](docs/godot.md)
+
+Для проверки графики без профиля: «Полевой альбом» → «Пробный бой». Это вертикальный срез с тремя рисованными фигурами в 3D, не полная замена моделей. R — перезапуск, Esc — выход.
 
 Распакуйте Duel3D.exe и Duel3D.pck рядом, запустите EXE и выберите «Тренировка». Python не нужен. Из исходников: открыть godot/project.godot в Godot 4.4.1 Standard и нажать F5.
 
