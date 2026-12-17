@@ -252,15 +252,20 @@ func _siege(damage: int) -> void:
 		_breach()
 
 
-func strike(u: Dictionary, safe: bool = false) -> void:
+func defender_for(u: Dictionary):
 	var target = sides[1 - active].row[u.lane]
-	if u.key == "I03":
-		return
 	if u.key not in ["B04", "I02"]:
 		for defender in units(1 - active):
 			if defender.hp > 0 and defender.key in ["C05", "I03"]:
 				target = defender
 				break
+	return target
+
+
+func strike(u: Dictionary, safe: bool = false) -> void:
+	if u.key == "I03":
+		return
+	var target = defender_for(u)
 	impact = target.lane if target else u.lane
 	var damage := 1
 	if target:

@@ -148,6 +148,7 @@ func home() -> void:
 	_btn("Выйти", 85, 517, 390, _quit_game)
 	message.text = "Начните с тренировки: она не влияет на профиль."
 	_btn("Пробный бой   •   Кукурузная долина", 636, 503, 483, begin.bind(-1, false), true)
+	_btn("Полевой альбом   /   5 иллюстраций", 636, 561, 483, _gallery.bind(0))
 	if model.recovered:
 		message.text = "Загружена резервная копия профиля."
 	elif model.p.is_empty() and FileAccess.file_exists(model.path):
@@ -534,3 +535,39 @@ func _credits() -> void:
 	_label("Проект JohnnyMarlison   /   Godot 4.4.1", 321, 298, 760, 24)
 	_label("Спасибо за прохождение!", 321, 379, 750, 27, MINT)
 	_btn("Вернуться в долину", 321, 490, 395, campaign, true)
+
+
+func _gallery(slot: int) -> void:
+	reset("Полевой альбом", home)
+	var keys := ["C02", "S03", "I04", "SP03", "SP02"]
+	var k: String = keys[slot]
+	var c: Dictionary = db.cards[k]
+	_box(58, 104, 513, 509, Color("342639"))
+	var portrait := TextureRect.new()
+	portrait.texture = preload("res://paintings.gd").find(k)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.size = Vector2(454, 454)
+	portrait.position = Vector2(88, 131)
+	portrait.pivot_offset = portrait.size / 2
+	portrait.scale = Vector2.ONE * 0.76
+	screen.add_child(portrait)
+	(
+		portrait
+		. create_tween()
+		. tween_property(portrait, "scale", Vector2.ONE, 0.31)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	var breathe := portrait.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	breathe.tween_property(portrait, "position:y", 121, 1.25)
+	breathe.tween_property(portrait, "position:y", 131, 1.25)
+	_label("ЭТЮД   %02d / 05" % (slot + 1), 635, 145, 480, 18, MINT)
+	_label(c.name, 635, 188, 610, 36, GOLD)
+	_label("Энергия %d   •   %s" % [c.cost, c.rarity], 635, 256, 570, 21)
+	var note := _label(c.text, 635, 313, 570, 20)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size.y = 100
+	_miniature(k, Vector2(639, 424), 1.35)
+	_btn("‹", 920, 442, 86, _gallery.bind(posmod(slot - 1, 5)))
+	_btn("›", 1023, 442, 86, _gallery.bind((slot + 1) % 5))
+	_btn("Пробный бой", 920, 515, 189, begin.bind(-1, false), true)

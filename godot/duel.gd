@@ -385,6 +385,9 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		command(selection, source, lane)
 	elif square.y == 0 and game.sides[0].row[lane]:
 		var unit: Dictionary = game.sides[0].row[lane]
+		if unit.key == "I03" and selection != "flip":
+			hint.text = "Этот защитник не атакует."
+			return
 		if unit.tired:
 			hint.text = "Этот боец отдыхает до следующего хода."
 			return
@@ -476,7 +479,10 @@ func _process(delta: float) -> void:
 	path_arrow.clear_points()
 	if selection == "attack" and source >= 0 and not locked():
 		var origin_px := camera.unproject_position(point(source, 0) + Vector3.UP * 0.45)
-		var end_px := camera.unproject_position(point(source, 1) + Vector3.UP * 0.45)
+		var defender = game.defender_for(game.sides[0].row[source])
+		var end_px := camera.unproject_position(
+			point(defender.lane if defender else source, 1) + Vector3.UP * 0.45
+		)
 		var delta_px := (end_px - origin_px).normalized()
 		var tip := end_px - delta_px * 32
 		var wing := delta_px.orthogonal() * 14

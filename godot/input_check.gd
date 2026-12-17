@@ -30,7 +30,11 @@ func snapshot(scene, title: String) -> void:
 func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	await snapshot(scene, "menu")
-	await gesture(scene, Vector2(777, 521))
+	await gesture(scene, Vector2(777, 580))
+	await snapshot(scene, "gallery")
+	for i in 5:
+		await gesture(scene, Vector2(1055, 461))
+	await gesture(scene, Vector2(1000, 530))
 	if not scene.showcase or scene.game.units(0).size() != 3:
 		return false
 	await snapshot(scene, "showcase")
