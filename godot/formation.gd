@@ -37,18 +37,64 @@ func _draw() -> void:
 			var icon := preload("res://paintings.gd").find("L0%d" % (u.land + 1))
 			draw_texture_rect(icon, Rect2(center + Vector2(58, -35), Vector2(28, 28)), false)
 		if u.ice:
-			state.append("Лёд")
+			state.append("ice")
 		if u.poison:
-			state.append("Яд %d" % u.poison)
+			state.append("poison")
 		if u.shield:
-			state.append("Щит")
+			state.append("shield")
 		if u.tired:
-			state.append("Отдых")
-		if state.size():
-			var text := " · ".join(state)
-			var at := center + Vector2(-86, -94)
-			draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 172, 12, 5, ink)
-			draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 172, 12)
+			state.append("rest")
+		if u.temp > 0:
+			state.append("buff")
+		for n in state.size():
+			var at := center + Vector2((n - (state.size() - 1) * 0.5) * 31, -107)
+			_status(at, state[n], int(u.poison))
+
+
+func _status(at: Vector2, kind: String, turns: int) -> void:
+	var colors := {
+		"poison": "82aa2d", "ice": "1998da", "shield": "4267cb", "rest": "725581", "buff": "e77733"
+	}
+	draw_circle(at, 14, ink)
+	draw_circle(at, 11, Color(colors[kind]))
+	var font := Letters.face()
+	var duration := "1 т."
+	match kind:
+		"ice":
+			for i in 6:
+				draw_line(at, at + Vector2.UP.rotated(i * TAU / 6) * 8, Color.WHITE, 2, true)
+		"poison":
+			duration = "%d т." % turns
+			draw_circle(at, 6, Color.WHITE)
+			for d in [-1, 1]:
+				draw_circle(at + Vector2(d * 2.5, 0), 1.8, ink)
+			draw_rect(Rect2(at + Vector2(-3, 4), Vector2(6, 4)), Color.WHITE)
+		"shield":
+			duration = "1×"
+			draw_colored_polygon(
+				PackedVector2Array(
+					[
+						at + Vector2(-6, -6),
+						at + Vector2(6, -6),
+						at + Vector2(5, 3),
+						at + Vector2(0, 8),
+						at + Vector2(-5, 3)
+					]
+				),
+				Color.WHITE
+			)
+		_:
+			draw_string(
+				font,
+				at + Vector2(-10, 5),
+				"Z" if kind == "rest" else "+",
+				HORIZONTAL_ALIGNMENT_CENTER,
+				20,
+				16
+			)
+	var label := at + Vector2(-16, -17)
+	draw_string_outline(font, label, duration, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, 4, ink)
+	draw_string(font, label, duration, HORIZONTAL_ALIGNMENT_CENTER, 32, 12)
 
 
 func _badge(at: Vector2, hue: String, value: String) -> void:

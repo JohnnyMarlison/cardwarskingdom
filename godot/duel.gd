@@ -53,6 +53,7 @@ var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
 var impact_point := Vector3.ZERO
+var pointer := Vector2.ZERO
 var punch := 0.0
 var zoom_angle := 36.0
 var board_content: Dictionary
@@ -599,6 +600,8 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pointer = event.position
 	if hub.visible:
 		return
 	if event is InputEventMouseMotion and orbiting:

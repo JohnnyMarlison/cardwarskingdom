@@ -65,7 +65,24 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(640, 601), to_px)
 	if scene.game.sides[0].row[0].land != -1:
 		return false
-	await gesture(scene, scene.panel.offset + Vector2(640, 601), from_px)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = scene.panel.offset + Vector2(640, 601)
+	press.pressed = true
+	scene.get_viewport().push_input(press, true)
+	var move := InputEventMouseMotion.new()
+	move.position = from_px
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	scene.get_viewport().push_input(move, true)
+	for tick in 3:
+		await scene.get_tree().process_frame
+	if not scene.guide.ghost or scene.guide.cost != 1:
+		return false
+	await snapshot(scene, "drag")
+	press.position = from_px
+	press.pressed = false
+	scene.get_viewport().push_input(press, true)
+	await scene.get_tree().process_frame
 	if scene.game.sides[0].row[0].land != 0:
 		return false
 	var moved := from_px + Vector2(290, 0)

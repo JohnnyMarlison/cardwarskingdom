@@ -27,6 +27,8 @@ func update_view(delta: float) -> void:
 	var source: int = board.source
 	var side: Dictionary = g.sides[0]
 	if board.selection == "attack":
+		if card != "":
+			clear()
 		cost = side.row[source].attack_cost
 	else:
 		var id: String = side.hand[source]
@@ -34,7 +36,7 @@ func update_view(delta: float) -> void:
 			clear()
 			card = id
 		cost = g.data.cards[id].cost if g.turn else 0
-		var mouse := get_viewport().get_mouse_position()
+		var mouse: Vector2 = board.pointer
 		if board.dragging and mouse.distance_to(board.origin) > 12:
 			if not ghost:
 				ghost = preload("res://folio.gd").new()
@@ -72,7 +74,7 @@ func _draw() -> void:
 		draw_circle(
 			trail[i] + Vector2(sin(clock * 10 + i) * 7, 0), i * 0.55, Color(0.8, 0.55, 1, i / 15.0)
 		)
-	if not enough:
+	if not enough or (not g.turn and card != "" and not g.cheap(card)):
 		return
 	for p in 2:
 		for j in 4:
