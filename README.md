@@ -1,6 +1,6 @@
-# Долина четырёх троп • Beta 1.6.4
+# Долина четырёх троп • Beta 1.6.10
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50005317777/artifacts/17093036616) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50005317777/artifacts/17092823443) • [Управление и проверки](docs/godot.md)
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50009300306/artifacts/17093409779) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50009300306/artifacts/17094983060) • [Управление и проверки](docs/godot.md)
 
 Для проверки графики без профиля: «Полевой альбом» → «Пробный бой». Альбом показывает рисунки карт, а в бою используются процедурные 3D-модели со скелетами. Стрелки — поворот и наклон камеры. R — перезапуск, Esc — выход.
 
