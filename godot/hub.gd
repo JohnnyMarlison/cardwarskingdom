@@ -301,7 +301,7 @@ func _purchase_pack() -> void:
 	for k in model.p.owned:
 		if model.p.owned[k] > before.get(k, 0):
 			var x := 97 + slot * 375
-			_miniature(k, Vector2(x, 200), 1.95)
+			_miniature(k, Vector2(x + 64, 155), 1.60)
 			var tile: Control = screen.get_child(-1)
 			tile.modulate.a = 0
 			tile.create_tween().tween_property(tile, "modulate:a", 1.0, 0.32).set_delay(slot * 0.2)
@@ -477,7 +477,7 @@ func _miniature(k: String, at: Vector2, factor: float) -> void:
 func _inspect(k: String) -> void:
 	var c: Dictionary = db.cards[k]
 	reset("Книга коллекции", collection)
-	_miniature(k, Vector2(86, 180), 2.6)
+	_miniature(k, Vector2(136, 137), 2.55)
 	_label(c.name, 576, 180, 656, 31, GOLD)
 	_label(c.rarity + "   •   Энергия %d" % c.cost, 576, 243, 636, 22, MINT)
 	var note := _label(c.text, 576, 314, 628, 21)
@@ -520,7 +520,7 @@ func results(
 	fill.tween_property(bar, "value", xp % 100, 0.45)
 	_label("Опыт   •   Уровень %d" % (1 + xp / 100), 151, 317, 515, 18)
 	if first and won:
-		_miniature(db.stages[chapter][3], Vector2(777, 301), 1.46)
+		_miniature(db.stages[chapter][3], Vector2(815, 296), 1.05)
 	_btn("На карту", 150, 507, 261, campaign, true)
 	_btn("Сыграть ещё", 439, 507, 261, begin.bind(chapter, false))
 	if chapter == 7 and won:
@@ -567,7 +567,7 @@ func _gallery(slot: int) -> void:
 	var note := _label(c.text, 635, 313, 570, 20)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.size.y = 100
-	_miniature(k, Vector2(639, 424), 1.35)
+	_miniature(k, Vector2(639, 421), 1.16)
 	_btn("‹", 920, 442, 86, _gallery.bind(posmod(slot - 1, 5)))
 	_btn("›", 1023, 442, 86, _gallery.bind((slot + 1) % 5))
 	_btn("Пробный бой", 920, 515, 189, begin.bind(-1, false), true)

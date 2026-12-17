@@ -20,11 +20,12 @@ var practice := false
 var lesson := 0
 var recorded := false
 var delay := 0.65
-var guardians := preload("res://guardians.gd").new()
+var portraits: Array[TextureRect] = []
+var names: Array[Label] = []
 var game: Battle
 var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
-var hand := HBoxContainer.new()
+var hand := Control.new()
 var hint: Label
 var resources: Label
 var selection := ""
@@ -88,29 +89,49 @@ func _ready() -> void:
 	path_arrow.default_color = Color("8143c9")
 	path_arrow.joint_mode = Line2D.LINE_JOINT_ROUND
 	add_child(audio)
-	add_child(guardians)
 	add_child(border)
 	audio.enabled = not "--check-duel" in OS.get_cmdline_user_args()
 	hud.free()
 	panel.add_child(footer)
 	footer.hide()
 	for side in 2:
+		var at := Vector2(23, 490) if not side else Vector2(1121, 16)
+		var badge := Panel.new()
+		panel.add_child(badge)
+		badge.position = at
+		badge.size = Vector2(136, 158)
+		var plaque := StyleBoxFlat.new()
+		plaque.bg_color = Color("292337")
+		plaque.border_color = Color("ed7665" if side else "66dfd5")
+		plaque.set_border_width_all(4)
+		plaque.set_corner_radius_all(16)
+		badge.add_theme_stylebox_override("panel", plaque)
+		var face := TextureRect.new()
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.position = Vector2(21, 9)
+		face.size = Vector2(94, 94)
+		face.pivot_offset = face.size / 2
+		badge.add_child(face)
+		portraits.append(face)
+		names.append(caption(at + Vector2(0, 98), 136, 14))
 		var meter := ProgressBar.new()
-		panel.add_child(meter)
-		meter.position = Vector2(26 + side * 1030, 57)
-		meter.size = Vector2(197, 13)
+		badge.add_child(meter)
+		meter.position = Vector2(10, 132)
+		meter.size = Vector2(116, 14)
 		meter.show_percentage = false
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color("ff7261" if side else "56dfc8")
-		meter.add_theme_stylebox_override("fill", fill)
+		for state in ["background", "fill"]:
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color("100e17") if state == "background" else Color("65d588")
+			style.set_corner_radius_all(6)
+			meter.add_theme_stylebox_override(state, style)
 		meters.append(meter)
 	hud = caption(Vector2(0, 10), 1280, 23)
 	resources = caption(Vector2(0, 49), 1280, 18)
 	resources.modulate = Color("94f4db")
-	hint = caption(Vector2(20, 533), 1240, 17)
+	hint = caption(Vector2(20, 474), 1240, 17)
 	hint.modulate = Color("ffe195")
-	hand.position = Vector2(107, 574)
-	hand.add_theme_constant_override("separation", 8)
+	hand.position = Vector2(574, 514)
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(hand)
 	flip_button = button("Флюп", 22, 226, 143, select_mode.bind("flip"))
 	hero_button = button("Сила +2", 22, 282, 143, select_mode.bind("hero"))
@@ -119,8 +140,8 @@ func _ready() -> void:
 	]
 	button("Снова  [R]", 1114, 226, 145, restart)
 	button("Меню  [Esc]", 1114, 339, 145, leave)
-	button("‹", 30, 609, 58, page.bind(-1))
-	button("›", 1193, 609, 58, page.bind(1))
+	button("‹", 184, 610, 58, page.bind(-1))
+	button("›", 1038, 610, 58, page.bind(1))
 	marker = cube(self, Vector3.ZERO, Vector3(2.38, 0.012, 2.76), "64b796")
 	marker.visible = false
 	model = Save.new(board_content, "" if checking else "user://campaign.json")
@@ -195,7 +216,9 @@ func start_match(chapter: int, training: bool) -> void:
 		game = Battle.new(board_content, randi(), chapter, model.p.hero, model.p.deck)
 	replay.opponent = game.data.opponent
 	border.grow(self, chapter)
-	guardians.setup(self, game.hero, game.chapter)
+	var art := preload("res://paintings.gd")
+	portraits[0].texture = art.find("H%d" % game.hero)
+	portraits[1].texture = art.find(["H2", "C04", "S04", "I04", "I05", "S01", "H1", "H1"][chapter])
 	hero_button.text = ["Сила +2", "Бум +3", "Энергия +2"][game.hero]
 	hub.hide()
 	panel.show()
@@ -216,14 +239,16 @@ func refresh_hand() -> void:
 		hand.remove_child(node)
 		node.queue_free()
 	var cards: Array = game.sides[0].hand
-	hand.position.x = 107 if practice else 107 + 89 * (6 - mini(6, cards.size()))
+	hand.position.x = 574
 	offset = mini(offset, maxi(0, cards.size() - 6))
 	for i in range(offset, mini(cards.size(), offset + 6)):
 		var c: Dictionary = game.data.cards[cards[i]]
 		var btn := Folio.new()
 		var key: String = cards[i]
 		var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
-		btn.configure(key, c, color, (i - offset - (mini(6, cards.size()) - 1) * 0.5) * 0.032)
+		var spread: float = i - offset - (mini(6, cards.size()) - 1) * 0.5
+		btn.configure(key, c, color, spread * 0.095)
+		btn.position = Vector2(spread * 101, spread * spread * 4.8)
 		btn.disabled = (
 			locked() or not (game.cheap(key) if not game.turn else game.sides[0].energy >= c.cost)
 		)
@@ -261,22 +286,21 @@ func select_mode(mode: String) -> void:
 func refresh() -> void:
 	var snapshot := game.frame()
 	render_frame(snapshot)
-	guardians.update_health(snapshot.hp)
+	for side in 2:
+		if meters[side].value > snapshot.hp[side]:
+			portraits[side].scale = Vector2(1.15, 0.81)
+			portraits[side].create_tween().tween_property(
+				portraits[side], "scale", Vector2.ONE, 0.23
+			)
+		names[side].text = (
+			"%s • %d"
+			% [game.data.opponent if side else board_content.heroes[game.hero], snapshot.hp[side]]
+		)
 	for side in 2:
 		meters[side].max_value = game.data.hp[side]
 		meters[side].value = snapshot.hp[side]
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
-	hud.text = (
-		"%s  %d HP      •      %s  %02d      •      %s  %d HP"
-		% [
-			board_content.heroes[game.hero],
-			snapshot.hp[0],
-			phase,
-			game.turn,
-			game.data.opponent,
-			snapshot.hp[1]
-		]
-	)
+	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
 	resources.text = (
 		"Энергия %d   •   Урон %d/2   •   Флюп %d/5   •   Рука %d"
@@ -339,7 +363,7 @@ func command(kind: String, i: int, j: int) -> void:
 		tile.configure(played, board_content.cards[played], Color("ffcc63"), 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tile)
-		tile.position = hand.position + Vector2(179 * (i - offset), 0)
+		tile.position = hand.get_child(i - offset).global_position
 		var fly := tile.create_tween().set_parallel()
 		var end := camera.unproject_position(
 			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07"] else 0)
@@ -495,7 +519,7 @@ func _process(delta: float) -> void:
 				tip - delta_px * 16 - wing
 			]
 		)
-	marker.visible = target.x >= 0 and not locked()
+	marker.visible = target.x >= 0 and not locked() and selection in ["play", "flip"]
 	if marker.visible:
 		marker.position = point(target.x, target.y) + Vector3.UP * 0.04
 	if game.winner != -1 or game.active == 0:

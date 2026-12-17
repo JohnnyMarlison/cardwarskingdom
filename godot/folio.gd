@@ -14,8 +14,8 @@ func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	serial = key.hash() % 97
 	tint = hue
 	resting = angle
-	custom_minimum_size = Vector2(171, 131)
-	pivot_offset = Vector2(85, 120)
+	custom_minimum_size = Vector2(132, 188)
+	pivot_offset = Vector2(66, 181)
 	rotation = angle
 	focus_mode = FOCUS_NONE
 	tooltip_text = data.name + " • " + data.rarity + "\n" + data.text
@@ -37,45 +37,35 @@ func lift(up: bool) -> void:
 func _draw() -> void:
 	var ink := Color("221934")
 	var paper := Color("fff1c5")
-	var center := Vector2(86, 39)
-	draw_rect(Rect2(0, 0, 171, 131), ink)
-	draw_rect(Rect2(3, 3, 165, 125), tint)
-	draw_rect(Rect2(7, 7, 157, 117), tint.darkened(0.54))
-	for i in 12:
-		var axis := Vector2.RIGHT.rotated(i * PI / 6 + serial)
-		draw_colored_polygon(
-			PackedVector2Array([center, center + axis * 32, center + axis.rotated(0.21) * 32]), tint
-		)
+	var center := Vector2(66, 58)
+	var frame := StyleBoxFlat.new()
+	frame.set_corner_radius_all(12)
+	frame.set_border_width_all(4)
+	frame.border_color = ink
+	frame.bg_color = tint
+	frame.shadow_size = 4
+	frame.shadow_offset = Vector2(1, 3)
+	draw_style_box(frame, Rect2(0, 0, 132, 188))
+	draw_rect(Rect2(8, 9, 116, 102), tint.lightened(0.54))
+	draw_circle(center, 42, tint.lightened(0.24))
 	if painting:
-		draw_texture_rect(painting, Rect2(53, 6, 66, 66), false)
-	elif card.hp:
-		for d in [-1, 1]:
-			var ear := center + Vector2(d * 17, -14)
-			draw_circle(ear, 9, ink)
-			draw_circle(ear, 6, tint)
-		draw_circle(center, 23, ink)
-		draw_circle(center, 20, tint.lightened(0.22))
-		for d in [-1, 1]:
-			var eye := center + Vector2(d * 8, -2)
-			draw_circle(eye, 4 + serial % 3, ink)
-			draw_circle(eye - Vector2.ONE, 2, Color.WHITE)
-		draw_arc(center, 10, 0.6, 2.5, 10, ink, 2)
+		draw_texture_rect(painting, Rect2(15, 8, 102, 102), false)
 	else:
-		for i in 5:
-			draw_circle(center + Vector2.RIGHT.rotated(serial + i * TAU / 5) * 15, 10, ink)
-		draw_circle(center, 15, tint)
-		draw_circle(center, 8, paper)
-	draw_circle(Vector2(22, 21), 19, ink)
-	draw_circle(Vector2(22, 21), 16, Color("703fa3"))
+		for i in 6:
+			var axis := Vector2.RIGHT.rotated(i * PI / 3 + serial)
+			draw_circle(center + axis * 23, 14, ink)
+		draw_circle(center, 22, tint)
+		draw_circle(center, 11, paper)
+	draw_rect(Rect2(8, 110, 116, 69), paper)
+	draw_rect(Rect2(5, 108, 122, 3), ink)
+	draw_circle(Vector2(19, 21), 18, ink)
+	draw_circle(Vector2(19, 21), 15, Color("673598"))
 	var font := get_theme_font("font")
-	draw_string(font, Vector2(4, 28), str(card.cost), HORIZONTAL_ALIGNMENT_CENTER, 36, 19)
-	draw_rect(Rect2(6, 71, 159, 53), paper)
-	var fs := mini(
-		15,
-		floori(151.0 * 15 / font.get_string_size(card.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+	draw_string(font, Vector2(2, 28), str(int(card.cost)), HORIZONTAL_ALIGNMENT_CENTER, 34, 19)
+	draw_multiline_string(
+		font, Vector2(10, 128), card.name, HORIZONTAL_ALIGNMENT_CENTER, 112, 13, 2, ink
 	)
-	draw_string(font, Vector2(6, 91), card.name, HORIZONTAL_ALIGNMENT_CENTER, 159, fs, ink)
-	var stats: String = "АТК %d     HP %d" % [card.atk, card.hp] if card.hp else card.rarity
-	draw_string(font, Vector2(6, 114), stats, HORIZONTAL_ALIGNMENT_CENTER, 159, 14, ink)
+	var line: String = "%d АТК  •  %d HP" % [card.atk, card.hp] if card.hp else card.rarity
+	draw_string(font, Vector2(7, 166), line, HORIZONTAL_ALIGNMENT_CENTER, 118, 13, ink)
 	if disabled:
-		draw_rect(Rect2(0, 0, 171, 131), Color("16132364"))
+		draw_rect(Rect2(5, 5, 122, 178), Color("16132352"))
