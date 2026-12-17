@@ -120,20 +120,35 @@ func spirit(unit: Dictionary) -> Node3D:
 	var body := Node3D.new()
 	body.name = "Body"
 	root.add_child(body)
-	body.rotation.y = 0.28 if unit.side == 0 else -0.28
-	if unit.get("key", "") in ["C03", "C06", "I03", "S02", "S01"]:
-		cube(body, Vector3.UP * 0.87, Vector3(1.28, 1.13, 0.96), hue)
+	var art := preload("res://paintings.gd").find(unit.get("key", ""))
+	if art:
+		var stand := Sprite3D.new()
+		stand.texture = art
+		stand.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		stand.pixel_size = 0.0038
+		stand.position.y = 1.30
+		stand.flip_h = unit.side == 1
+		stand.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		body.add_child(stand)
+		if not smoke:
+			var breathe := stand.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			breathe.tween_property(stand, "scale:y", 1.06, 0.52)
+			breathe.tween_property(stand, "scale:y", 0.98, 0.58)
 	else:
-		orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
-	orb(body, Vector3(0, 0.94, 0.37), Vector3(1.09, 0.82, 0.63), "162841")
-	for s in [-1, 1]:
-		orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
-		var ear := orb(body, Vector3(s * 0.38, 1.38, 0), Vector3(0.3, 0.65, 0.3), hue)
-		ear.rotation.z = -s * 0.55
-	var rig := preload("res://puppet.gd").new()
-	rig.name = "Rig"
-	body.add_child(rig)
-	rig.assemble(self, body, unit, hue)
+		body.rotation.y = 0.28 if unit.side == 0 else -0.28
+		if unit.get("key", "") in ["C03", "C06", "I03", "S02", "S01"]:
+			cube(body, Vector3.UP * 0.87, Vector3(1.28, 1.13, 0.96), hue)
+		else:
+			orb(body, Vector3.UP * 0.83, Vector3(1.3, 1.29, 1.14), hue)
+		orb(body, Vector3(0, 0.94, 0.37), Vector3(1.09, 0.82, 0.63), "162841")
+		for s in [-1, 1]:
+			orb(body, Vector3(s * 0.21, 1.04, 0.65), Vector3(0.12, 0.24, 0.10), "fff2bd")
+			var ear := orb(body, Vector3(s * 0.38, 1.38, 0), Vector3(0.3, 0.65, 0.3), hue)
+			ear.rotation.z = -s * 0.55
+		var rig := preload("res://puppet.gd").new()
+		rig.name = "Rig"
+		body.add_child(rig)
+		rig.assemble(self, body, unit, hue)
 	var label := Label3D.new()
 	label.name = "Stats"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -184,7 +199,8 @@ func render_frame(frame: Dictionary) -> void:
 			and unit.side == frame.side
 			and unit.lane == frame.lane
 		):
-			root.get_node("Body/Rig").set("swing", 1.0)
+			if root.has_node("Body/Rig"):
+				root.get_node("Body/Rig").set("swing", 1.0)
 			var tween := root.create_tween()
 			tween.tween_property(
 				root, "position", pos + Vector3(0, 0.34, -1 if unit.side == 0 else 1), 0.19

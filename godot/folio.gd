@@ -1,5 +1,6 @@
 extends Button
 ## Ink miniature; the same drawing is used for inspection and in hand.
+var painting: Texture2D
 var card: Dictionary
 var tint: Color
 var serial: int
@@ -9,6 +10,7 @@ var motion: Tween
 
 func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	card = data
+	painting = preload("res://paintings.gd").find(key)
 	serial = key.hash() % 97
 	tint = hue
 	resting = angle
@@ -44,7 +46,9 @@ func _draw() -> void:
 		draw_colored_polygon(
 			PackedVector2Array([center, center + axis * 32, center + axis.rotated(0.21) * 32]), tint
 		)
-	if card.hp:
+	if painting:
+		draw_texture_rect(painting, Rect2(53, 6, 66, 66), false)
+	elif card.hp:
 		for d in [-1, 1]:
 			var ear := center + Vector2(d * 17, -14)
 			draw_circle(ear, 9, ink)
