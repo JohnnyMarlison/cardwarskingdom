@@ -1,6 +1,7 @@
 # gdlint: disable=max-returns
 extends RefCounted
 ## Campaign duel. No nodes, input, timers or animation dependencies.
+const Book = preload("res://grimoire.gd")
 const SPELL_SHIFT = {"SP01": 0, "SP05": -1, "SP07": -1, "SP10": -2, "SP12": -1, "F01": 1, "F04": -1}
 const EARTH = ["L01", "L02", "L03", "L04"]
 const SPECIALS = [
@@ -133,7 +134,7 @@ static func roster(cards: Dictionary, deck: Array) -> Array:
 func _reward(u: Dictionary) -> void:
 	var side: Dictionary = sides[u.side]
 	side.origins[side.hand.size()] = {"key": u.key, "magic": u.magic, "uid": u.uid}
-	side.hand.append(POOLS[u.key][u.next_card])
+	side.hand.append(data.cards[u.key].get("book", POOLS[u.key])[u.next_card])
 	u.next_card = (u.next_card + 1) % 5
 
 
@@ -152,7 +153,10 @@ func cheap(key: String) -> bool:
 
 func power(u: Dictionary) -> int:
 	return (
-		u.atk + (int(traits[0]) if not u.side else 0) + u.temp + int(u.land == 0 and u.suit == "C")
+		maxi(1, u.atk - int(u.get("weak", 0) > 0))
+		+ (int(traits[0]) if not u.side else 0)
+		+ u.temp
+		+ int(u.land == 0 and u.suit == "C")
 	)
 
 
@@ -242,7 +246,7 @@ func _hit(u: Dictionary, damage: int) -> void:
 	if u.shield:
 		u.shield = false
 	else:
-		u.hp -= damage
+		u.hp -= maxi(1, damage - int(u.get("armor", 0) > 0))
 
 
 func _begin() -> void:
@@ -260,6 +264,7 @@ func _begin() -> void:
 		if not u:
 			continue
 		u.tired = u.ice
+		Book.tick(u)
 		u.ice = false
 		if u.poison > 0:
 			_hit(u, 1)
@@ -310,11 +315,21 @@ func strike(u: Dictionary, safe: bool = false, lane: int = -1) -> void:
 			return
 		var before: int = target.hp
 		var critical: bool = u.key == "N02" and not target.shield and rng.randf() < 0.12
-		_hit(target, maxi(1, power(u) - int(target.key == "I03")) * (2 if critical else 1))
+		_hit(
+			target,
+			(
+				maxi(1, power(u) - int(target.key == "I03" and not u.get("aim", 0)))
+				* (2 if critical else 1)
+			)
+		)
 		damage = before - maxi(0, target.hp)
 		if not safe and u.key != "I02" and target.key == "S01" and target.hp > 0 and not target.ice:
 			_hit(u, 1)
-		if u.key == "B01":
+		if target.hp > 0 and target.get("counter", 0):
+			_hit(u, power(target))
+		if target.hp > 0 and target.get("reflect", 0):
+			_hit(u, target.magic)
+		if u.key == "B01" or u.get("toxic", 0):
 			target.poison = 3
 		if u.suit == "I" and u.land == 3 and rng.randf() < 0.1:
 			target.ice = true
@@ -349,6 +364,8 @@ func spell_damage(key: String, index: int = -1, owner: int = -1) -> int:
 
 
 func _cast(key: String, x, y, lane: int, index: int) -> bool:
+	if key in Book.SPELLS:
+		return Book.cast(self, key, x, y)
 	if key in ["SP01", "SP04", "SP07", "SP05", "F01"] and not y:
 		return false
 	if key in ["SP02", "SP03", "SP06", "SP08", "SP11"] and not x:
@@ -446,12 +463,13 @@ func _play(index: int, lane: int) -> bool:
 		if a.row[lane] or units(active).size() + a.discard.size() >= 5:
 			return false
 		_spawn(active, key, lane)
+		a.deployed = true
 	else:
 		if not _cast(key, a.row[lane], sides[1 - active].row[lane], lane, index):
 			return false
 		if not key in EARTH:
 			a.used.append(key)
-	if not key.begins_with("F"):
+	if key.length() != 3 or not key.begins_with("F"):
 		a.meter += 1
 		if a.meter == 5:
 			a.meter = 0
@@ -539,6 +557,7 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			if not _play(index, lane):
 				return false
 		"end":
+			a.deployed = false
 			for u in a.row:
 				if u:
 					u.temp = 0
@@ -648,6 +667,10 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 					lane = wounded.lane
 			"SP12":
 				score = 30
+		if k in Book.SPELLS and (k != "Wizard Rawk" or turn > 1):
+			score = 38
+			if k not in Book.HOSTILE:
+				lane = wounded.lane
 		if score > best:
 			best = score
 			choice = [i, lane]
@@ -709,7 +732,11 @@ func bot() -> void:
 					continue
 				if key == "SP06" and ally and ally.shield:
 					continue
-				if key == "SP04" and target and (target.ice or target.key == "I03"):
+				if (
+					key == "SP04"
+					and target
+					and (target.ice or target.key == "I03" and not u.get("aim", 0))
+				):
 					continue
 				if key in ["SP09", "F02"] and not units(1).any(func(u): return u.suit == "C"):
 					continue

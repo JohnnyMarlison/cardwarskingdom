@@ -1,6 +1,6 @@
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
-const REALMS = ["Колосья", "Карамель", "Трясина", "Ледники"]
+const REALMS = ["Кукурузное государство", "Карамель", "Трясина", "Тёмная пустошь"]
 const SITES = [
 	"Замок",
 	"Лесопилка",
@@ -17,7 +17,7 @@ const SITES = [
 ]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
 const ARMY = [
-	["C02", "C01", "C05", "C03", "C06"],
+	["C02", "C01", "C04", "C03", "C06"],
 	["S03", "S01", "S02", "S04", "S05"],
 	["B04", "B02", "B01", "B05", "B03"],
 	["I04", "I01", "I02", "I03", "I05"]
@@ -359,6 +359,7 @@ func resolve(won: bool, dead: Array = []) -> void:
 func encounter(db: Dictionary):
 	var level := 7 if pending == state.bot else 1 + mini(3, zone(pending))
 	var content := db.duplicate(true)
+	preload("res://grimoire.gd").install(content)
 	var troops: Array = (
 		ARMY[(state.home + 2) % 4] if pending == state.bot else state.guards[pending]
 	)

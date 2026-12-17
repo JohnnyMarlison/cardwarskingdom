@@ -145,7 +145,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.8 Alpha 5", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.8 Alpha 6", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -490,9 +490,9 @@ func _compare(a: String, b: String) -> bool:
 			return db.factions[a] < db.factions[b]
 
 
-func _miniature(k: String, at: Vector2, factor: float) -> void:
+func _miniature(k: String, at: Vector2, factor: float, source: Dictionary = db) -> void:
 	var tile := Mini.new()
-	tile.configure(k, db.cards[k], Color(SUITS[db.factions[k]]), 0)
+	tile.configure(k, source.cards[k], Color(SUITS[db.factions[k]]), 0)
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.pivot_offset = Vector2.ZERO
 	tile.position = at
@@ -645,7 +645,7 @@ func examine(board, u: Dictionary) -> void:
 		MINT
 	)
 	_label("Цена атаки %d   •   Магия %d" % [u.attack_cost, u.magic], 600, 236, 610, 19, GOLD)
-	var ability := _label(db.cards[u.key].text, 600, 276, 574, 20)
+	var ability := _label(board.game.data.cards[u.key].text, 600, 276, 574, 20)
 	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability.size.y = 90
 	if u.land >= 0:
@@ -657,7 +657,7 @@ func examine(board, u: Dictionary) -> void:
 		effect.size.y = 98
 	else:
 		_label("Земля не установлена", 600, 390, 555, 22, GOLD)
-	_pool(u.key, u.next_card, u.magic)
+	_pool(u.key, u.next_card, u.magic, board.game.data)
 	_btn("Вернуться в бой", 600, 592, 310, close_view, true)
 
 
@@ -751,12 +751,12 @@ func lineup(offset: int = 0) -> void:
 	message.text = "В бой идут первые пять разных бойцов. Сохраните в редакторе."
 
 
-func _pool(key: String, next: int, magic: int) -> void:
-	var cards: Array = Rules.POOLS[key]
+func _pool(key: String, next: int, magic: int, source: Dictionary = db) -> void:
+	var cards: Array = source.cards[key].get("book", Rules.POOLS[key])
 	for i in 5:
 		var x := 54 + 105 * i
 		var id: String = cards[i]
-		var card: Dictionary = db.cards[id].duplicate()
+		var card: Dictionary = source.cards[id].duplicate()
 		if id in Rules.SPELL_SHIFT:
 			var damage := maxi(1, magic + int(Rules.SPELL_SHIFT[id]))
 			card.text = card.text.replace("Магия", str(damage))
@@ -764,7 +764,7 @@ func _pool(key: String, next: int, magic: int) -> void:
 			_box(x - 4, 520, 104, 149, GOLD)
 			_label("Следующая", x, 492, 102, 16, GOLD)
 		var tile := Mini.new()
-		tile.configure(id, card, Color(SUITS[db.factions[id]]), 0)
+		tile.configure(id, card, Color(SUITS[source.factions[id]]), 0)
 		tile.pivot_offset = Vector2.ZERO
 		tile.scale = Vector2.ONE * 0.73
 		tile.mouse_entered.disconnect(tile.lift.bind(true))
@@ -830,7 +830,7 @@ func card_detail(key: String, info: Dictionary) -> void:
 	cover.size = Vector2(1280, 720)
 	screen.add_child(cover)
 	var tile := Mini.new()
-	tile.configure(key, info, Color(SUITS[db.factions[key]]), 0)
+	tile.configure(key, info, Color(SUITS[db.factions.get(key, info.get("realm", "N"))]), 0)
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.position = Vector2(221, 267)
 	tile.pivot_offset = Vector2(66, 94)
@@ -855,10 +855,10 @@ func card_detail(key: String, info: Dictionary) -> void:
 			% [info.hp, info.atk, Rules.magic_for(key, info), int(info.cost)]
 		)
 		var pool := PackedStringArray()
-		for id in Rules.POOLS[key]:
-			pool.append(db.cards[id].name)
+		for id in info.get("book", Rules.POOLS[key]):
+			pool.append(db.cards[id].name if id in db.cards else id)
 		notes.text += ", ".join(pool)
-	elif key.begins_with("L"):
+	elif key in Rules.EARTH:
 		notes.text += "\n\nДайте одному союзнику. Новая земля заменит прежнюю."
 	cover.add_child(notes)
 	var back := Button.new()
@@ -910,6 +910,8 @@ func _travel(action: Callable) -> void:
 func _world() -> void:
 	reset("Четыре дороги", home)
 	var s := trip.state
+	var expedition := db.duplicate(true)
+	Rules.Book.install(expedition)
 	var map := preload("res://atlas.gd").new()
 	map.trip = trip
 	map.position = Vector2(14, 77)
@@ -939,12 +941,12 @@ func _world() -> void:
 	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 918, 128, 340, 18)
 	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
 	for i in s.army.size():
-		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47)
+		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47, expedition)
 	_label("Ртуть %d    Сера %d    Кристаллы %d    Самоцветы %d" % s.rare, 914, 280, 345, 14, GOLD)
 	if trip.town() >= 0:
 		var q := trip.town()
 		var level: int = s.levels[q]
-		_label(trip.REALMS[trip.faction(q)] + "   •   Замок %d/3" % level, 920, 302, 310, 21, GOLD)
+		_label(trip.REALMS[trip.faction(q)] + " • %d/3" % level, 920, 302, 330, 17, GOLD)
 		if level < 3:
 			_btn(
 				["Казармы", "Башня", "Цитадель"][level] + " • 200 з. + 1 дерево + 1 руда",
@@ -956,7 +958,10 @@ func _world() -> void:
 		for j in 2 + level:
 			var key: String = trip.ARMY[trip.faction(q)][j]
 			var hire := _btn(
-				db.cards[key].name + (" • в строю" if key in s.army else " • 150 з."),
+				(
+					Rules.Book.NAMES.get(key, db.cards[key].name)
+					+ (" • в строю" if key in s.army else " • 150 з.")
+				),
 				916,
 				390 + 32 * j,
 				331,

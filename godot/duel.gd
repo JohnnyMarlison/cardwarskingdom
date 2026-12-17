@@ -326,7 +326,7 @@ func locked() -> bool:
 func _indices(creatures: bool) -> Array:
 	var cards: Array = game.sides[0].hand
 	return range(cards.size()).filter(
-		func(i): return bool(board_content.cards[cards[i]].hp) == creatures
+		func(i): return bool(game.data.cards[cards[i]].hp) == creatures
 	)
 
 
@@ -354,7 +354,7 @@ func refresh_hand() -> void:
 			btn.configure(key, c, color, 0 if c.hp else spread * 0.095)
 			if game.sides[0].origins.has(i):
 				btn.tooltip_text += (
-					"\nНоситель: " + board_content.cards[game.sides[0].origins[i].key].name
+					"\nНоситель: " + game.data.cards[game.sides[0].origins[i].key].name
 				)
 			if c.hp:
 				btn.compact = true
@@ -372,7 +372,7 @@ func refresh_hand() -> void:
 
 
 func _hand_info(key: String, i: int) -> Dictionary:
-	var c: Dictionary = board_content.cards[key].duplicate()
+	var c: Dictionary = game.data.cards[key].duplicate()
 	if key in Battle.SPELL_SHIFT:
 		c.text = c.text.replace("Магия", str(game.spell_damage(key, i, 0)))
 	return c
@@ -424,7 +424,7 @@ func refresh() -> void:
 		)
 		var total := 0
 		for id in game.sides[side].hand:
-			if not board_content.cards[id].hp:
+			if not game.data.cards[id].hp:
 				total += 1
 		fans[side].sync(total, snapshot.meter[side])
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
@@ -493,7 +493,7 @@ func command(kind: String, i: int, j: int) -> void:
 		return
 	if played != "":
 		var tile := Folio.new()
-		tile.configure(played, board_content.cards[played], Color("ffcc63"), 0)
+		tile.configure(played, game.data.cards[played], Color("ffcc63"), 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tile)
 		tile.position = guide.ghost.position if guide.ghost else slots[i].global_position
@@ -515,7 +515,7 @@ func command(kind: String, i: int, j: int) -> void:
 			return
 	if kind == "play" and game.sides[0].meter < previous_meter:
 		var reward: String = game.sides[0].hand.back()
-		_announce("Флоп • " + board_content.cards[reward].name, false)
+		_announce("Флоп • " + game.data.cards[reward].name, false)
 	next_ai = delay
 	feedback()
 	refresh()
@@ -543,20 +543,23 @@ func cell(pos: Vector2) -> Vector2i:
 
 func _drop(square: Vector2i) -> void:
 	var k: String = game.sides[0].hand[source]
+	if k in Battle.Book.SPELLS and square.y != int(k in Battle.Book.HOSTILE):
+		hint.text = "Нужен противник" if k in Battle.Book.HOSTILE else "Нужен союзник"
+		return
 	if k in ["SP01", "SP04", "SP05", "SP07", "F01"] and square.y != 1:
 		hint.text = "Выберите вражеского бойца"
 		return
 	if (
 		square.y != 0
 		and (
-			k.begins_with("L")
-			or board_content.cards[k].hp
+			k in Battle.EARTH
+			or game.data.cards[k].hp
 			or k in ["SP02", "SP03", "SP06", "SP08", "SP11"]
 		)
 	):
 		hint.text = "Нужен нижний ряд"
 		return
-	if k.begins_with("L") and not game.sides[0].row[square.x]:
+	if k in Battle.EARTH and not game.sides[0].row[square.x]:
 		hint.text = "Выберите своего бойца. Новая земля заменяет старую."
 		return
 	command("play", source, square.x)
@@ -870,7 +873,7 @@ func feedback() -> void:
 		tile.custom_minimum_size = Vector2(46, 46)
 		tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tile.texture = Art.find(game.last_card)
-		var card: Dictionary = board_content.cards[game.last_card]
+		var card: Dictionary = game.data.cards[game.last_card]
 		tile.tooltip_text = (
 			("ИИ" if game.last_side else "Вы")
 			+ " • "
@@ -905,7 +908,7 @@ func feedback() -> void:
 			history.get_child(5).free()
 	var pos := point(game.last_lane, game.last_side)
 	var sound := game.last_action
-	if sound == "play" and game.last_card != "" and not board_content.cards[game.last_card].hp:
+	if sound == "play" and game.last_card != "" and not game.data.cards[game.last_card].hp:
 		pos = point(
 			game.last_lane,
 			(
@@ -916,7 +919,7 @@ func feedback() -> void:
 		)
 		sound = (
 			"land"
-			if game.last_card.begins_with("L")
+			if game.last_card in Battle.EARTH
 			else (
 				{"SP02": "heal", "SP04": "ice", "SP05": "poison", "SP06": "shield", "SP11": "heal"}
 				. get(game.last_card, "spell")

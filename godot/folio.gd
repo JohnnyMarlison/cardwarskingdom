@@ -60,7 +60,9 @@ func _draw() -> void:
 			. get(code, 1 + posmod(code.hash(), 4))
 		)
 	var backdrop := Art.find("L0%d" % realm)
-	var landscape := code.begins_with("L")
+	if card.has("realm"):
+		realm = 1 if card.realm == "C" else 4
+	var landscape := code.length() == 3 and code.begins_with("L")
 	draw_texture_rect(painting if landscape else backdrop, Rect2(7, 7, 118, 104), false)
 	if painting and not landscape:
 		draw_circle(center, 43, Color("fff1c577"))

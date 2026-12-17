@@ -88,7 +88,18 @@ func _draw() -> void:
 			else:
 				if not u:
 					continue
-				if p != int(card in ["SP01", "SP04", "SP05", "SP07", "SP10", "SP12", "F01", "F04"]):
+				if (
+					p
+					!= int(
+						(
+							card in g.Book.HOSTILE
+							or (
+								card
+								in ["SP01", "SP04", "SP05", "SP07", "SP10", "SP12", "F01", "F04"]
+							)
+						)
+					)
+				):
 					continue
 				if card == "SP03" and u.suit != "C":
 					continue

@@ -341,6 +341,8 @@ func roads(db: Dictionary) -> bool:
 		trip.hire(2)
 		trip.pending = trip.GATE[q]
 		var battle = trip.encounter(db)
+		if q == 0 and not books(battle.data):
+			return false
 		if battle.sides[0].roster.size() != 3:
 			return false
 		trip.resolve(false, [trip.ARMY[q][2]])
@@ -383,5 +385,26 @@ func valid_cross(trip) -> bool:
 			if s.values[id] >= band[0] and s.values[id] <= band[1]:
 				valid = true
 		if not valid:
+			return false
+	return true
+
+
+func books(db: Dictionary) -> bool:
+	for key in Rules.Book.BOOK:
+		var g := Rules.new(db, 123)
+		g._spawn(0, key, 0)
+		var a: Dictionary = g.sides[0]
+		for n in 6:
+			g._reward(a.row[0])
+			if a.hand.back() != Rules.Book.BOOK[key][n % 5]:
+				return false
+	for k in Rules.Book.SPELLS:
+		var g := Rules.new(db, 123)
+		g.turn = 2
+		g._spawn(0, "C01", 0)
+		g._spawn(1, "I01", 0)
+		g.sides[0].energy = 10
+		g.sides[0].hand = [k]
+		if not g.act("play", 0, 0) or g.sides[0].meter != 1:
 			return false
 	return true
