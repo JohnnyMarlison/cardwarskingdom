@@ -1,7 +1,20 @@
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
 const REALMS = ["Колосья", "Карамель", "Трясина", "Ледники"]
-const SITES = ["Замок", "Лесопилка", "Рудник", "Обсерватория", "Застава", "Реликвия", "Золото"]
+const SITES = [
+	"Замок",
+	"Лесопилка",
+	"Рудник",
+	"Обсерватория",
+	"Застава",
+	"Реликвия",
+	"Золото",
+	"Ртуть",
+	"Сера",
+	"Кристаллы",
+	"Самоцветы",
+	"Золотая шахта"
+]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
 const ARMY = [
 	["C02", "C01", "C05", "C03", "C06"],
@@ -13,6 +26,10 @@ const W = 29
 const MID = 275
 const BASE = [262, 43, 288, 507]
 const GATE = [270, 188, 280, 362]
+const OUTER = [[300, 3000, 14], [5000, 16000, 6], [12000, 22000, 1]]
+const CENTER = [[10000, 25000, 10], [25000, 35000, 10], [35000, 55000, 3]]
+const MINES = [1, 1, 1, 1, 2, 2, 2, 2, 7, 8, 9, 10, 11, 11]
+const PASS_VALUE = 45000
 var state: Dictionary = {}
 var pending := -1
 var file := "user://cross.cfg"
@@ -38,6 +55,10 @@ func start(f: int) -> void:
 	var hero := f % 3
 	state = {
 		"home": f,
+		"towns": BASE.duplicate(),
+		"factions": [0, 1, 2, 3],
+		"values": {},
+		"rare": [0, 0, 0, 0],
 		"pos": BASE[f],
 		"bot": BASE[(f + 2) % 4],
 		"day": 1,
@@ -61,7 +82,8 @@ func start(f: int) -> void:
 	for i in 4:
 		state.sites[BASE[i]] = 0
 		state.sites[GATE[i]] = 4
-		state.guards[GATE[i]] = ARMY[i].duplicate()
+		state.values[GATE[i]] = PASS_VALUE
+		state.guards[GATE[i]] = ARMY.pick_random().duplicate()
 		if i != f:
 			state.guards[BASE[i]] = ARMY[i].slice(0, 3)
 	for q in 5:
@@ -70,18 +92,53 @@ func start(f: int) -> void:
 			if zone(i) == q and i not in state.sites:
 				pool.append(i)
 		pool.shuffle()
-		var objects: Array = [1, 2, 3, 5, 6, 6, 6] if q != 4 else [5, 5, 5, 5, 6, 6, 6, 6, 6, 6]
-		for kind in objects:
-			var id: int = pool.pop_back()
-			state.sites[id] = kind
-			state.loot[id] = randi_range(0, 3)
-			if kind == 5 or q == 4 or randf() < 0.25:
-				var team: Array = ARMY.pick_random().duplicate()
-				team.shuffle()
-				state.guards[id] = team.slice(0, randi_range(3, 5) if q == 4 else 2)
+		populate(q, pool)
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
 	save()
+
+
+func populate(q: int, pool: Array) -> void:
+	var center := q == 4
+	var objects: Array = [11, 11, 11, 11] if center else MINES.duplicate()
+	objects.append_array([0, 0, 3])
+	for kind in objects:
+		var id: int = pool.pop_back()
+		state.sites[id] = kind
+		if kind == 0:
+			state.towns.append(id)
+			state.factions.append(randi_range(0, 3))
+			state.levels.append(0)
+		if center or kind == 0 or randf() < 0.2:
+			guard(id, 5 if center else 2)
+	# Density is a relative weight, not a fixed count per map.
+	var bands: Array = CENTER if center else OUTER
+	for j in 12 if center else 9:
+		var id: int = pool.pop_back()
+		var roll := randi_range(1, 23 if center else 21)
+		for band in bands:
+			roll -= band[2]
+			if roll <= 0:
+				state.values[id] = randi_range(band[0], band[1])
+				break
+		state.sites[id] = 5 if randf() < 0.35 else 6
+		state.loot[id] = randi_range(0, 3)
+		if center or state.values[id] >= 5000 or state.sites[id] == 5:
+			guard(id, clampi(1 + ceili(state.values[id] / 12000.0), 4 if center else 2, 5))
+
+
+func guard(id: int, count: int) -> void:
+	var team: Array = ARMY.pick_random().duplicate()
+	team.shuffle()
+	state.guards[id] = team.slice(0, count)
+
+
+func town() -> int:
+	return state.get("towns", BASE).find(state.pos)
+
+
+func faction(q: int) -> int:
+	return state.get("factions", [0, 1, 2, 3])[q]
 
 
 func save() -> void:
@@ -98,6 +155,8 @@ func load_game() -> void:
 	var config := ConfigFile.new()
 	if not file.is_empty() and config.load(file) == OK:
 		state = config.get_value("world", "cross", {})
+		if not state.is_empty() and not state.has("rare"):
+			state.rare = [0, 0, 0, 0]
 		pending = state.get("pending", -1)
 
 
@@ -133,6 +192,10 @@ func rest() -> void:
 				state.wood += 1
 			2:
 				state.ore += 1
+			7, 8, 9, 10:
+				state.rare[state.sites[id] - 7] += 1
+			11:
+				state.gold += 100
 	note = "Новый день. Доход получен."
 	if state.bot >= 0 and not state.army.is_empty():
 		for id in route(state.bot, state.pos).slice(0, 3):
@@ -144,7 +207,7 @@ func rest() -> void:
 
 
 func build() -> void:
-	var q := BASE.find(state.pos)
+	var q := town()
 	if q < 0 or state.levels[q] >= 3:
 		return
 	if state.built.get(q, 0) == state.day:
@@ -153,6 +216,9 @@ func build() -> void:
 	if state.wood < 1 or state.ore < 1 or state.gold < 200:
 		note = "Не хватает ресурсов."
 		return
+	if state.levels[q] == 2 and state.rare[faction(q)] > 0:
+		state.rare[faction(q)] -= 1
+		state.gold += 100
 	state.built[q] = state.day
 	state.wood -= 1
 	state.ore -= 1
@@ -167,10 +233,10 @@ func week() -> int:
 
 
 func hire(i: int) -> void:
-	var q := BASE.find(state.pos)
+	var q := town()
 	if q < 0 or i < 0 or i > 1 + state.levels[q]:
 		return
-	var k: String = ARMY[q][i]
+	var k: String = ARMY[faction(q)][i]
 	if state.army.size() >= 5 or k in state.army or state.gold < 150:
 		return
 	if state.stock.get(k, 0) == week():
@@ -187,7 +253,7 @@ func select(h: int) -> void:
 	if h == state.hero or pending >= 0:
 		return
 	if h not in state.party:
-		if state.pos not in BASE or state.gold < 300:
+		if town() < 0 or state.gold < 300:
 			note = "Таверна: нужен замок и 300 золота."
 			return
 		state.gold -= 300
@@ -244,10 +310,10 @@ func arrive(id: int) -> void:
 			state.gold += 350
 			note = "Проход открыт."
 		5:
-			state.traits[n] += 1
+			state.traits[n] += 2 if state.get("values", {}).get(id, 0) >= 25000 else 1
 			note = RELICS[n]
 		6:
-			var amount: int = (n + 1) * (200 if zone(id) == 4 else 50)
+			var amount: int = maxi(25, roundi(state.get("values", {}).get(id, 5000) / 50.0))
 			state.gold += amount
 			note = "Золото +%d" % amount
 
@@ -282,5 +348,6 @@ func encounter(db: Dictionary):
 	var game := preload("res://battle.gd").new(
 		content, state.day * 31 + pending, level, state.hero, state.army + ["SP02", "SP06", "SP01"]
 	)
+	game.round_limit = 100
 	game.traits = state.traits.duplicate()
 	return game

@@ -11,6 +11,8 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		path = trip.route(trip.state.pos, id)
 		tooltip_text = trip.SITES[trip.state.sites[id]] if id in trip.state.sites else ""
+		if id in trip.state.get("values", {}):
+			tooltip_text += " • Ценность %d" % trip.state.values[id]
 		queue_redraw()
 	elif (
 		event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
@@ -28,12 +30,12 @@ func _draw() -> void:
 		draw_rect(Rect2(p, Vector2.ONE * 29), hue.darkened((i * 37 % 13) * .008))
 		if i in path:
 			draw_circle(p + Vector2.ONE * 15, 4, Color.WHITE)
-		if i in s.sites and (i not in s.taken or s.sites[i] < 3):
+		if i in s.sites and (i not in s.taken or s.sites[i] < 3 or s.sites[i] >= 7):
 			draw_circle(p + Vector2.ONE * 15, 14, Color("222438"))
 			draw_string(
 				preload("res://lettering.gd").face(),
 				p + Vector2(0, 22),
-				["З", "Л", "Р", "О", "!", "А", "$"][s.sites[i]],
+				["З", "Л", "Р", "О", "!", "А", "$", "Рт", "С", "К", "См", "Зл"][s.sites[i]],
 				HORIZONTAL_ALIGNMENT_CENTER,
 				30,
 				19,

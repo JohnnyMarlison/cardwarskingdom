@@ -330,6 +330,8 @@ func roads(db: Dictionary) -> bool:
 	for q in 4:
 		trip.start(q)
 		var s := trip.state
+		if not valid_cross(trip):
+			return false
 		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):
 			return false
 		trip.build()
@@ -354,5 +356,32 @@ func roads(db: Dictionary) -> bool:
 			return false
 		trip.select(q % 3)
 		if s.army.size() != 3:
+			return false
+	return true
+
+
+func valid_cross(trip) -> bool:
+	var s: Dictionary = trip.state
+	for q in 5:
+		var kinds := []
+		for id in s.sites:
+			if trip.zone(id) == q:
+				kinds.append(s.sites[id])
+		if kinds.count(0) != (2 if q == 4 else 3):
+			return false
+		for kind in trip.MINES:
+			var expected: int = trip.MINES.count(kind) if q != 4 else (4 if kind == 11 else 0)
+			if kinds.count(kind) != expected:
+				return false
+	for id in s.values:
+		if id in trip.GATE:
+			if s.values[id] != 45000:
+				return false
+			continue
+		var valid := false
+		for band in trip.CENTER if trip.zone(id) == 4 else trip.OUTER:
+			if s.values[id] >= band[0] and s.values[id] <= band[1]:
+				valid = true
+		if not valid:
 			return false
 	return true

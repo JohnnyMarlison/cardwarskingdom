@@ -38,6 +38,7 @@ const POOLS = {
 var data: Dictionary
 var sides: Array = []
 var active := 0
+var round_limit := 0
 var turn := 0
 var traits := [0, 0, 0, 0]
 var winner := -1
@@ -247,6 +248,9 @@ func _hit(u: Dictionary, damage: int) -> void:
 func _begin() -> void:
 	var a: Dictionary = sides[active]
 	if active == 0:
+		if round_limit > 0 and turn >= round_limit:
+			winner = 1
+			return
 		turn += 1
 
 	extra = false

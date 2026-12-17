@@ -938,10 +938,11 @@ func _world() -> void:
 	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
 	for i in s.army.size():
 		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47)
-	if s.pos in trip.BASE:
-		var q := trip.BASE.find(s.pos)
+	_label("Ртуть %d    Сера %d    Кристаллы %d    Самоцветы %d" % s.rare, 914, 280, 345, 14, GOLD)
+	if trip.town() >= 0:
+		var q := trip.town()
 		var level: int = s.levels[q]
-		_label(trip.REALMS[q] + "   •   Замок %d/3" % level, 920, 302, 310, 21, GOLD)
+		_label(trip.REALMS[trip.faction(q)] + "   •   Замок %d/3" % level, 920, 302, 310, 21, GOLD)
 		if level < 3:
 			_btn(
 				["Казармы", "Башня", "Цитадель"][level] + " • 200 з. + 1 дерево + 1 руда",
@@ -951,7 +952,7 @@ func _world() -> void:
 				_travel.bind(trip.build)
 			)
 		for j in 2 + level:
-			var key: String = trip.ARMY[q][j]
+			var key: String = trip.ARMY[trip.faction(q)][j]
 			var hire := _btn(
 				db.cards[key].name + (" • в строю" if key in s.army else " • 150 з."),
 				916,
