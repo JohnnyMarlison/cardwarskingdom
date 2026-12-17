@@ -914,3 +914,7 @@ func fit_window() -> void:
 	path_arrow.position = -inset
 	camera.fov = rad_to_deg(2 * atan(tan(deg_to_rad(zoom_angle) * 0.5) * area.y / 720))
 	badges.sync(self, badges.roster)
+
+
+func _on_departure(at: Vector3) -> void:
+	audio.cue("fall", at)

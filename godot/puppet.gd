@@ -72,6 +72,9 @@ func assemble(b, u: Dictionary) -> void:
 		height += 0.21
 	phase = float(u.uid) * 2.4
 	blink = 1.1 + fmod(phase, 3.0)
+	if key in ["C02", "S03", "I04"]:
+		featured(b)
+		return
 	var chest := joint("spine", Vector3.UP * height)
 	var head := joint("neck", Vector3(0, 0.07, z * 0.36), 0)
 	var tail := joint("tail", Vector3(0, 0, -z * 0.41), 0)
@@ -193,6 +196,9 @@ func _physics_process(dt: float) -> void:
 	var lift := sin(phase) * (0.13 if gait == "float" else 0.03)
 	set_bone_pose_position(0, Vector3.UP * (height + lift + 0.09 * swing))
 	set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, lean + 0.034 * sin(phase)))
+	if key in ["C02", "S03", "I04"]:
+		perform()
+		return
 	set_bone_pose_rotation(1, Quaternion(Vector3.UP, sin(phase * 0.65) * 0.14))
 	set_bone_pose_rotation(2, Quaternion(Vector3.UP, 0.24 * sin(phase * 1.6) - lean))
 	for i in 2:
@@ -201,3 +207,129 @@ func _physics_process(dt: float) -> void:
 	for i in range(5, get_bone_count()):
 		var step := sin(swing * TAU * 2) * 0.92 if i in [5, 8] else -sin(swing * TAU * 2) * 0.92
 		set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, step))
+
+
+func taper(b, parent, at: Vector3, size: Vector3, color: String, tip: float) -> Node3D:
+	var mesh := CylinderMesh.new()
+	mesh.radial_segments = 7
+	mesh.top_radius = tip
+	return b.shape(parent, mesh, at, size, color)
+
+
+func featured(b) -> void:
+	var torso := joint("spine", Vector3.UP * height)
+	if key == "C02":
+		height = 1.04
+		taper(b, torso, Vector3.ZERO, Vector3(0.68, 0.4, 0.49), "ad5937", 0.69)
+		taper(b, torso, Vector3.DOWN * 0.28, Vector3(0.97, 0.14, 0.74), "56333a", 0.35)
+		var helm := joint("visor", Vector3.UP * 0.63, 0)
+		taper(b, helm, Vector3.ZERO, Vector3(0.81, 0.31, 0.72), "ffcb47", 0.34)
+		b.cube(helm, Vector3(0, 0, 0.33), Vector3(0.58, 0.2, 0.1), INK)
+		var crest := joint("plume", Vector3.UP * 0.26, 1)
+		taper(b, crest, Vector3.UP * 0.16, Vector3(0.29, 0.26, 0.35), "439952", 0.01).rotation.x = -0.53
+		for d in [-1, 1]:
+			eyes.append(b.cube(helm, Vector3(d * 0.13, 0, 0.39), Vector3(0.06, 0.14, 0.03), MILK))
+			var arm := joint("pauldron%d" % d, Vector3(d * 0.45, 0.18, 0), 0)
+			b.cube(arm, Vector3.DOWN * 0.2, Vector3(0.19, 0.6, 0.23), "663639")
+			b.orb(arm, Vector3.ZERO, Vector3(0.42, 0.32, 0.49), "ffb730")
+			if d < 0:
+				for i in 3:
+					var guard := taper(
+						b,
+						arm,
+						Vector3(0, -0.26, 0.23 + i * 0.059),
+						Vector3.ONE * [0.92, 0.78, 0.35][i],
+						["ffca51", "793f34", "f99c30"][i],
+						0.5
+					)
+					guard.scale.y = 0.04
+					guard.rotation.x = PI / 2
+			else:
+				b.cube(arm, Vector3(0, 0, 0.23), Vector3(0.08, 1.35, 0.08), "613632")
+				taper(b, arm, Vector3(0, 0.64, 0.23), Vector3(0.31, 0.32, 0.3), "f4d25b", 0.19)
+		for d in [-1, 1]:
+			var boot := joint("boot%d" % d, Vector3(d * 0.26, -0.31, 0), 0)
+			b.cube(boot, Vector3.DOWN * 0.34, Vector3(0.19, 0.67, 0.18), "693a33")
+			b.cube(boot, Vector3(0, -0.61, 0.08), Vector3(0.29, 0.22, 0.4), "482b34")
+	elif key == "S03":
+		height = 0.64
+		b.cube(torso, Vector3.ZERO, Vector3(0.72, 0.53, 1.14), "c52354")
+		for z in [-0.38, 0, 0.38]:
+			b.cube(torso, Vector3(0, 0, z), Vector3(0.75, 0.56, 0.12), MILK)
+		var muzzle := joint("sniffer", Vector3(0, 0.24, 0.64), 0)
+		b.cube(muzzle, Vector3.ZERO, Vector3(0.63, 0.52, 0.5), "fc5578")
+		b.cube(muzzle, Vector3(0, -0.09, 0.32), Vector3(0.45, 0.25, 0.4), MILK)
+		b.orb(muzzle, Vector3(0, 0, 0.52), Vector3(0.17, 0.14, 0.1), INK)
+		var brush := joint("candy_tail", Vector3(0, 0, -0.51), 0)
+		var tuft := taper(
+			b, brush, Vector3(0, 0.22, -0.31), Vector3(0.45, 0.5, 0.45), "f75376", 0.07
+		)
+		tuft.rotation.x = -0.85
+		for d in [-1, 1]:
+			eyes.append(
+				b.orb(muzzle, Vector3(d * 0.18, 0.08, 0.25), Vector3(0.08, 0.15, 0.05), INK)
+			)
+			var ear := joint("ear%d" % d, Vector3(d * 0.21, 0.2, 0), 1)
+			taper(b, ear, Vector3.UP * 0.14, Vector3(0.29, 0.23, 0.24), "bf2857", 0.0).rotation.z = (
+				-d * 0.28
+			)
+		for i in 4:
+			var paw := joint(
+				"paw%d" % i, Vector3(0.27 if i % 2 else -0.27, -0.17, 0.39 if i < 2 else -0.39), 0
+			)
+			taper(b, paw, Vector3.DOWN * 0.19, Vector3(0.27, 0.25, 0.27), "9e2049", 0.26)
+	else:
+		height = 1.29
+		taper(b, torso, Vector3.ZERO, Vector3(0.33, 0.47, 0.4), "523a99", 1.04)
+		b.orb(torso, Vector3(0, 0.16, 0.15), Vector3(0.67, 0.58, 0.43), MILK)
+		eyes.append(b.orb(torso, Vector3(0, 0.17, 0.35), Vector3(0.17, 0.16, 0.09), "23459d"))
+		for d in [-1, 1]:
+			var horn := taper(
+				b, torso, Vector3(d * 0.23, 0.55, 0), Vector3(0.25, 0.25, 0.2), "96f4ff", 0.01
+			)
+			horn.rotation.z = (-d * 0.4)
+			var wing := joint("wing%d" % d, Vector3(d * 0.23, 0.24, 0), 0)
+			var wrist := joint("wrist%d" % d, Vector3(d * 0.59, 0.08, 0), wing.bone_idx)
+			b.cube(wing, Vector3(d * 0.31, 0, 0), Vector3(0.68, 0.17, 0.46), "4786dd")
+			for j in 3:
+				var shard := taper(
+					b,
+					wrist,
+					Vector3(d * 0.16, -0.11 * j, -0.15 * j),
+					Vector3(0.29, 0.36, 0.25),
+					"a5edff",
+					0.0
+				)
+				shard.rotation.z = -d * (1.14 + j * 0.44)
+			var foot := joint("talon%d" % d, Vector3(0.12 * d, -0.41, 0), 0)
+			b.cube(foot, Vector3.ZERO, Vector3(0.11, 0.19, 0.19), "74cde7")
+
+
+func pose(id: int, axis: Vector3, value: float) -> void:
+	set_bone_pose_rotation(id, Quaternion(axis, value))
+
+
+func perform() -> void:
+	var beat := sin(phase)
+	var recoil := lean - 0.36 * swing
+	match key:
+		"C02":
+			pose(1, Vector3.UP, 0.26 * sin(phase * 0.67))
+			pose(2, Vector3.RIGHT, 0.2 * beat - lean * 2)
+			pose(3, Vector3.RIGHT, 0.15 * beat - 0.48 - absf(recoil) * 2)
+			pose(4, Vector3.RIGHT, 0.13 * beat + swing * 1.7)
+			for j in 2:
+				pose(5 + j, Vector3.RIGHT, (1 - j * 2) * sin(swing * TAU) * 0.65)
+		"S03":
+			pose(1, Vector3.RIGHT, 0.19 * sin(phase * 2) + lean * 2)
+			pose(2, Vector3.UP, sin(phase * 3) * 0.62)
+			for j in 2:
+				pose(3 + j, Vector3.BACK, (1 - j * 2) * (0.18 * beat + absf(recoil) * 2))
+			for j in 4:
+				pose(5 + j, Vector3.RIGHT, (1 if j in [0, 3] else -1) * sin(swing * TAU * 2) * 0.87)
+		"I04":
+			for j in 2:
+				var signum := j * 2 - 1
+				pose(1 + j * 3, Vector3.BACK, signum * (0.75 * sin(phase * 3) + recoil))
+				pose(2 + j * 3, Vector3.BACK, signum * (0.54 * sin(phase * 3 - 1) - swing))
+				pose(3 + j * 3, Vector3.RIGHT, beat * 0.3 + swing)

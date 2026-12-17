@@ -234,6 +234,8 @@ func render_frame(frame: Dictionary) -> void:
 		if not present.has(uid):
 			var gone: Node3D = figures[uid]
 			if not smoke and gone.has_meta("hp"):
+				if has_method("_on_departure"):
+					call("_on_departure", gone.position)
 				float_number(gone.position, -int(gone.get_meta("hp")))
 			figures.erase(uid)
 			if smoke:

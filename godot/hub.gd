@@ -140,7 +140,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   BETA 1.6", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   BETA 1.6.4", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
