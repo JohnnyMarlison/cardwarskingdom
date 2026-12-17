@@ -39,7 +39,13 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
-	scene.hub._found(0)
+	scene.hub._choose_realm()
+	await scene.get_tree().process_frame
+	await gesture(scene, scene.panel.offset + Vector2(508, 390))
+	await snapshot(scene, "setup")
+	await gesture(scene, scene.panel.offset + Vector2(1025, 580))
+	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 1400:
+		return false
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
 	var inspected := false
@@ -64,13 +70,13 @@ func run(scene) -> bool:
 			if not node.world.sentries.has(gate) or not node.report(gate).contains("Дозорный"):
 				return false
 	await snapshot(scene, "pass")
-	scene.hub._town()
+	await gesture(scene, scene.panel.offset + Vector2(1025, 392))
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
 	if scene.hub.trip.state.levels[0] != 1:
 		return false
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
-	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 600:
+	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 1100:
 		return false
 	for n in 10:
 		scene.hub._catalog(n)

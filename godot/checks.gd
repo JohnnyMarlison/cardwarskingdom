@@ -328,7 +328,7 @@ func roads(db: Dictionary) -> bool:
 	var trip := preload("res://journey.gd").new()
 	trip.file = ""
 	for q in 4:
-		trip.start(q)
+		trip.start(q, (q + 1) % 3, 7)
 		var s := trip.state
 		var recruit: String = s.army[0]
 		trip.station(recruit)
@@ -341,8 +341,17 @@ func roads(db: Dictionary) -> bool:
 			return false
 		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):
 			return false
-		trip.build()
-		trip.build()
+		if s.hero != (q + 1) % 3 or s.traits[s.start_relic] != 1:
+			return false
+		s.pos = trip.MID
+		trip.build((q + 2) % 4)
+		if s.gold != 900:
+			return false
+		trip.build(q)
+		trip.build(q)
+		if s.pos != trip.MID or s.gold != 700 or s.moves != 800:
+			return false
+		s.pos = trip.BASE[q]
 		if s.levels[q] != 1:
 			return false
 		trip.hire(2)
@@ -363,7 +372,7 @@ func roads(db: Dictionary) -> bool:
 		trip.select((s.hero + 1) % 3)
 		if not s.army.is_empty():
 			return false
-		trip.select(q % 3)
+		trip.select((q + 1) % 3)
 		if s.army.size() != 3:
 			return false
 	return true

@@ -1,5 +1,17 @@
+# gdlint: disable=max-public-methods
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
+const GIFTS = [
+	"500 золота",
+	"4 дерева",
+	"4 руды",
+	"2 ртути",
+	"2 серы",
+	"2 кристалла",
+	"2 самоцвета",
+	"Артефакт • +1"
+]
+
 const REALMS = ["Кукурузное государство", "Карамель", "Трясина", "Тёмная пустошь"]
 const SITES = [
 	"Замок",
@@ -52,8 +64,8 @@ func zone(i: int) -> int:
 	return 5
 
 
-func start(f: int) -> void:
-	var hero := f % 3
+func start(f: int, chosen: int = -1, gift: int = -1) -> void:
+	var hero := chosen if chosen in range(3) else f % 3
 	state = {
 		"home": f,
 		"seen": {},
@@ -83,6 +95,19 @@ func start(f: int) -> void:
 		"party": {hero: {}},
 		"pending": -1
 	}
+	if gift == 0:
+		state.gold += 500
+	elif gift == 1:
+		state.wood += 4
+	elif gift == 2:
+		state.ore += 4
+	elif gift in range(3, 7):
+		state.rare[gift - 3] += 2
+	elif gift == 7:
+		var relic := randi_range(0, 3)
+		state.traits[relic] += 1
+		state.start_relic = relic
+		state.start_owner = hero
 	for i in 4:
 		state.sites[BASE[i]] = 0
 		state.sites[GATE[i]] = 4
@@ -233,9 +258,13 @@ func rest() -> void:
 	save()
 
 
-func build() -> void:
-	var q := town()
-	if q < 0 or state.levels[q] >= 3:
+func owns(q: int) -> bool:
+	return q >= 0 and q < state.towns.size() and state.towns[q] in state.taken
+
+
+func build(target: int = -1) -> void:
+	var q := town() if target == -1 else target
+	if not owns(q) or pending >= 0 or state.levels[q] >= 3:
 		return
 	if state.built.get(q, 0) == state.day:
 		note = "В этом замке сегодня уже строили."

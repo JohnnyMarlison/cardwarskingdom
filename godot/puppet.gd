@@ -207,7 +207,7 @@ func _physics_process(dt: float) -> void:
 	if blink < 0:
 		blink = 2.8 + 0.8 * sin(phase)
 	for eye in eyes:
-		eye.scale.y = 0.025 if blink < 0.1 else 0.16
+		eye.scale.y = lerpf(.025, .16, smoothstep(0., .065, absf(blink - .065)))
 	# Damped angular spring: recoil and secondary motion, never moves the lane root.
 	velocity += dt * ((swing * 0.36 - lean) * 128.0 / mass - velocity * 13.0 / sqrt(mass))
 	lean += velocity * dt
@@ -231,15 +231,19 @@ func _physics_process(dt: float) -> void:
 		var flap := (
 			sin(phase * 2.7) * 0.64
 			if key == "I04" and not expedition
-			else sin(phase) * 0.13 + swing * 0.9
+			else sin(phase) * 0.13 + sin(PI * swing) * 0.9
 		)
 		set_bone_pose_rotation(3 + i, Quaternion(Vector3.BACK, (1 - 2 * i) * flap))
 	if expedition and key == "C06":
-		pose(4, Vector3.RIGHT, -.08 + .045 * sin(phase - .4) + swing * 1.24)
+		pose(4, Vector3.RIGHT, -.08 + .045 * sin(phase - .4) + sin(PI * swing) * 1.24)
 	if expedition and key == "C03":
 		pose(2, Vector3.UP, .08 * sin(phase * 1.6))
 	for i in range(5, get_bone_count()):
-		var step := sin(swing * TAU * 2) * 0.92 if i in [5, 8] else -sin(swing * TAU * 2) * 0.92
+		var step := (
+			sin(swing * TAU * 2) * sin(PI * swing) * 0.92
+			if i in [5, 8]
+			else -sin(swing * TAU * 2) * sin(PI * swing) * 0.92
+		)
 		set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, step))
 
 
@@ -485,7 +489,7 @@ func perform() -> void:
 			pose(1, Vector3.UP, 0.29 * sin(phase * 0.52))
 			pose(2, Vector3.RIGHT, 0.11 * sin(phase - 0.45) - recoil)
 			pose(3, Vector3.RIGHT, 0.26 * beat - 0.7 * swing)
-			pose(4, Vector3.RIGHT, 0.12 * sin(phase + 0.3) + swing * 1.24)
+			pose(4, Vector3.RIGHT, 0.12 * sin(phase + 0.3) + sin(PI * swing) * 1.24)
 		"C02":
 			pose(1, Vector3.UP, 0.26 * sin(phase * 0.67))
 			pose(2, Vector3.RIGHT, 0.2 * beat - lean * 2)

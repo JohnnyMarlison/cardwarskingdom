@@ -196,7 +196,16 @@ func render_frame(frame: Dictionary) -> void:
 			tags.append("отдых")
 		stats.text = "%d АТК   %d HP" % [unit.atk, unit.hp] + "\n" + " · ".join(tags)
 		var pos := point(int(unit.lane), int(unit.side))
-		root.position = pos
+		if not root.has_meta("slot"):
+			root.position = pos
+		elif root.get_meta("slot") != pos:
+			var old: Tween = root.get_meta("slide", null)
+			if old and old.is_valid():
+				old.kill()
+			var slide := root.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			slide.tween_property(root, "position", pos, .24)
+			root.set_meta("slide", slide)
+		root.set_meta("slot", pos)
 		if (
 			not smoke
 			and frame.action in ["drag", "attack", "flip"]
@@ -232,7 +241,7 @@ func render_frame(frame: Dictionary) -> void:
 		if not smoke and root.get_meta("hp", unit.hp) > unit.hp:
 			float_number(pos, int(unit.hp - root.get_meta("hp")))
 			rig.velocity -= 3.0 / rig.mass
-			var hit := root.create_tween()
+			var hit := root.create_tween().set_trans(Tween.TRANS_SINE)
 			hit.tween_property(root.get_node("Body"), "rotation:z", 0.14, 0.15)
 			hit.tween_property(root.get_node("Body"), "rotation:z", 0, 0.23)
 		if not smoke and root.get_meta("hp", unit.hp) < unit.hp:
