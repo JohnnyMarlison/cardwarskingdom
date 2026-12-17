@@ -161,7 +161,9 @@ static func magic_for(key: String, c: Dictionary) -> int:
 
 func _spawn(p: int, key: String, lane: int) -> void:
 	var c: Dictionary = data.cards[key]
-	var hp := int(c.hp) + 2 * int(chapter == 2 and p == 1)
+	var hp := int(c.hp)
+	if p == 1:
+		hp += [0, 0, 2, 3, 0, 0, 0, 0][chapter]
 	serial += 1
 	sides[p].row[lane] = {
 		"side": p,
@@ -264,7 +266,7 @@ func _begin() -> void:
 	if active == 0:
 		rush = specialty != "" and turn % 2 == 0
 	else:
-		var period := int(data.balance[chapter][2])
+		var period := int([0, 0, 0, 2, 1, 4, 4, 2][chapter])
 		rush = period > 0 and turn % period == 0
 		if chapter == 7:
 			var next := 1 + int(turn >= 4) + int(turn >= 7)
@@ -278,6 +280,7 @@ func _begin() -> void:
 				for ally in units(active):
 					if ally.suit == "C":
 						ally.temp = 1
+						break
 			var targets := units(0)
 			if chapter == 4 and targets.size():
 				targets[rng.randi_range(0, targets.size() - 1)].ice = true
@@ -479,7 +482,7 @@ func _activate(u: Dictionary, lane: int) -> bool:
 		"C06":
 			for ally in units(active):
 				if ally.suit == "C":
-					_buff(ally, 2)
+					_buff(ally, 1)
 		"B05", "I01":
 			var target = sides[1 - active].row[lane]
 			if not target:
@@ -634,7 +637,7 @@ func bot() -> void:
 					continue
 			if act("play", i, j):
 				return
-	if active and chapter >= 6:
+	if active and chapter >= 6 and turn % 3 == 0:
 		for j in 4:
 			if a.row[j] and a.row[j].key == "C06" and act("flip", j, j):
 				return

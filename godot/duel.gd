@@ -99,13 +99,14 @@ func _ready() -> void:
 		if card.hp:
 			card.hp = 7 + 2 * int(card.hp)
 			card.atk = maxi(2, int(card.atk))
+	board_content.cards.C06.text = "Приём: +1 ATК всем кукурузным"
 	board_content.cards.C05.text = "Страж • щит при призыве"
 	board_content.cards.I03.text = "Броня 1 против обычных атак"
 	board_content.cards.C03.text = "Приём: снять щит и нанести 2 урона"
 	board_content.cards.B04.text = "Рывок"
 	board_content.cards.I02.text = "Дальний удар • без ответа"
 	board_content.cards.B03.text = "Лечится на 2 при нанесении урона"
-	board_content.stages[3][1] = "Враги лечатся на 1 при ударе"
+	board_content.stages[3][1] = "Болото: +3 HP и лечение 1 при ударе"
 	var effects := {
 		"SP01": "%s урона цели",
 		"SP05": "%s урона и яд",
