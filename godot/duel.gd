@@ -16,6 +16,10 @@ const LESSON = [
 var hub := preload("res://hub.gd").new()
 var model: Save
 var checking := false
+var orbit_start := Vector2.ZERO
+var orbit_base := Vector2.ZERO
+var orbiting := false
+var rotated := false
 var showcase := false
 var path_arrow := preload("res://aim_path.gd").new()
 var practice := false
@@ -246,6 +250,10 @@ func start_match(chapter: int, training: bool) -> void:
 		item.free()
 	banner.hide()
 	reserve_page = 0
+	orbiting = false
+	angle = 0
+	tilt = 12
+	aim()
 	showcase = chapter == -1
 	if showcase:
 		chapter = 0
@@ -421,7 +429,7 @@ func refresh() -> void:
 		btn.disabled = locked() or game.turn == 0
 	hero_button.disabled = hero_button.disabled or game.skill_used
 	refresh_hand()
-	hint.text = "Боец → враг: атака. Удар даёт карту. ПКМ — отмена. СКМ — осмотр."
+	hint.text = "Боец → враг: атака. Удар даёт карту. ПКМ — отмена. СКМ — осмотр / вращение."
 	if game.turn == 0:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
 	if game.active == 1:
@@ -429,7 +437,7 @@ func refresh() -> void:
 	if practice and lesson < LESSON.size():
 		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
 	if showcase:
-		hint.text = "Без сохранения • Выберите любого врага • R — заново"
+		hint.text = "СКМ: клик — осмотр, тянуть — вращение • R — заново"
 		if game.winner != -1:
 			hud.text = "Победа!" if game.winner == 0 else "Поражение"
 			hint.text = "R — повторить   •   Esc — в меню"
@@ -552,16 +560,26 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if hub.visible:
 		return
-	if (
-		event is InputEventMouseButton
-		and event.pressed
-		and event.button_index == MOUSE_BUTTON_MIDDLE
-		and not locked()
-		and not dragging
-	):
-		var spot := cell(event.position)
-		if spot.x >= 0 and game.sides[spot.y].row[spot.x]:
-			hub.examine(self, game.sides[spot.y].row[spot.x])
+	if event is InputEventMouseMotion and orbiting:
+		var shift: Vector2 = event.position - orbit_start
+		rotated = rotated or shift.length() > 6
+		if rotated:
+			angle = wrapf(orbit_base.x - shift.x * 0.006, -PI, PI)
+			tilt = clampf(orbit_base.y + shift.y * 0.025, 10, 15)
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+		if event.pressed:
+			orbiting = not dragging
+			orbit_start = event.position
+			orbit_base = Vector2(angle, tilt)
+			rotated = false
+		else:
+			var inspect := orbiting and not rotated and not locked()
+			orbiting = false
+			if inspect:
+				var spot := cell(event.position)
+				if spot.x >= 0 and game.sides[spot.y].row[spot.x]:
+					hub.examine(self, game.sides[spot.y].row[spot.x])
 		return
 	if (
 		event is InputEventMouseButton
@@ -618,7 +636,7 @@ func _process(delta: float) -> void:
 		return
 	var old_view := camera.global_transform
 	tilt = clampf(tilt + Input.get_axis("ui_down", "ui_up") * delta * 6, 10, 15)
-	angle = clampf(angle + Input.get_axis("ui_left", "ui_right") * delta, -0.23, 0.23)
+	angle = wrapf(angle + Input.get_axis("ui_left", "ui_right") * delta, -PI, PI)
 	aim()
 	if camera.global_transform != old_view:
 		badges.sync(self, badges.roster)
@@ -679,6 +697,16 @@ func check_models() -> bool:
 			var ok: bool = (
 				actor.basis.z.dot(forward) > 0 and rig.get_bone_count() >= 7 and rig.key == key
 			)
+			var attached := 0
+			for part in rig.find_children("*", "MeshInstance3D", true, false):
+				if part.has_meta("joint_contour"):
+					attached += 1
+					ok = (
+						ok
+						and part.get_parent() is BoneAttachment3D
+						and part.position.length() < 0.4
+					)
+			ok = ok and attached == {"C02": 2, "S03": 4, "I04": 2, "B05": 2}.get(key, 0)
 			rig.velocity = -4.5 / rig.mass
 			for tick in 120:
 				rig._physics_process(1.0 / 60.0)

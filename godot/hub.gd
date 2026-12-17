@@ -120,16 +120,15 @@ func reset(title: String, back: Callable = Callable()) -> void:
 	message = _label("", 48, 664, 1185, 17, MINT)
 	var p := model.p
 	if not p.is_empty():
-		_label(
-			(
-				"%s  •  Ур. %d     %d золота    %d мат.    %d эха"
-				% [db.heroes[p.hero], 1 + int(p.xp / 100), p.gold, p.mat, p.echo]
-			),
-			707,
-			36,
-			550,
-			18
-		)
+		_label(db.heroes[p.hero], 706, 36, 106, 18)
+		var icons := preload("res://wallet.gd").new()
+		icons.position = Vector2(815, 36)
+		screen.add_child(icons)
+		var amounts := [1 + int(p.xp / 100), p.gold, p.mat, p.echo]
+		for i in 4:
+			var x := 849 + 107 * i
+			_label(["Уровень", "Золото", "Материал", "Эхо"][i], x, 23, 78, 14, GOLD)
+			_label(str(amounts[i]), x, 43, 78, 17)
 	if model.dirty:
 		_btn("Запись не удалась • повторить", 915, 656, 320, _retry, true)
 
@@ -142,7 +141,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   BETA 1.6.10", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.7 RC5", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -751,6 +750,8 @@ func _pool(key: String, next: int, magic: int) -> void:
 		tile.configure(id, card, Color(SUITS[db.factions[id]]), 0)
 		tile.pivot_offset = Vector2.ZERO
 		tile.scale = Vector2.ONE * 0.73
+		tile.mouse_entered.disconnect(tile.lift.bind(true))
+		tile.mouse_exited.disconnect(tile.lift.bind(false))
 		tile.position = Vector2(x, 526)
 		screen.add_child(tile)
 	message.text = "Удар по существу даёт следующую карту. После пятой цикл начинается заново."

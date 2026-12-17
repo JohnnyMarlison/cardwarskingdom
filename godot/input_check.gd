@@ -3,11 +3,18 @@ extends RefCounted
 
 
 ## Feed normal viewport input, not direct state changes. Run in an isolated profile.
-func gesture(scene, pos: Vector2, target: Vector2 = Vector2.ZERO) -> void:
+func gesture(
+	scene, pos: Vector2, target: Vector2 = Vector2.ZERO, button := MOUSE_BUTTON_LEFT
+) -> void:
 	var viewport: Viewport = scene.get_viewport()
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
-		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.button_index = button
+		if not pressed and button == MOUSE_BUTTON_MIDDLE and target != Vector2.ZERO:
+			var motion := InputEventMouseMotion.new()
+			motion.position = target
+			viewport.push_input(motion, true)
+			await scene.get_tree().process_frame
 		ev.pressed = pressed
 		ev.position = pos if pressed or target == Vector2.ZERO else target
 		ev.global_position = ev.position
@@ -47,7 +54,22 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(640, 601), from_px)
 	if scene.game.sides[0].row[0].land != 0:
 		return false
-	scene.hub.examine(scene, scene.game.sides[0].row[0])
+	var moved := from_px + Vector2(290, 0)
+	await gesture(scene, from_px, moved, MOUSE_BUTTON_MIDDLE)
+	if scene.hub.visible or absf(scene.angle) < 1:
+		return false
+	await snapshot(scene, "orbit")
+	await gesture(scene, moved, from_px, MOUSE_BUTTON_MIDDLE)
+	for lane in [2, 1, 3, 0]:
+		var position: Vector2 = scene.camera.unproject_position(
+			scene.point(lane, 0) + Vector3.UP * 0.3
+		)
+		await gesture(scene, position, Vector2.ZERO, MOUSE_BUTTON_MIDDLE)
+		if not scene.hub.visible:
+			return false
+		if lane != 0:
+			await snapshot(scene, "rig%d" % lane)
+			await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	await snapshot(scene, "equipped")
 	await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	if scene.hub.visible:

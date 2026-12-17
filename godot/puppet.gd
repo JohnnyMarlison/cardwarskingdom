@@ -266,9 +266,9 @@ func featured(b) -> void:
 		for d in [-1, 1]:
 			eyes.append(b.cube(helm, Vector3(d * 0.13, 0, 0.39), Vector3(0.06, 0.14, 0.03), MILK))
 			var arm := joint("pauldron%d" % d, Vector3(d * 0.45, 0.18, 0), 0)
-			flexible(
+			attach(
 				b,
-				arm.bone_idx,
+				arm,
 				Contour.skin(
 					"gauntlet",
 					[
@@ -352,9 +352,9 @@ func featured(b) -> void:
 			var paw := joint(
 				"paw%d" % i, Vector3(0.27 if i % 2 else -0.27, -0.17, 0.39 if i < 2 else -0.39), 0
 			)
-			flexible(
+			attach(
 				b,
-				paw.bone_idx,
+				paw,
 				Contour.skin(
 					"paw",
 					[
@@ -397,9 +397,9 @@ func featured(b) -> void:
 			horn.rotation.z = (-d * 0.4)
 			var wing := joint("wing%d" % d, Vector3(d * 0.23, 0.24, 0), 0)
 			var wrist := joint("wrist%d" % d, Vector3(d * 0.59, 0.08, 0), wing.bone_idx)
-			flexible(
+			attach(
 				b,
-				wing.bone_idx,
+				wing,
 				Contour.skin(
 					"fin%d" % d,
 					[
@@ -462,26 +462,15 @@ func perform() -> void:
 				pose(3 + j * 3, Vector3.RIGHT, beat * 0.3 + swing)
 
 
-# Blend the root of each flexible part into its parent in skeleton rest space.
-func flexible(b, bone: int, mesh: ArrayMesh, color: String, axis: Vector3) -> void:
-	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var bones := PackedInt32Array()
-	var weights := PackedFloat32Array()
-	var rest := get_bone_global_rest(bone)
-	for i in vertices.size():
-		var t := smoothstep(-0.11, 0.29, vertices[i].dot(axis))
-		bones.append_array(PackedInt32Array([get_bone_parent(bone), bone, 0, 0]))
-		weights.append_array(PackedFloat32Array([1 - t, t, 0, 0]))
-		vertices[i] = rest * vertices[i]
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_BONES] = bones
-	arrays[Mesh.ARRAY_WEIGHTS] = weights
-	var skin_mesh := ArrayMesh.new()
-	skin_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var part: MeshInstance3D = b.shape(self, skin_mesh, Vector3.ZERO, Vector3.ONE, color)
-	part.skeleton = NodePath("..")
-	part.skin = create_skin_from_rest_transforms()
+# Keep local contours on their joint even if the renderer skips skinning.
+func attach(b, pivot: BoneAttachment3D, mesh: ArrayMesh, color: String, axis: Vector3) -> void:
+	var offset := Vector3.ZERO
+	var size := Vector3.ONE
+	if axis.x != 0:
+		offset = axis * 0.29
+		size.x = 0.61
+	var part: MeshInstance3D = b.shape(pivot, mesh, offset, size, color)
+	part.set_meta("joint_contour", true)
 
 
 func shaman(b, body) -> void:
@@ -513,9 +502,9 @@ func shaman(b, body) -> void:
 		b.orb(face, Vector3(d * 0.27, 0.14, 0.25), Vector3.ONE * 0.29, MILK)
 		eyes.append(b.orb(face, Vector3(d * 0.27, 0.14, 0.38), Vector3(0.1, 0.16, 0.06), INK))
 		var sleeve := joint("sleeve%d" % d, Vector3(d * 0.43, 0.2, 0), 0)
-		flexible(
+		attach(
 			b,
-			sleeve.bone_idx,
+			sleeve,
 			Contour.skin(
 				"sleeve",
 				[
