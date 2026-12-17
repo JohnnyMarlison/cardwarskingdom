@@ -1,79 +1,58 @@
 extends Control
-const COLORS = ["d4ac50", "da8498", "649d76", "75afcb"]
-const POINTS = [
-	Vector2(83, 66),
-	Vector2(250, 56),
-	Vector2(75, 196),
-	Vector2(223, 160),
-	Vector2(311, 202),
-	Vector2(372, 238)
-]
+signal travel(id: int)
+const COLORS = ["b76a53", "7aab59", "5979ae", "b69a69", "d6ad54", "233744"]
 var trip
+var path: Array = []
 
 
-func point(id: int) -> Vector2:
-	if id == 24:
-		return Vector2(438, 293)
-	var p: Vector2 = POINTS[id % 6]
-	var q := floori(id / 6.0)
-	return Vector2(876 - p.x if q % 2 else p.x, 586 - p.y if q >= 2 else p.y)
+func _gui_input(event: InputEvent) -> void:
+	var p := Vector2i(get_local_mouse_position() / 30)
+	var id := p.x + p.y * 29
+	if event is InputEventMouseMotion:
+		path = trip.route(trip.state.pos, id)
+		tooltip_text = trip.SITES[trip.state.sites[id]] if id in trip.state.sites else ""
+		queue_redraw()
+	elif (
+		event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	):
+		travel.emit(id)
 
 
 func _draw() -> void:
-	var ink := Color("282339")
-	for q in 4:
-		var origin := Vector2(q % 2 * 438, floori(q / 2.0) * 293)
-		var hue := Color(COLORS[q])
-		draw_rect(Rect2(origin + Vector2.ONE * 3, Vector2(432, 287)), hue.darkened(.25))
-		for i in 55:
-			var p := origin + Vector2(25 + (i * 103) % 388, 26 + (i * 67) % 243)
-			draw_circle(p, 13, hue.darkened(.32))
-			draw_colored_polygon(
-				PackedVector2Array([p + Vector2(-9, 4), p + Vector2(0, -17), p + Vector2(10, 4)]),
-				hue
-			)
-		for edge in trip.ROADS:
-			var a := point(q * 6 + edge[0])
-			var b := point(24 if edge[1] == 24 else q * 6 + edge[1])
-			draw_line(a, b, ink, 12, true)
-			draw_line(a, b, Color("ffe1a2"), 7, true)
-	for i in 25:
-		var p := point(i)
-		draw_circle(p, 31, ink)
-		draw_circle(
-			p,
-			27,
-			Color(
-				(
-					"ffe98b"
-					if i in trip.neighbors(trip.state.pos)
-					else "f7d2ad" if i in trip.state.taken else "bdaab1"
-				)
-			)
-		)
-		if i % 6 == 0:
-			for n in [-1, 0, 1]:
-				var base := p + Vector2(14 * n, 0)
-				draw_rect(Rect2(base + Vector2(-7, -9), Vector2(14, 26)), Color("fff7cf"))
-				draw_colored_polygon(
-					PackedVector2Array(
-						[
-							base + Vector2(-9, -8),
-							base + Vector2(0, -25 + abs(n) * 7),
-							base + Vector2(9, -8)
-						]
-					),
-					Color("c23d42")
-				)
-			draw_rect(Rect2(p + Vector2(-4, 6), Vector2(8, 11)), ink)
-		else:
+	var s: Dictionary = trip.state
+	for i in 551:
+		var p := Vector2(trip.cell(i)) * 30
+		var hue := Color(COLORS[trip.zone(i)])
+		if i in trip.GATE:
+			hue = Color("af8355")
+		draw_rect(Rect2(p, Vector2.ONE * 29), hue.darkened((i * 37 % 13) * .008))
+		if i in path:
+			draw_circle(p + Vector2.ONE * 15, 4, Color.WHITE)
+		if i in s.sites and (i not in s.taken or s.sites[i] < 3):
+			draw_circle(p + Vector2.ONE * 15, 14, Color("222438"))
 			draw_string(
-				preload("res://lettering.gd").face(true),
-				p + Vector2(-25, 8),
-				["", "Л", "Р", "О", "!", "А"][i % 6],
+				preload("res://lettering.gd").face(),
+				p + Vector2(0, 22),
+				["З", "Л", "Р", "О", "!", "А", "$"][s.sites[i]],
 				HORIZONTAL_ALIGNMENT_CENTER,
-				50,
-				23,
-				ink
+				30,
+				19,
+				Color("fff1b8")
 			)
-	draw_arc(point(trip.state.pos), 34, 0, TAU, 64, Color("69ffda"), 5, true)
+			if i in s.guards:
+				draw_circle(p + Vector2(25, 5), 5, Color("ff4a35"))
+		if i == s.pos or i == s.bot:
+			draw_arc(
+				p + Vector2.ONE * 15,
+				13,
+				0,
+				TAU,
+				32,
+				Color("ff3845" if i == s.bot else "5affed"),
+				4,
+				true
+			)
+			draw_colored_polygon(
+				PackedVector2Array([p + Vector2(8, 4), p + Vector2(24, 10), p + Vector2(8, 16)]),
+				Color.RED if i == s.bot else Color.CYAN
+			)

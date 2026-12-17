@@ -876,7 +876,9 @@ func preview(key: String, info: Dictionary) -> void:
 
 
 func _expedition() -> void:
-	if trip.state.is_empty():
+	if trip.pending >= 0:
+		begin(-2, false)
+	elif trip.state.is_empty():
 		_choose_realm()
 	else:
 		_world()
@@ -912,19 +914,20 @@ func _world() -> void:
 	map.trip = trip
 	map.position = Vector2(14, 77)
 	screen.add_child(map)
-	for i in 25:
-		var site := Button.new()
-		site.flat = true
-		site.position = map.position + map.point(i) - Vector2.ONE * 29
-		site.size = Vector2.ONE * 58
-		site.tooltip_text = (
-			"Сокровищница" if i == 24 else trip.REALMS[floori(i / 6.0)] + " • " + trip.SITES[i % 6]
+	map.size = Vector2(870, 570)
+	map.travel.connect(func(id: int): _travel(trip.move.bind(id)))
+	for h in 3:
+		_btn(
+			db.heroes[h] + (" • 300" if h not in s.party else ""),
+			690 + h * 185,
+			25,
+			178,
+			_travel.bind(trip.select.bind(h)),
+			h == s.hero
 		)
-		site.pressed.connect(_travel.bind(trip.move.bind(i)))
-		screen.add_child(site)
 	_box(900, 78, 365, 581, Color("19394a"))
 	_label(
-		"День %d   •   Ходы %d/4   •   Замки %d/4" % [s.day, s.moves, trip.castles()],
+		"День %d   •   Ход %d   •   Неделя %d" % [s.day, s.moves, trip.week()],
 		918,
 		92,
 		340,
@@ -935,8 +938,8 @@ func _world() -> void:
 	_label("Атака %d    Защита %d    Чары %d    Знание %d" % s.traits, 918, 164, 339, 15, MINT)
 	for i in s.army.size():
 		_miniature(s.army[i], Vector2(916 + 66 * i, 205), 0.47)
-	if s.pos != 24 and s.pos % 6 == 0:
-		var q := floori(s.pos / 6.0)
+	if s.pos in trip.BASE:
+		var q := trip.BASE.find(s.pos)
 		var level: int = s.levels[q]
 		_label(trip.REALMS[q] + "   •   Замок %d/3" % level, 920, 302, 310, 21, GOLD)
 		if level < 3:
@@ -960,7 +963,10 @@ func _world() -> void:
 			hire.disabled = key in s.army or s.army.size() >= 5 or s.gold < 150
 	else:
 		var info := _label(
-			"Л — лесопилка     Р — рудник\nО — обсерватория    ! — охрана\nА — артефакт\n\nВаши артефакты:",
+			(
+				"З — замок   $ — золото\nЛ — лесопилка     Р — рудник\n"
+				+ "О — обсерватория    ! — охрана\nА — артефакт\n\nВаши артефакты:"
+			),
 			918,
 			308,
 			334,
@@ -968,12 +974,14 @@ func _world() -> void:
 		)
 		info.size.y = 150
 		for q in 4:
-			if 6 * q + 5 in s.taken:
-				_label(trip.RELICS[q], 920, 442 + q * 24, 315, 17, GOLD)
+			for id in s.taken:
+				if s.sites[id] == 5 and s.loot[id] == q:
+					_label(trip.RELICS[q], 920, 450 + q * 23, 315, 16, GOLD)
+					break
 	_btn("Завершить день", 914, 551, 337, _travel.bind(trip.rest), true)
 	_btn("Новое путешествие", 914, 603, 337, _choose_realm)
 	message.text = (
-		"Победа! Все четыре замка ваши."
-		if trip.castles() == 4
-		else trip.note + "   •   Нажмите на соседнюю золотую точку."
+		"Победа! Соперник повержен."
+		if s.bot < 0
+		else trip.note + " • Таверна: выберите героя вверху в замке. Красная метка — охрана."
 	)

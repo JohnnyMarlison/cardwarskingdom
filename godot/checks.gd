@@ -329,31 +329,30 @@ func roads(db: Dictionary) -> bool:
 	trip.file = ""
 	for q in 4:
 		trip.start(q)
-		var base := 6 * q
-		trip.move(base + 1)
-		trip.move(base)
-		trip.move(base + 2)
-		trip.move(base)
-		trip.rest()
-		for i in 3:
-			trip.build()
-			trip.hire(i + 2)
-		if trip.state.army.size() != 5:
+		var s := trip.state
+		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):
 			return false
-		for step in [1, 3, 4]:
-			trip.move(base + step)
-		if trip.pending != base + 4:
+		trip.build()
+		trip.build()
+		if s.levels[q] != 1:
 			return false
+		trip.hire(2)
+		trip.pending = trip.GATE[q]
 		var battle = trip.encounter(db)
-		if battle.sides[0].roster.size() != 5 or battle.sides[1].roster.size() != 3:
+		if battle.sides[0].roster.size() != 3:
 			return false
-		trip.resolve(true)
-		trip.move(base + 5)
-		trip.rest()
-		trip.move(24)
-		if trip.pending != 24:
+		trip.resolve(false, [trip.ARMY[q][2]])
+		trip.hire(2)
+		if s.army.size() != 2:
 			return false
-		trip.resolve(true)
-		if trip.state.pos != 24 or trip.state.traits[q] < 2:
+		s.day = 8
+		trip.hire(2)
+		if s.army.size() != 3:
+			return false
+		trip.select((s.hero + 1) % 3)
+		if not s.army.is_empty():
+			return false
+		trip.select(q % 3)
+		if s.army.size() != 3:
 			return false
 	return true
