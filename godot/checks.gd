@@ -1,5 +1,6 @@
 # gdlint: disable=max-returns
 extends RefCounted
+const Audit = preload("res://effect_audit.gd")
 const Rules = preload("res://battle.gd")
 const Save = preload("res://campaign.gd")
 
@@ -210,6 +211,9 @@ func targeting(db: Dictionary) -> bool:
 
 
 func cycles(db: Dictionary) -> bool:
+	for side in 2:
+		if not Audit.new().carriers(db, side):
+			return false
 	for k in db.cards:
 		if not db.cards[k].hp:
 			continue
@@ -428,7 +432,7 @@ func valid_cross(trip) -> bool:
 
 
 func books(db: Dictionary) -> bool:
-	if not preload("res://effect_audit.gd").new().run(db):
+	if not Audit.new().run(db):
 		return false
 	for key in Rules.Book.BOOK.keys() + Rules.Book.FRONTIER.keys():
 		if not preload("res://paintings.gd").card_face(key, db.cards[key]):

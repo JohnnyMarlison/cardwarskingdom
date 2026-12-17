@@ -196,6 +196,106 @@ func boundaries(db: Dictionary, p: int) -> bool:
 	return true
 
 
+# Exercise the actual attack -> reward -> wrap path, including repeated slots.
+func carriers(db: Dictionary, p: int) -> bool:
+	for key in Rules.POOLS:
+		var g := fixture(db, p, "SP01")
+		var a: Dictionary = g.sides[p]
+		a.hand.clear()
+		g._spawn(p, key, 0)
+		var x: Dictionary = a.row[0]
+		x.tired = false
+		var y: Dictionary = g.sides[1 - p].row[1]
+		y.hp = 500
+		var pool: Array = db.cards[key].get("book", Rules.POOLS[key])
+		for i in 6:
+			a.energy = 10
+			if not g.act("attack", 0, 1):
+				return false
+			if (
+				a.hand[i] != pool[i % 5]
+				or a.origins[i].uid != x.uid
+				or a.energy != 10 - x.attack_cost
+			):
+				return false
+	return true
+
+
+func triggers(db: Dictionary, p: int) -> bool:
+	var g := fixture(db, p, "L03")
+	var x: Dictionary = g.sides[p].row[0]
+	var y: Dictionary = g.sides[1 - p].row[0]
+	x.suit = "B"
+	x.tired = false
+	y.shield = true
+	if not g.act("play") or not g.act("attack") or x.hp != 10 or y.shield:
+		return false
+	if not g.act("attack") or x.hp != 11:
+		return false
+	g = fixture(db, p, "L04")
+	x = g.sides[p].row[0]
+	y = g.sides[1 - p].row[0]
+	x.suit = "I"
+	if not g.act("play"):
+		return false
+	var oracle := RandomNumberGenerator.new()
+	oracle.state = g.rng.state
+	for i in 64:
+		y.hp = 40
+		y.ice = false
+		g.strike(x)
+		if y.ice != (oracle.randf() < .1):
+			return false
+	g = fixture(db, p, "Ghost Thief")
+	x = g.sides[p].row[0]
+	if not g.act("play"):
+		return false
+	for i in 5:
+		g.act("end")
+		g.act("end")
+		if x.hp != mini(14, 11 + i):
+			return false
+	g = fixture(db, p, "Infant Scholar")
+	x = g.sides[p].row[0]
+	if not g.act("play"):
+		return false
+	g._hit(x, 3)
+	if x.hp != 7:
+		return false
+	g._hit(x, 3, true)
+	if x.hp != 5:
+		return false
+	g = fixture(db, p, "Maize Arrow")
+	x = g.sides[p].row[0]
+	y = g.sides[1 - p].row[0]
+	x.tired = false
+	y.armor = 3
+	y.key = "I03"
+	if not g.act("play") or not g.act("attack") or y.hp != 36:
+		return false
+	g = fixture(db, p, "Blue Comet")
+	y = g.sides[1 - p].row[0]
+	y.shield = true
+	if not g.act("play") or y.hp != 36 or y.shield:
+		return false
+	g = fixture(db, p, "Portal To Nowhere")
+	if not g.act("play") or not g.sides[p].hand.is_empty():
+		return false
+	g.act("end")
+	if not g.act("attack") or g.sides[1 - p].row[0].hp != 36:
+		return false
+	g = fixture(db, p, "SP05")
+	y = g.sides[1 - p].row[0]
+	if not g.act("play"):
+		return false
+	for i in 4:
+		g.act("end")
+		if y.hp != maxi(34, 36 - i):
+			return false
+		g.act("end")
+	return true
+
+
 func run(db: Dictionary) -> bool:
 	for k in db.cards:
 		if not db.cards[k].hp and k not in EXPECT:
@@ -205,7 +305,8 @@ func run(db: Dictionary) -> bool:
 			if not verify(db, p, k):
 				push_error("Effect audit failed: %s side %d" % [k, p])
 				return false
-		if not boundaries(db, p):
+		if not boundaries(db, p) or not triggers(db, p) or not carriers(db, p):
+			push_error("Trigger/threshold/carrier audit failed side %d" % p)
 			return false
 	print("EFFECTS_OK ", EXPECT.size(), " x 2")
 	return true

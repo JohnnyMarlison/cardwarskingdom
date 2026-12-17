@@ -329,9 +329,9 @@ func strike(u: Dictionary, safe: bool = false, lane: int = -1) -> void:
 		damage = before - maxi(0, target.hp)
 		if not safe and u.key != "I02" and target.key == "S01" and target.hp > 0 and not target.ice:
 			_hit(u, 1)
-		if not safe and target.hp > 0 and target.get("counter", 0):
+		if not safe and u.key != "I02" and target.hp > 0 and target.get("counter", 0):
 			_hit(u, power(target))
-		if not safe and target.hp > 0 and target.get("reflect", 0):
+		if not safe and u.key != "I02" and target.hp > 0 and target.get("reflect", 0):
 			_hit(u, Book.magic(target), true)
 		if u.key == "B01" or u.get("toxic", 0):
 			target.poison = 3
