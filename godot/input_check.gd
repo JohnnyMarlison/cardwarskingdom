@@ -107,9 +107,10 @@ func run(scene) -> bool:
 	if scene.hub.visible or not scene.practice:
 		return false
 	var ally: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
+	await gesture(scene, scene.panel.offset + Vector2(60, 100), ally)
+	ally = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var enemy: Vector2 = scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
-	await gesture(scene, scene.panel.offset + Vector2(60, 100), ally)
 	await snapshot(scene, "duel")
 	await gesture(scene, ally, enemy)
 	await gesture(scene, scene.panel.offset + Vector2(694, 607), ally)

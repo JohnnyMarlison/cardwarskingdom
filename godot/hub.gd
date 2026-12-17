@@ -141,7 +141,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.7 RC9", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.7 RC10", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -264,7 +264,7 @@ func campaign(page: int = -1) -> void:
 		poster.hue = Color(colors[i])
 		poster.current = i == p.stage
 		poster.sealed = i > p.stage
-		poster.portrait = Art.find(["H2", "C04", "S04", "B04", "I05", "S01", "C06", "H1"][i])
+		poster.portrait = Art.find(["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][i])
 		poster.position = Vector2(x, 122)
 		poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		screen.add_child(poster)
@@ -671,11 +671,7 @@ func versus(i: int) -> void:
 		_label(who, x + 12, 141, 506, 28, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var face := TextureRect.new()
 		face.texture = Art.find(
-			(
-				["H2", "C04", "S04", "B04", "I05", "S01", "C06", "H1"][i]
-				if side
-				else "H%d" % model.p.hero
-			)
+			["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][i] if side else "H%d" % model.p.hero
 		)
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.size = Vector2(218, 218)

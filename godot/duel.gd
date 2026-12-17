@@ -42,7 +42,7 @@ var slots: Dictionary = {}
 var offset := 0
 var origin := Vector2.ZERO
 var dragging := false
-var marker: MeshInstance3D
+var guide := preload("res://guide.gd").new()
 var previous_cell := Vector2i(-1, -1)
 var controls := []
 var border := preload("res://border.gd").new()
@@ -193,7 +193,7 @@ func _ready() -> void:
 	avatar.position = Vector2(23, 490)
 	avatar.size = Vector2(136, 158)
 	avatar.tooltip_text = "Книга флопа"
-	avatar.pressed.connect(show_flop)
+	avatar.pressed.connect(_show_flop)
 	panel.add_child(avatar)
 	history.position = Vector2(1144, 195)
 	panel.add_child(history)
@@ -224,8 +224,8 @@ func _ready() -> void:
 	menu.add_child(gear)
 	button("‹", 184, 610, 58, page.bind(-1))
 	button("›", 1038, 610, 58, page.bind(1))
-	marker = cube(self, Vector3.ZERO, Vector3(2.38, 0.012, 2.76), "64b796")
-	marker.visible = false
+	guide.board = self
+	panel.add_child(guide)
 	model = Save.new(board_content, "" if checking else "user://campaign.json")
 	panel.hide()
 	add_child(hub)
@@ -261,7 +261,7 @@ func apply_options(music: bool, quality: int, fast: bool) -> void:
 
 func leave() -> void:
 	panel.hide()
-	marker.visible = false
+	guide.clear()
 	if practice or showcase:
 		hub.home()
 	else:
@@ -269,6 +269,7 @@ func leave() -> void:
 
 
 func start_match(chapter: int, training: bool) -> void:
+	guide.clear()
 	for node in figures.values():
 		node.queue_free()
 	figures.clear()
@@ -317,7 +318,7 @@ func start_match(chapter: int, training: bool) -> void:
 	border.grow(self, chapter)
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
-	portraits[1].texture = art.find(["H2", "C04", "S04", "I04", "I05", "S01", "H1", "H1"][chapter])
+	portraits[1].texture = art.find(["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][chapter])
 	hub.hide()
 	panel.show()
 	refresh()
@@ -406,11 +407,12 @@ func select_mode(mode: String) -> void:
 	hint.text = "Выберите бойца, затем цель приёма"
 
 
-func show_flop() -> void:
+func _show_flop() -> void:
 	hub.flop_book(game)
 
 
 func refresh() -> void:
+	guide.clear()
 	var snapshot := game.frame()
 	render_frame(snapshot)
 	for node in figures.values():
@@ -464,7 +466,7 @@ func refresh() -> void:
 		var first: bool = game.chapter == model.p.stage
 		var result := model.finish(game.chapter, game.winner == 0, game.turn)
 		panel.hide()
-		marker.visible = false
+		guide.clear()
 		hub.results(game.chapter, game.winner == 0, game.turn, old_xp, first, result)
 
 
@@ -493,7 +495,7 @@ func command(kind: String, i: int, j: int) -> void:
 		tile.configure(played, board_content.cards[played], Color("ffcc63"), 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tile)
-		tile.position = slots[i].global_position
+		tile.position = guide.ghost.position if guide.ghost else slots[i].global_position
 		var fly := tile.create_tween().set_parallel()
 		var end := camera.unproject_position(
 			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07", "F01"] else 0)
@@ -520,6 +522,13 @@ func command(kind: String, i: int, j: int) -> void:
 	refresh()
 
 
+func point(lane: int, side: int) -> Vector3:
+	var pos := super.point(lane, side)
+	if game and lane >= 0 and lane < 4:
+		pos.x = preload("res://staging.gd").position_for(game.sides[side].row, lane)
+	return pos
+
+
 func cell(pos: Vector2) -> Vector2i:
 	var ray := camera.project_ray_origin(pos)
 	var hit = Plane(Vector3.UP, 0.3).intersects_ray(ray, camera.project_ray_normal(pos))
@@ -527,7 +536,7 @@ func cell(pos: Vector2) -> Vector2i:
 		for j in 4:
 			for p in 2:
 				var delta: Vector3 = hit - point(j, p)
-				if absf(delta.x) < 1.35 and absf(delta.z) < 1.56:
+				if absf(delta.x) < 1.34 and absf(delta.z) < 1.56:
 					return Vector2i(j, p)
 	return Vector2i(-1, -1)
 
@@ -706,9 +715,7 @@ func _process(delta: float) -> void:
 		var tip := end_px - delta_px * 32
 		if game.sides[1].row[lane]:
 			path_arrow.points = PackedVector2Array([origin_px + delta_px * 40, tip])
-	marker.visible = target.x >= 0 and not locked() and selection in ["play", "flip"]
-	if marker.visible:
-		marker.position = point(target.x, target.y) + Vector3.UP * 0.04
+	guide.update_view(delta)
 	if game.winner != -1 or game.active == 0:
 		return
 	next_ai -= delta
@@ -975,6 +982,7 @@ func fit_window() -> void:
 	hub.offset = inset
 	hub.village.position = -inset
 	hub.village.get_child(0).size = Vector2i(area.ceil())
+	guide.position = -inset
 	badges.position = -inset
 	path_arrow.position = -inset
 	camera.fov = rad_to_deg(2 * atan(tan(deg_to_rad(zoom_angle) * 0.5) * area.y / 720))

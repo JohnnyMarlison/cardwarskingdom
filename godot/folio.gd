@@ -1,4 +1,5 @@
 extends Button
+const Art = preload("res://paintings.gd")
 ## Ink miniature; the same drawing is used for inspection and in hand.
 var compact := false
 var painting: Texture2D
@@ -11,7 +12,7 @@ var motion: Tween
 
 func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	card = data
-	painting = preload("res://paintings.gd").find(key)
+	painting = Art.find(key)
 	code = key
 	tint = hue
 	resting = angle
@@ -52,20 +53,19 @@ func _draw() -> void:
 	frame.shadow_size = 4
 	frame.shadow_offset = Vector2(1, 3)
 	draw_style_box(frame, Rect2(0, 0, 132, 188))
-	draw_rect(Rect2(8, 9, 116, 102), tint.lightened(0.54))
-	for i in 16:
-		var ray := Vector2.UP.rotated(i * TAU / 16)
-		draw_colored_polygon(
-			PackedVector2Array(
-				[center, center + ray.rotated(-0.09) * 48, center + ray.rotated(0.09) * 48]
-			),
-			tint.lightened(0.32)
-		)
-	draw_arc(center, 46, 0, TAU, 64, Color("fffbdd"), 2, true)
-	if painting:
-		draw_texture_rect(painting, Rect2(15, 8, 102, 102), false)
-	else:
+	var realm: int = {"C": 1, "S": 2, "B": 3, "I": 4}.get(code.left(1), 1)
+	if code.begins_with("SP") or code.begins_with("F"):
+		realm = 1 + posmod(code.hash(), 4)
+	var backdrop := Art.find("L0%d" % realm)
+	var landscape := code.begins_with("L")
+	draw_texture_rect(painting if landscape else backdrop, Rect2(7, 7, 118, 104), false)
+	if painting and not landscape:
+		draw_circle(center, 43, Color("fff1c577"))
+		draw_texture_rect(painting, Rect2(18, 12, 96, 96), false)
+	elif not landscape:
+		draw_set_transform(center * 0.26, 0, Vector2.ONE * 0.74)
 		_insignia(center, ink)
+		draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(8, 110, 116, 69), paper)
 	draw_rect(Rect2(5, 108, 122, 3), ink)
 	var gem := PackedVector2Array(
