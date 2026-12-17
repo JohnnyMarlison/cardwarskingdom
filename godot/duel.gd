@@ -8,9 +8,9 @@ const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото 
 const Save = preload("res://campaign.gd")
 const LESSON = [
 	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв бесплатный."],
-	["drag", 0, 0, "Перетащите бойца на ячейку прямо над ним. Вы получите заклинание."],
+	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 2. Удар по бойцу даёт карту."],
 	["play", 4, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
-	["end", 0, 0, "Нажмите «Конец хода». Боец снова будет готов, энергии станет 2."],
+	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 4 энергии."],
 	["flip", 0, 1, "Выберите «Флюп», нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
 ]
 var hub := preload("res://hub.gd").new()
@@ -256,8 +256,7 @@ func start_match(chapter: int, training: bool) -> void:
 	if showcase:
 		game = Battle.new(board_content, 137)
 		game.turn = 5
-		game.sides[0].energy = 8
-		game.sides[0].stamina = 7
+		game.sides[0].energy = 7
 		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02", "L01", "L02", "L04"]
 		for i in 3:
 			game._spawn(0, game.sides[0].hand[i], i)
@@ -323,11 +322,15 @@ func refresh_hand() -> void:
 		for n in tray.size():
 			var i: int = tray[n]
 			var key: String = game.sides[0].hand[i]
-			var c: Dictionary = _hand_info(key)
+			var c: Dictionary = _hand_info(key, i)
 			var btn := Folio.new()
 			var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
 			var spread: float = n - (tray.size() - 1) * 0.5
 			btn.configure(key, c, color, 0 if c.hp else spread * 0.095)
+			if game.sides[0].origins.has(i):
+				btn.tooltip_text += (
+					"\nНоситель: " + board_content.cards[game.sides[0].origins[i].key].name
+				)
 			if c.hp:
 				btn.compact = true
 				btn.pivot_offset = Vector2.ZERO
@@ -346,10 +349,10 @@ func refresh_hand() -> void:
 			slots[i] = btn
 
 
-func _hand_info(key: String) -> Dictionary:
+func _hand_info(key: String, i: int) -> Dictionary:
 	var c: Dictionary = board_content.cards[key].duplicate()
 	if key in Battle.SPELL_SHIFT:
-		c.text = c.text.replace("Магия", str(game.spell_damage(key)))
+		c.text = c.text.replace("Магия", str(game.spell_damage(key, i, 0)))
 	return c
 
 
@@ -360,7 +363,7 @@ func select_card(i: int) -> void:
 	source = i
 	dragging = true
 	origin = get_viewport().get_mouse_position()
-	var c: Dictionary = _hand_info(game.sides[0].hand[i])
+	var c: Dictionary = _hand_info(game.sides[0].hand[i], i)
 	hint.text = c.name + " • " + c.text + " • Выберите цель"
 
 
@@ -403,8 +406,7 @@ func refresh() -> void:
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
 	resources.text = (
-		"Стамина %d  •  Мана %d  •  Флюп %d/5  •  Рука %d"
-		% [a.stamina, a.energy, a.meter, _indices(false).size()]
+		"Энергия %d  •  Флюп %d/5  •  Рука %d" % [a.energy, a.meter, _indices(false).size()]
 	)
 	if game.rush:
 		hud.text += "   •   Рывок"
@@ -416,7 +418,7 @@ func refresh() -> void:
 		btn.disabled = locked() or game.turn == 0
 	hero_button.disabled = hero_button.disabled or game.skill_used
 	refresh_hand()
-	hint.text = "Боец → враг: атака. Перетаскивание даёт карту. ПКМ — отмена. СКМ — осмотр."
+	hint.text = "Боец → враг: атака. Удар даёт карту. ПКМ — отмена. СКМ — осмотр."
 	if game.turn == 0:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
 	if game.active == 1:
@@ -526,7 +528,7 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		if unit.key == "I03" and selection != "flip":
 			hint.text = "Этот защитник не атакует."
 			return
-		if selection != "flip" and game.sides[0].stamina < unit.attack_cost:
+		if selection != "flip" and game.sides[0].energy < unit.attack_cost:
 			hint.text = "Не хватает стамины: нужно %d" % unit.attack_cost
 			return
 		if unit.tired:
@@ -540,7 +542,7 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		hint.text = (
 			game.data.cards[unit.key].text
 			if selection == "flip"
-			else "Атакуйте любого врага • перетащите бойца для добора"
+			else "Атакуйте любого врага • каждый удар даёт карту"
 		)
 
 

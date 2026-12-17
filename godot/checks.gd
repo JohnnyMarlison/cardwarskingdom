@@ -203,24 +203,24 @@ func targeting(db: Dictionary) -> bool:
 	g._spawn(1, "C05", 0)
 	g._spawn(1, "S01", 3)
 	g._begin()
-	if a.stamina != 3 or a.energy != 1 or g.act("attack", 0, 2):
+	if a.energy != 3 or g.act("attack", 0, 2):
 		return false
 	if not g.act("attack", 0, 3) or g.impact != 3 or g.last_lane != 0:
 		return false
-	if a.stamina != 1 or a.energy != 1 or g.act("drag", 1, 0) or a.row[1].tired:
+	if a.energy != 1 or g.act("drag", 1, 0) or a.row[1].tired:
 		return false
 	g.act("end")
-	if g.sides[1].stamina != 3:
+	if g.sides[1].energy != 3:
 		return false
 	g.act("end")
-	if a.stamina != 4 or a.energy != 2:
+	if a.energy != 4:
 		return false
 	g._spawn(1, "C06", 2)
 	var victim: Dictionary = g.sides[1].row[2]
 	var before: int = victim.hp
 	a.hand = ["SP01"]
-	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.stamina != 4:
+	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.energy != 2:
 		return false
 	g.turn = 15
 	g._begin()
-	return a.stamina == 10
+	return a.energy == 10

@@ -4,7 +4,32 @@ extends RefCounted
 const SPELL_SHIFT = {"SP01": 0, "SP05": -1, "SP07": -1, "SP10": -2, "SP12": -1, "F01": 1, "F04": -1}
 const EARTH = ["L01", "L02", "L03", "L04"]
 const SPECIALS = [["F01", "F06"], ["F02", "F04"], ["F03", "F05"]]
-const LINK = {"N": "SP01", "S": "SP06", "C": "SP03", "B": "SP07", "I": "SP04"}
+const POOLS = {
+	"C01": ["SP03", "SP06", "SP02", "L01", "SP01"],
+	"C02": ["SP03", "SP06", "L01", "SP03", "SP09"],
+	"C03": ["SP01", "L01", "SP03", "SP11", "SP12"],
+	"C04": ["L01", "SP03", "SP02", "SP11", "SP06"],
+	"C05": ["SP06", "SP02", "L01", "SP06", "SP11"],
+	"C06": ["SP09", "SP03", "L01", "SP11", "SP01"],
+	"S01": ["SP06", "SP02", "L02", "SP01", "SP11"],
+	"S02": ["L02", "SP06", "SP06", "SP02", "SP08"],
+	"S03": ["SP01", "L02", "SP06", "SP12", "SP02"],
+	"S04": ["SP02", "SP11", "L02", "SP02", "SP06"],
+	"S05": ["SP11", "L02", "SP01", "SP06", "SP02"],
+	"B01": ["SP05", "SP07", "L03", "SP05", "SP12"],
+	"B02": ["SP07", "SP02", "SP08", "L03", "SP06"],
+	"B03": ["L03", "SP07", "SP11", "SP07", "SP01"],
+	"B04": ["SP12", "L03", "SP05", "SP01", "SP08"],
+	"B05": ["SP05", "SP07", "SP04", "L03", "SP10"],
+	"I01": ["SP04", "L04", "SP01", "SP06", "SP12"],
+	"I02": ["SP01", "SP04", "SP12", "L04", "SP01"],
+	"I03": ["SP06", "L04", "SP11", "SP04", "SP10"],
+	"I04": ["SP04", "SP12", "L04", "SP01", "SP02"],
+	"I05": ["SP10", "SP04", "SP04", "L04", "SP07"],
+	"N01": ["SP02", "SP06", "SP01", "SP11", "SP08"],
+	"N02": ["SP01", "SP12", "SP01", "SP07", "SP04"],
+	"N03": ["SP12", "SP10", "SP11", "SP06", "SP01"]
+}
 var data: Dictionary
 var sides: Array = []
 var active := 0
@@ -67,12 +92,11 @@ func _init(
 			"deck": [],
 			"support": [],
 			"used": [],
-			"draws": 0,
 			"discard": [],
 			"hand": [],
 			"row": [null, null, null, null],
 			"energy": 0,
-			"stamina": 0,
+			"origins": {},
 			"meter": 0,
 			"heal": 2
 		}
@@ -82,11 +106,6 @@ func _init(
 				side.deck.append(key)
 			else:
 				side.support.append(key)
-		# Each represented faction contributes a landscape even for older saved lists.
-		for k in side.deck:
-			var suit_index := "CSBI".find(k[0])
-			if suit_index >= 0 and not side.support.has(EARTH[suit_index]):
-				side.support.append(EARTH[suit_index])
 		sides.append(side)
 		_shuffle_deck(side.support)
 		_shuffle_deck(side.deck)
@@ -112,19 +131,28 @@ func _shuffle_deck(deck: Array) -> void:
 
 
 func _support(side: Dictionary) -> void:
-	if side.support.is_empty():
-		side.support = side.used
-		side.used = []
-		_shuffle_deck(side.support)
 	if not side.support.is_empty():
 		side.hand.append(side.support.pop_back())
 
 
 func draw_card(side: Dictionary) -> void:
-	side.draws += 1
 	_creature(side)
-	if side.draws % 2 == 0:
-		_support(side)
+
+
+func _reward(u: Dictionary) -> void:
+	var side: Dictionary = sides[u.side]
+	side.origins[side.hand.size()] = {"key": u.key, "magic": u.magic, "uid": u.uid}
+	side.hand.append(POOLS[u.key][u.next_card])
+	u.next_card = (u.next_card + 1) % 5
+
+
+func _remove(side: Dictionary, index: int) -> void:
+	side.hand.remove_at(index)
+	var remaining := {}
+	for i in side.origins:
+		if i != index:
+			remaining[i - int(i > index)] = side.origins[i]
+	side.origins = remaining
 
 
 func _creature(side: Dictionary) -> void:
@@ -165,7 +193,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"shield": key == "S02",
 		"poison": 0,
 		"ice": false,
-		"linked": true,
+		"next_card": 0,
 		"growth": 0,
 		"land": -1,
 		"bonus": 0
@@ -239,8 +267,7 @@ func _begin() -> void:
 		turn += 1
 	pressure = 0
 	extra = false
-	a.energy = mini(10, turn)
-	a.stamina = mini(10, turn + 2)
+	a.energy = mini(10, turn + 2)
 	draw_card(a)
 	for u in a.row:
 		if not u:
@@ -362,21 +389,24 @@ func _buff(u: Dictionary, n: int) -> void:
 	u.atk = mini(int(data.cards[u.key].atk) + 4, u.atk + n)
 
 
-func spell_damage(key: String) -> int:
+func spell_damage(key: String, index: int = -1, owner: int = -1) -> int:
+	var side: int = active if owner < 0 else owner
+	if sides[side].origins.has(index):
+		return maxi(1, sides[side].origins[index].magic + SPELL_SHIFT[key])
 	var best := 0
-	for caster in units(active):
+	for caster in units(side):
 		best = maxi(best, caster.magic)
 	return maxi(1, (best if best else 3) + int(SPELL_SHIFT[key]))
 
 
-func _cast(key: String, x, y, lane: int) -> bool:
+func _cast(key: String, x, y, lane: int, index: int) -> bool:
 	if key in ["SP01", "SP04", "SP07", "SP05", "F01"] and not y:
 		return false
 	if key in ["SP02", "SP03", "SP06", "SP08", "SP11"] and not x:
 		return false
 	match key:
 		"SP01":
-			_hit(y, spell_damage(key))
+			_hit(y, spell_damage(key, index))
 		"SP02":
 			x.hp = mini(x.cap, x.hp + 4)
 		"SP03":
@@ -388,10 +418,10 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		"SP06":
 			x.shield = true
 		"SP07":
-			_hit(y, spell_damage(key))
+			_hit(y, spell_damage(key, index))
 			_heal_hero(2)
 		"F01":
-			_hit(y, spell_damage(key))
+			_hit(y, spell_damage(key, index))
 		"L01", "L02", "L03", "L04":
 			if not x or x.land == EARTH.find(key):
 				return false
@@ -399,7 +429,7 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			x.land = EARTH.find(key)
 			_terrain(lane)
 		"SP05":
-			_hit(y, spell_damage(key))
+			_hit(y, spell_damage(key, index))
 			y.poison = 3
 		"SP08":
 			_release_land(x)
@@ -411,12 +441,12 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			var options := units(1 - active)
 			if options.is_empty():
 				return false
-			_hit(options[rng.randi_range(0, options.size() - 1)], spell_damage(key))
+			_hit(options[rng.randi_range(0, options.size() - 1)], spell_damage(key, index))
 		"F02":
 			_boom()
 		"SP10", "F04":
 			for u in units(1 - active):
-				_hit(u, spell_damage(key))
+				_hit(u, spell_damage(key, index))
 				if key == "SP10":
 					u.ice = true
 		"F03", "F05":
@@ -447,11 +477,12 @@ func _play(index: int, lane: int) -> bool:
 		if not cheap(key):
 			return false
 		_spawn(0, key, lane)
-		a.hand.remove_at(index)
+		_remove(a, index)
 		var foe: Dictionary = sides[1]
 		for i in foe.hand.size():
 			if cheap(foe.hand[i]):
-				_spawn(1, foe.hand.pop_at(i), (lane + 2) % 4)
+				_spawn(1, foe.hand[i], (lane + 2) % 4)
+				_remove(foe, i)
 				break
 		_begin()
 		return true
@@ -462,7 +493,7 @@ func _play(index: int, lane: int) -> bool:
 			return false
 		_spawn(active, key, lane)
 	else:
-		if not _cast(key, a.row[lane], sides[1 - active].row[lane], lane):
+		if not _cast(key, a.row[lane], sides[1 - active].row[lane], lane, index):
 			return false
 		if not key in EARTH:
 			a.used.append(key)
@@ -472,7 +503,7 @@ func _play(index: int, lane: int) -> bool:
 				a.meter = 0
 				a.hand.append(SPECIALS[hero if active == 0 else 1][rng.randi_range(0, 1)])
 	a.energy -= int(c.cost)
-	a.hand.remove_at(index)
+	_remove(a, index)
 	return true
 
 
@@ -583,16 +614,17 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			else:
 				if (
 					u.key == "I03"
-					or a.stamina < u.attack_cost
+					or a.energy < u.attack_cost
 					or (index != lane and not sides[1 - p].row[lane])
 				):
 					return false
-				a.stamina -= u.attack_cost
+				a.energy -= u.attack_cost
+				var hit: bool = defender_for(u, lane) != null
 				strike(u, false, lane)
-				if kind == "drag" and u.linked:
-					a.hand.append(LINK[u.suit])
-					u.linked = false
-			u.tired = true
+				if hit:
+					_reward(u)
+			if kind == "flip":
+				u.tired = true
 		_:
 			return false
 	last_card = card_id
@@ -657,14 +689,16 @@ func bot() -> void:
 	if not (active and chapter == 0 and turn == 1):
 		for j in 4:
 			var attacker = a.row[j]
-			if not attacker or attacker.tired or attacker.attack_cost > a.stamina:
+			if not attacker or attacker.tired or attacker.attack_cost > a.energy:
 				continue
 			var dest: int = j
-			if sides[1 - active].row[j]:
+			if sides[1 - active].row[j] or pressure >= 2:
 				for foe in units(1 - active):
 					if not foe.shield and foe.hp + int(foe.key == "I03") <= power(attacker):
 						dest = foe.lane
 						break
+			if pressure >= 2 and not sides[1 - active].row[dest]:
+				continue
 			if act("attack" if active and chapter < 2 else "drag", j, dest):
 				return
 	act("end")

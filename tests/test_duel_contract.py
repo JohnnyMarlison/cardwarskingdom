@@ -39,7 +39,25 @@ def trace():
         ("end", 0, 0),
         ("attack", 3, 3),
     ]:
-        ok = b.act(*cmd)
+        # Godot shares its budget and cycles personal cards. This fixture uses
+        # straight attacks only; diagonal hits are covered by native checks.
+        kind, i, j = cmd
+        side = b.s[b.turn]
+        unit = side.row[i]
+        hit = b.s[1 - b.turn].row[j]
+        opening = not b.round
+        if kind in ("attack", "drag"):
+            cost = {"C02": 2, "S03": 1, "B02": 1}[unit.k]
+            ok = side.energy >= cost and b.act("attack", i, j)
+            if ok:
+                side.energy -= cost
+                unit.tired = False
+                if hit:
+                    side.hand.append({"B02": "SP07"}[unit.k])
+        else:
+            ok = b.act(*cmd)
+            if ok and (opening or kind == "end"):
+                b.s[b.turn].energy = min(10, b.round + 2)
 
         def view(side):
             return [

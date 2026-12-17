@@ -55,13 +55,13 @@ func run(scene) -> bool:
 	await gesture(scene, from_px)
 	await snapshot(scene, "target")
 	await gesture(scene, scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3))
-	if scene.game.impact != 2 or scene.game.sides[0].stamina != 5:
+	if scene.game.impact != 2 or scene.game.sides[0].energy != 4:
 		return false
 	var next_px: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
 	await gesture(scene, next_px, to_px)
-	if scene.game.impact != 0 or scene.game.sides[0].stamina != 4:
+	if scene.game.impact != 0 or scene.game.sides[0].energy != 3:
 		return false
-	if not scene.game.sides[0].row[0].tired:
+	if scene.game.sides[0].row[0].tired:
 		return false
 	scene.leave()
 	if not scene.model.p.is_empty():
@@ -71,7 +71,7 @@ func run(scene) -> bool:
 	if scene.hub.visible or not scene.practice:
 		return false
 	var ally: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
-	var enemy: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
+	var enemy: Vector2 = scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
 	await gesture(scene, scene.panel.offset + Vector2(60, 79), ally)
 	await snapshot(scene, "duel")
