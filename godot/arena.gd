@@ -53,7 +53,7 @@ func orb(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInsta
 
 
 func point(lane: int, side: int) -> Vector3:
-	return Vector3((lane - 1.5) * 2.8, 0.0, 1.85 if side == 0 else -1.85)
+	return Vector3((lane - 1.5) * 2.8, 0.0, 2.08 if side == 0 else -2.08)
 
 
 func landscape() -> void:
@@ -79,21 +79,24 @@ func landscape() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.3
 	aim()
-	var grass := Image.new()
-	if grass.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://meadow.art")) != OK:
-		push_error("Meadow texture missing")
-	grass.generate_mipmaps()
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(28, 25)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(grass)
-	mat.albedo_color = Color("e7e4cf")
-	floor_mesh.material = mat
-	var field := MeshInstance3D.new()
-	field.mesh = floor_mesh
-	field.position.y = -0.06
-	add_child(field)
-	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.28, 65), "849243")
+	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.3, 65), "658448")
+	for i in 3:
+		shape(
+			self,
+			CylinderMesh.new(),
+			Vector3(0, -0.08 + i * 0.02, 0),
+			Vector3(22 - i * 3, 0.014, 16 - i * 2),
+			["78924d", "89a454", "99af5e"][i]
+		)
+	for i in 75:
+		var at := Vector3(sin(i * 73.1) * 8, 0, cos(i * 53.9) * 5)
+		if absf(at.x) < 5 and absf(at.z) < 3:
+			continue
+		for j in 3:
+			var blade := orb(
+				self, at + Vector3(j * 0.05, 0, 0), Vector3(0.05, 0.23, 0.05), "506e37"
+			)
+			blade.rotation.z = (1 - j) * 0.52
 	var mill := Node3D.new()
 	add_child(mill)
 	mill.position = Vector3(-6, 0, -4.9)
@@ -142,6 +145,7 @@ func spirit(unit: Dictionary) -> Node3D:
 	rig.name = "Rig"
 	body.add_child(rig)
 	rig.assemble(self, unit)
+	rig.scale = Vector3.ONE * 0.83
 	var label := Label3D.new()
 	label.name = "Stats"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -175,17 +179,7 @@ func render_frame(frame: Dictionary) -> void:
 		var biome: int = unit.get("land", -1)
 		if biome != root.get_meta("biome", -1):
 			root.set_meta("biome", biome)
-			var patch := root.get_node_or_null("Terrain") as Sprite3D
-			if not patch:
-				patch = Sprite3D.new()
-				patch.name = "Terrain"
-				patch.rotation.x = -PI / 2
-				patch.pixel_size = 0.0045
-				patch.position.y = 0.025
-				root.add_child(patch)
-			patch.texture = (
-				preload("res://paintings.gd").find("L0%d" % (biome + 1)) if biome >= 0 else null
-			)
+			terrain(root, biome)
 		var stats: Label3D = root.get_node("Stats")
 		var resting: bool = unit.get("tired", false)
 		var rig = root.get_node("Body/Rig")
@@ -329,3 +323,30 @@ func float_number(at: Vector3, delta: int) -> void:
 	var rise := tag.create_tween()
 	rise.tween_property(tag, "position:y", 2.6, 0.55)
 	rise.tween_callback(tag.queue_free)
+
+
+func terrain(root: Node3D, biome: int) -> void:
+	var patch := root.get_node_or_null("Terrain")
+	if patch:
+		patch.free()
+	if biome < 0:
+		return
+	patch = Node3D.new()
+	patch.name = "Terrain"
+	root.add_child(patch)
+	shape(patch, CylinderMesh.new(), Vector3.ZERO, Vector3(2.15, 0.055, 1.83), "533d43")
+	shape(patch, CylinderMesh.new(), Vector3.UP * 0.046, Vector3(2.05, 0.03, 1.74), BIOMES[biome])
+	for side in [-1, 1]:
+		var at := Vector3(0.8 * side, 0.11, -0.16)
+		match biome:
+			0:
+				orb(patch, at + Vector3.UP * 0.15, Vector3(0.18, 0.49, 0.18), "ffd64d")
+				orb(patch, at, Vector3(0.13, 0.4, 0.15), "58803a").rotation.z = side * 0.65
+			1:
+				cube(patch, at, Vector3(0.06, 0.45, 0.06), "fff6ec")
+				orb(patch, at + Vector3.UP * 0.24, Vector3.ONE * 0.31, "f75299")
+			2:
+				orb(patch, at, Vector3(0.43, 0.07, 0.36), "326e47")
+				orb(patch, at + Vector3.UP * 0.08, Vector3(0.17, 0.18, 0.17), "ffa1c5")
+			3:
+				cube(patch, at, Vector3(0.23, 0.6, 0.2), "a5f3ff").rotation.z = side * 0.42
