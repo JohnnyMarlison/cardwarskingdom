@@ -145,7 +145,7 @@ func _retry() -> void:
 func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
-	_label("КАМПАНИЯ   /   1.8 alpha", 84, 162, 402, 21, MINT)
+	_label("КАМПАНИЯ   /   1.8 Alpha 4", 84, 162, 402, 21, MINT)
 	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
 	_btn("Новая игра", 85, 285, 390, heroes)
 	_btn("Тренировка • 5 действий", 85, 343, 390, begin.bind(0, true))
@@ -915,6 +915,8 @@ func _world() -> void:
 	map.position = Vector2(14, 77)
 	screen.add_child(map)
 	map.size = Vector2(870, 570)
+	map.clip_contents = true
+	map.center_on(s.pos)
 	map.travel.connect(func(id: int): _travel(trip.move.bind(id)))
 	for h in 3:
 		_btn(
@@ -965,8 +967,8 @@ func _world() -> void:
 	else:
 		var info := _label(
 			(
-				"З — замок   $ — золото\nЛ — лесопилка     Р — рудник\n"
-				+ "О — обсерватория    ! — охрана\nА — артефакт\n\nВаши артефакты:"
+				"ЛКМ — идти, ПКМ — сдвиг карты\nКолесо — масштаб\n"
+				+ "Клик по мини-карте — обзор\nКрасный щит — охрана\n\nВаши артефакты:"
 			),
 			918,
 			308,
@@ -984,5 +986,5 @@ func _world() -> void:
 	message.text = (
 		"Победа! Соперник повержен."
 		if s.bot < 0
-		else trip.note + " • Таверна: выберите героя вверху в замке. Красная метка — охрана."
+		else trip.note + " • ПКМ — обзор   •   Колесо — масштаб   •   Таверна — герои вверху"
 	)

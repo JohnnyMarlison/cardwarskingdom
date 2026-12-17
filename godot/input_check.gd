@@ -38,6 +38,10 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
+	scene.hub._found(0)
+	await snapshot(scene, "atlas")
+	scene.hub.home()
+	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(777, 580))
 	await snapshot(scene, "gallery")
 	for i in 5:

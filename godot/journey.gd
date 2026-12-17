@@ -22,31 +22,31 @@ const ARMY = [
 	["B04", "B02", "B01", "B05", "B03"],
 	["I04", "I01", "I02", "I03", "I05"]
 ]
-const W = 29
-const MID = 275
-const BASE = [262, 43, 288, 507]
-const GATE = [270, 188, 280, 362]
+const W = 55
+const MID = 1512
+const BASE = [1490, 302, 1534, 2722]
+const GATE = [1501, 907, 1523, 2117]
 const OUTER = [[300, 3000, 14], [5000, 16000, 6], [12000, 22000, 1]]
 const CENTER = [[10000, 25000, 10], [25000, 35000, 10], [35000, 55000, 3]]
 const MINES = [1, 1, 1, 1, 2, 2, 2, 2, 7, 8, 9, 10, 11, 11]
 const PASS_VALUE = 45000
 var state: Dictionary = {}
 var pending := -1
-var file := "user://cross.cfg"
+var file := "user://expedition4.cfg"
 var note := ""
 
 
 func cell(i: int) -> Vector2i:
-	return Vector2i(i % W, floori(i / 29.0))
+	return Vector2i(i % W, floori(float(i) / W))
 
 
 func zone(i: int) -> int:
 	var p := cell(i) - cell(MID)
-	if absi(p.x) <= 4 and absi(p.y) <= 2:
+	if absi(p.x) <= 10 and absi(p.y) <= 10:
 		return 4
-	if absi(p.y) <= 4 and absi(p.x) >= 6:
+	if absi(p.y) <= 10 and absi(p.x) >= 12:
 		return 0 if p.x < 0 else 2
-	if absi(p.x) <= 4 and absi(p.y) >= 4:
+	if absi(p.x) <= 10 and absi(p.y) >= 12:
 		return 1 if p.y < 0 else 3
 	return 5
 
@@ -55,6 +55,9 @@ func start(f: int) -> void:
 	var hero := f % 3
 	state = {
 		"home": f,
+		"seen": {},
+		"walls": {},
+		"roads": {},
 		"towns": BASE.duplicate(),
 		"factions": [0, 1, 2, 3],
 		"values": {},
@@ -88,11 +91,18 @@ func start(f: int) -> void:
 			state.guards[BASE[i]] = ARMY[i].slice(0, 3)
 	for q in 5:
 		var pool := []
-		for i in W * 19:
+		for i in W * W:
 			if zone(i) == q and i not in state.sites:
-				pool.append(i)
+				var p := cell(i) - cell(MID)
+				if p.x == 0 or p.y == 0:
+					state.roads[i] = true
+				elif p.x % 3 == 0 and p.y % 3 == 0 and randf() < 0.72:
+					state.walls[i] = true
+				else:
+					pool.append(i)
 		pool.shuffle()
 		populate(q, pool)
+	reveal(state.pos)
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
 	save()
@@ -162,11 +172,11 @@ func load_game() -> void:
 
 func route(a: int, b: int) -> Array:
 	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(0, 0, W, 19)
+	grid.region = Rect2i(0, 0, W, W)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for i in W * 19:
-		if zone(i) == 5 and i not in GATE:
+	for i in W * W:
+		if (zone(i) == 5 and i not in GATE) or i in state.walls:
 			grid.set_point_solid(cell(i))
 	if grid.is_point_solid(cell(b)):
 		return []
@@ -268,7 +278,7 @@ func select(h: int) -> void:
 
 
 func move(id: int) -> void:
-	if pending >= 0:
+	if pending >= 0 or id not in state.seen:
 		return
 	note = ""
 	for step in route(state.pos, id):
@@ -288,7 +298,16 @@ func move(id: int) -> void:
 	save()
 
 
+func reveal(id: int) -> void:
+	var c := cell(id)
+	for x in range(maxi(0, c.x - 7), mini(W, c.x + 8)):
+		for y in range(maxi(0, c.y - 7), mini(W, c.y + 8)):
+			if c.distance_squared_to(Vector2i(x, y)) <= 52:
+				state.seen[x + y * W] = true
+
+
 func arrive(id: int) -> void:
+	reveal(id)
 	state.pos = id
 	if id in state.taken or id not in state.sites:
 		return
