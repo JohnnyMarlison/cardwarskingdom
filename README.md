@@ -1,12 +1,14 @@
-# Долина четырёх троп • Beta 1.6.10
+# Долина четырёх троп • Beta 1.7 RC8
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50009300306/artifacts/17093409779) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50009300306/artifacts/17094983060) • [Управление и проверки](docs/godot.md)
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50018865664/artifacts/17099572566) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50018865664/artifacts/17099880633) • [Управление и проверки](docs/godot.md)
+В Godot герои без HP. Победа — устранить всех бойцов соперника. Кнопка «Флоп» показывает награды за каждые пять разыгранных карт.
+
 
 Для проверки графики без профиля: «Полевой альбом» → «Пробный бой». Альбом показывает рисунки карт, а в бою используются процедурные 3D-модели со скелетами. Стрелки — поворот и наклон камеры. R — перезапуск, Esc — выход.
 
 Распакуйте Duel3D.exe и Duel3D.pck рядом, запустите EXE и выберите «Тренировка». Python не нужен. Из исходников: открыть godot/project.godot в Godot 4.4.1 Standard и нажать F5.
 
-## Отдельная Python Alpha 0.7.1 — эталон правил
+## Отдельная Python Alpha 0.7.1 — архивные правила, не Godot
 
 Однопользовательская настольная игра на Python и pygame-ce по трём учебным документам из `docs/`. Нужны экран, мышь и системный шрифт с кириллицей (DejaVu Sans, Arial или Verdana). После установки интернет не нужен. Запускайте из доступного для записи каталога проекта.
 
