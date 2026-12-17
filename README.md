@@ -1,6 +1,6 @@
-# Долина четырёх троп • Beta 1.7 RC10
+# Долина четырёх троп • Beta 1.7 RC11
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50059660101/artifacts/17119309961) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50059660101/artifacts/17120940458) • [Управление и проверки](docs/godot.md)
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50063248138/artifacts/17119728775) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50063248138/artifacts/17121786899) • [Управление и проверки](docs/godot.md)
 В Godot герои без HP. Победа — устранить всех бойцов соперника. Портрет героя показывает награды за каждые пять разыгранных карт.
 
 
