@@ -1,6 +1,6 @@
-# Beta 1.3.3 • Godot 4.4.1 Standard
+# Beta 1.3.8 • Godot 4.4.1 Standard
 
-Запуск: `godot --path godot`. Для Windows скачайте Valley-Beta-Windows из [Actions](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49937619045) под своей учётной записью GitHub. Если срок хранения истёк, повторите workflow godot.yml. Оба файла Duel3D должны оставаться рядом.
+Запуск: `godot --path godot`. Для Windows скачайте Valley-Beta-Windows из [Actions](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/49942808286) под своей учётной записью GitHub. Если срок хранения истёк, повторите workflow godot.yml. Оба файла Duel3D должны оставаться рядом.
 
 Тренировка не меняет кампанию. Новая игра заменяет профиль при выборе героя. Импорт копирует JSON v2 из Alpha, не правит оригинал. До замены сделайте копию `user://campaign.json` (в редакторе: Проект → Открыть папку пользовательских данных). Резерв предыдущей записи — `.bak`. Сделки и результат боя записываются сразу; черновик колоды нужно сохранить кнопкой. Прерванный бой не восстанавливается.
 
