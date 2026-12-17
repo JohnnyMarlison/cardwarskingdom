@@ -79,15 +79,26 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(1025, 392))
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
+	await snapshot(scene, "council")
+	await gesture(scene, scene.panel.offset + Vector2(214, 282))
 	if scene.hub.trip.state.levels[0] != 1:
 		return false
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
 	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 1100:
 		return false
+	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
+	await snapshot(scene, "barracks")
+	await gesture(scene, scene.panel.offset + Vector2(635, 485))
+	if trip.state.army.size() != 3:
+		return false
+	await gesture(scene, scene.panel.offset + Vector2(562, 606))
+	if trip.state.army.size() != 2:
+		return false
 	if "--capture" in OS.get_cmdline_user_args():
 		for realm in 4:
 			trip.start(realm)
 			trip.state.levels[realm] = 3
+			trip.state.districts = {realm: 3}
 			scene.hub._town(realm)
 			await snapshot(scene, "town%d" % realm)
 	for n in 20:

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
+const Town = preload("res://orchard.gd")
 const Mini = preload("res://folio.gd")
 const Rules = preload("res://battle.gd")
 const Art = preload("res://paintings.gd")
@@ -1146,98 +1147,166 @@ func _town(target: int = -1) -> void:
 	var view := SubViewportContainer.new()
 	view.position = Vector2(16, 99)
 	screen.add_child(view)
-	var town := preload("res://orchard.gd").new()
+	var town := Town.new()
 	view.add_child(town)
-	town.build(level, f)
-	view.scale = Vector2.ONE
-	for j in 5:
-		var p: Vector2 = town.LOTS[j]
-		var at := town.camera.unproject_position(Vector3(p.x, 0, p.y)) * view.scale + view.position
-		var key: String = trip.ARMY[f][j]
-		var label: String = content.cards[key].name
-		var open := j < level + 2
-		var available: bool = (
-			local
-			and open
-			and key not in s.army
-			and s.stock.get(key, 0) != trip.week()
-			and s.army.size() < 5
-			and s.gold >= 150
-		)
-		var btn := _btn(
-			label + (" • 150" if available else ""),
-			int(at.x) - 83,
-			int(at.y) + 5,
-			166,
-			_town_action.bind(trip.hire.bind(j)),
-			available
-		)
-		btn.disabled = not available
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.size.y = 30
-		var plaque := StyleBoxFlat.new()
-		plaque.bg_color = Color("282132ed" if open else "473027ed")
-		plaque.border_color = MINT if open else GOLD
-		plaque.set_border_width_all(1)
-		plaque.set_corner_radius_all(6)
-		btn.add_theme_stylebox_override("disabled", plaque)
-		btn.add_theme_color_override("font_disabled_color", PALE if open else GOLD)
-		btn.tooltip_text = (
-			content.cards[key].name
-			+ (" • уровень %d" % maxi(0, j - 1) if not open else " • один найм в неделю")
-		)
+	town.build(level, f, trip.district(q))
+	for j in [2, 3, 4, 0, 1]:
+		var hit := preload("res://lot.gd").new()
+		hit.position = view.position
+		hit.size = Vector2(town.size)
+		hit.hull = town.hulls[j]
+		hit.tooltip_text = town.HOMES[f][j] + " • " + content.cards[trip.ARMY[f][j]].name
+		hit.chosen.connect(_recruit.bind(j) if j < level + 2 else _council)
+		screen.add_child(hit)
 	_box(902, 99, 360, 479, Color("502332"))
-	_label("День %d   •   Замок %d/3" % [s.day, level], 920, 111, 325, 22, GOLD)
-	_label("Золото %d    Дерево %d    Руда %d" % [s.gold, s.wood, s.ore], 920, 153, 327, 17)
-	if level < 3:
-		var build := _btn(
-			"Строить: " + content.cards[trip.ARMY[f][level + 2]].name,
-			918,
-			198,
-			328,
-			_town_action.bind(trip.build.bind(q)),
-			true
-		)
-		build.disabled = s.built.get(q, 0) == s.day
-		_label("200 золота, 1 дерево, 1 руда", 920, 245, 325, 17, MINT)
-	_label("Рынок  •  100 золота", 920, 289, 325, 20, GOLD)
+	_label("День %d   •   +%d золота/день" % [s.day, trip.income(q)], 920, 111, 325, 20, GOLD)
+	_label("Жилища %d/5	 Хозяйство %d/3" % [level + 2, trip.district(q)], 920, 154, 328, 17)
+	_btn("Зал строительства", 918, 198, 328, _council, true)
+	_btn("Найм • все жилища", 918, 249, 328, _recruit.bind(0))
+	_label("Рынок • 100 золота", 920, 297, 325, 17, GOLD)
 	for j in 2:
 		var trade := _town_action.bind(trip.trade.bind(["wood", "ore"][j]))
 		_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = (
 			not local or s.gold < 100
 		)
-	_label("Таверна  •  300 золота", 920, 382, 328, 20, GOLD)
+	_label("Таверна • 300 золота", 920, 382, 328, 20, GOLD)
 	for h in 3:
 		_btn(db.heroes[h], 918, 423 + h * 48, 328, _town_action.bind(trip.select.bind(h))).disabled = (
 			not local or h in s.party or s.gold < 300
 		)
 	_box(12, 493, 884, 154, Color("542030"))
-	var reserve: Array = s.get("garrison", {}).get(q, [])
-	for j in 5:
-		var x := 22 + j * 174
-		var key: String = trip.ARMY[f][j]
-		var c: Dictionary = content.cards[key]
-		_box(x, 501, 166, 136, Color("302030"))
-		_icon(Art.card_face(key, c), x + 4, 508, 74)
-		var stats := "HP %d\nАТК %d\nМагия %d" % [c.hp, c.atk, Rules.magic_for(key, c)]
-		_label(stats, x + 83, 508, 81, 15, GOLD).size.y = 72
-		var status := (
-			"В отряде"
-			if key in s.army
-			else ("Гарнизон" if key in reserve else ("Закрыто" if j >= level + 2 else "Жилище"))
-		)
-		var button := _btn(
-			status, x + 5, 586, 156, _town_action.bind(trip.station.bind(key)), key in s.army
-		)
-		button.disabled = not local or (key not in s.army and key not in reserve)
-		button.tooltip_text = c.name + " • Перевести между отрядом и гарнизоном"
+	_icon(Art.find("H%d" % s.hero), 27, 513, 90)
+	_label(db.heroes[s.hero], 33, 604, 100, 16, GOLD)
+	_ranks(q, content, local)
 	_btn("На карту", 918, 596, 328, _world)
-	message.text = (
-		trip.note
-		+ " • "
-		+ (
-			"Найм в жилищах, перевод бойцов внизу."
-			if local
-			else "Стройка доступна. Для найма и обмена нужен герой в городе."
-		)
+	_wallet()
+	_label(
+		"Перенос: клик или перетаскивание" if local else "Найм в гарнизон • герой вне города",
+		761,
+		66,
+		490,
+		14,
+		MINT
 	)
+
+
+func _wallet() -> void:
+	var s := trip.state
+	message.text = (
+		"Золото %d   Дерево %d   Руда %d   " % [s.gold, s.wood, s.ore]
+		+ "Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare
+	)
+
+
+func _transfer(key: String) -> void:
+	if trip.town() == castle:
+		_town_action(trip.station.bind(key))
+
+
+func _ranks(q: int, content: Dictionary, local: bool) -> void:
+	for row in 2:
+		var y := 500 + row * 73
+		var army: Array = trip.state.army if row else trip.state.get("garrison", {}).get(q, [])
+		_label("Отряд" if row else "Гарнизон", 134, y + 17, 118, 18, GOLD)
+		for i in 5:
+			var x := 252 + i * 125
+			_box(x, y, 118, 67, Color("281c2e"))
+			var slot := preload("res://rank.gd").new()
+			slot.row = row
+			slot.position = Vector2(x, y)
+			slot.size = Vector2(118, 67)
+			slot.disabled = not local
+			slot.ignore_texture_size = true
+			slot.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+			slot.transfer.connect(_transfer)
+			screen.add_child(slot)
+			if i < army.size():
+				var k: String = army[i]
+				slot.key = k
+				slot.texture_normal = Art.card_face(k, content.cards[k])
+				slot.tooltip_text = content.cards[k].name
+				slot.pressed.connect(_transfer.bind(k))
+
+
+func _recruit(j: int) -> void:
+	var q := castle
+	var f := trip.faction(q)
+	reset("Палата найма", _town.bind(q))
+	var content := db.duplicate(true)
+	Rules.Book.install(content)
+	for i in 5:
+		var k: String = trip.ARMY[f][i]
+		var c: Dictionary = content.cards[k]
+		var x := 29 + i * 246
+		_box(x, 134, 232, 408, Color("593042" if i == j else "282137"))
+		_label(c.name, x + 12, 151, 215, 18, GOLD)
+		_icon(Art.card_face(k, c), x + 27, 191, 179)
+		_label(
+			"HP %d   АТК %d   Магия %d" % [c.hp, c.atk, Rules.magic_for(k, c)], x + 13, 379, 211, 15
+		)
+		var status := trip.recruit_status(q, i)
+		var action := _town_action.bind(trip.hire.bind(i, q))
+		var btn := _btn(
+			"Нанять • 150" if status == "" else "Недоступно", x + 12, 466, 208, action, status == ""
+		)
+		btn.disabled = status != ""
+		_label(status if status != "" else "Доступен", x + 12, 410, 211, 13, MINT).autowrap_mode = (
+			TextServer.AUTOWRAP_WORD_SMART
+		)
+	_label(
+		"Найм в отряд" if trip.town() == q and trip.state.army.size() < 5 else "Найм в гарнизон",
+		42,
+		581,
+		516,
+		21,
+		GOLD
+	)
+	_btn("Зал строительства", 870, 580, 345, _council)
+	_wallet()
+
+
+func _council() -> void:
+	var q := castle
+	var s := trip.state
+	reset("Зал строительства", _town.bind(q))
+	var homes: Array = Town.HOMES[trip.faction(q)]
+	for row in 2:
+		var economy := row == 1
+		var tier: int = trip.district(q) if economy else s.levels[q]
+		var y := 138 + row * 251
+		_label("Хозяйство" if economy else "Жилища", 48, y - 38, 360, 21, GOLD)
+		for i in 3:
+			var x := 47 + 403 * i
+			var title: String = (
+				["Ратуша", "Гильдия купцов", "Казначейство"][i] if economy else homes[i + 2]
+			)
+			_box(x, y, 365, 190, Color("243e39" if i < tier else "46283b"))
+			_label("%d. " % (i + 1) + title, x + 16, y + 9, 335, 21, GOLD)
+			var key: String = trip.ARMY[trip.faction(q)][i + 2]
+			var effect: String = (
+				"Доход: %d золота/день" % [250, 400, 650][i]
+				if economy
+				else Rules.Book.NAMES.get(key, Rules.Book.FRONTIER.get(key, ""))
+			)
+			_label(effect, x + 16, y + 46, 334, 17, MINT)
+			var price: Array = trip.price(q, economy) if tier == i else []
+			var reason := "Построено" if i < tier else "Нужен предыдущий уровень"
+			var ready := false
+			if tier == i:
+				reason = "%d золота • %d дерева • %d руды" % price
+				if price[0] == 100:
+					reason += " + 1 редк."
+				ready = s.gold >= price[0] and s.wood >= price[1] and s.ore >= price[2]
+				if economy and tier > s.levels[q]:
+					ready = false
+					reason = "Требуется: " + homes[tier + 1]
+				if s.built.get(q, 0) == s.day:
+					ready = false
+					reason = "Следующая стройка завтра"
+			_label(reason, x + 16, y + 82, 335, 16)
+			var act := _town_action.bind(trip.build.bind(q, economy))
+			_btn("Построить" if ready else "—", x + 15, y + 124, 335, act, ready).disabled = not ready
+			if i < 2:
+				_label("→", x + 371, y + 75, 32, 23, GOLD)
+	_label("Одна постройка в день на замок. Первые два жилища доступны сразу.", 48, 603, 1140, 17)
+	_wallet()

@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-returns
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
 const GIFTS = [
@@ -239,7 +239,7 @@ func rest() -> void:
 	for id in state.taken:
 		match state.sites[id]:
 			0:
-				state.gold += 150
+				state.gold += income(state.towns.find(id))
 			1:
 				state.wood += 1
 			2:
@@ -262,25 +262,51 @@ func owns(q: int) -> bool:
 	return q >= 0 and q < state.towns.size() and state.towns[q] in state.taken
 
 
-func build(target: int = -1) -> void:
+func district(q: int) -> int:
+	return state.get("districts", {}).get(q, 0)
+
+
+func income(q: int) -> int:
+	return [150, 250, 400, 650][district(q)]
+
+
+func price(q: int, economy: bool) -> Array:
+	if economy:
+		return [[250, 2, 0], [400, 1, 2], [650, 3, 3]][district(q)]
+	return [100 if state.levels[q] == 2 and state.rare[faction(q)] > 0 else 200, 1, 1]
+
+
+func build(target: int = -1, economy := false) -> void:
 	var q := town() if target == -1 else target
-	if not owns(q) or pending >= 0 or state.levels[q] >= 3:
+	if not owns(q) or pending >= 0:
+		return
+	var tier: int = district(q) if economy else state.levels[q]
+	if tier >= 3:
 		return
 	if state.built.get(q, 0) == state.day:
-		note = "В этом замке сегодня уже строили."
+		note = "Сегодня здесь уже строили."
 		return
-	if state.wood < 1 or state.ore < 1 or state.gold < 200:
+	if economy and tier > state.levels[q]:
+		note = "Сначала улучшите военный квартал."
+		return
+	var cost := price(q, economy)
+	if state.gold < cost[0] or state.wood < cost[1] or state.ore < cost[2]:
 		note = "Не хватает ресурсов."
 		return
-	if state.levels[q] == 2 and state.rare[faction(q)] > 0:
-		state.rare[faction(q)] -= 1
-		state.gold += 100
+	state.gold -= cost[0]
+	state.wood -= cost[1]
+	state.ore -= cost[2]
 	state.built[q] = state.day
-	state.wood -= 1
-	state.ore -= 1
-	state.gold -= 200
-	state.levels[q] += 1
-	note = "Открыт новый боец."
+	if economy:
+		if not state.has("districts"):
+			state.districts = {}
+		state.districts[q] = tier + 1
+		note = "Доход: %d золота в день." % income(q)
+	else:
+		if cost[0] == 100:
+			state.rare[faction(q)] -= 1
+		state.levels[q] += 1
+		note = "Открыто новое жилище."
 	save()
 
 
@@ -288,20 +314,44 @@ func week() -> int:
 	return 1 + floori((state.day - 1) / 7.0)
 
 
-func hire(i: int) -> void:
-	var q := town()
-	if q < 0 or i < 0 or i > 1 + state.levels[q]:
+func recruit_status(q: int, i: int) -> String:
+	if not owns(q) or pending >= 0 or i < 0 or i > 4:
+		return "Недоступно"
+	if i >= 2 + state.levels[q]:
+		return "Нужно построить жилище"
+	var k: String = ARMY[faction(q)][i]
+	var reserve: Array = state.get("garrison", {}).get(q, [])
+	if k in reserve:
+		return "В гарнизоне"
+	if q == town() and k in state.army:
+		return "В отряде"
+	if state.stock.get(k, 0) == week():
+		return "Будет доступен на следующей неделе"
+	if state.gold < 150:
+		return "Недостаточно золота"
+	if (q != town() or state.army.size() >= 5) and reserve.size() >= 5:
+		return "Гарнизон заполнен"
+	return ""
+
+
+func hire(i: int, target: int = -1) -> void:
+	var q := town() if target == -1 else target
+	note = recruit_status(q, i)
+	if not note.is_empty():
 		return
 	var k: String = ARMY[faction(q)][i]
-	if state.army.size() >= 5 or k in state.army or state.gold < 150:
-		return
-	if state.stock.get(k, 0) == week():
-		note = "Новый найм с начала следующей недели."
-		return
 	state.stock[k] = week()
-	state.army.append(k)
+	if q == town() and state.army.size() < 5:
+		state.army.append(k)
+		note = "Боец принят в отряд."
+	else:
+		if not state.has("garrison"):
+			state.garrison = {}
+		if not state.garrison.has(q):
+			state.garrison[q] = []
+		state.garrison[q].append(k)
+		note = "Боец в гарнизоне."
 	state.gold -= 150
-	note = "Боец принят в отряд."
 	save()
 
 

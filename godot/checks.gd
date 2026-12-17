@@ -327,6 +327,26 @@ func budget(db: Dictionary) -> bool:
 func roads(db: Dictionary) -> bool:
 	var trip := preload("res://journey.gd").new()
 	trip.file = ""
+	trip.start(0)
+	trip.state.pos = trip.MID
+	trip.state.wood = 10
+	trip.build(0, true)
+	trip.build(0)
+	if trip.income(0) != 250 or trip.state.levels[0] != 0:
+		return false
+	trip.rest()
+	trip.build(0, true)
+	if trip.district(0) != 1 or trip.state.gold != 900:
+		return false
+	trip.build(0)
+	trip.hire(2, 0)
+	trip.hire(2, 0)
+	if trip.state.gold != 550 or trip.state.garrison[0] != [trip.ARMY[0][2]]:
+		return false
+	trip.state.pos = trip.BASE[0]
+	trip.station(trip.ARMY[0][2])
+	if trip.state.army.size() != 3:
+		return false
 	for q in 4:
 		trip.start(q, (q + 1) % 3, 7)
 		var s := trip.state
