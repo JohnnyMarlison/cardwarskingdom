@@ -39,6 +39,7 @@ var data: Dictionary
 var sides: Array = []
 var active := 0
 var turn := 0
+var traits := [0, 0, 0, 0]
 var winner := -1
 var chapter := 0
 var hero := 0
@@ -83,7 +84,8 @@ func _init(
 			"discard": [],
 			"hand": [],
 			"row": [null, null, null, null],
-			"energy": 0,
+			"energy": 4,
+			"opening": 0,
 			"origins": {},
 			"meter": 0,
 		}
@@ -148,16 +150,18 @@ func cheap(key: String) -> bool:
 
 
 func power(u: Dictionary) -> int:
-	return u.atk + u.temp + int(u.land == 0 and u.suit == "C")
+	return (
+		u.atk + (int(traits[0]) if not u.side else 0) + u.temp + int(u.land == 0 and u.suit == "C")
+	)
 
 
 static func magic_for(key: String, c: Dictionary) -> int:
-	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if c.cost >= 3 else 2)
+	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if c.cost >= 2 else 2)
 
 
 func _spawn(p: int, key: String, lane: int) -> void:
 	var c: Dictionary = data.cards[key]
-	var hp := int(c.hp)
+	var hp := int(c.hp) + (2 * int(traits[1]) if p == 0 else 0)
 	if p == 1:
 		hp += [0, -3, 0, 1, 0, 1, -2, -1][chapter]
 	serial += 1
@@ -169,8 +173,8 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"name": c.name,
 		"suit": key[0],
 		"atk": int(c.atk),
-		"attack_cost": ceili(c.cost / 2.0),
-		"magic": magic_for(key, c),
+		"attack_cost": int(c.cost),
+		"magic": magic_for(key, c) + (int(traits[2]) if not p else 0),
 		"temp": 0,
 		"hp": hp,
 		"cap": hp,
@@ -246,7 +250,8 @@ func _begin() -> void:
 		turn += 1
 
 	extra = false
-	a.energy = mini(10, turn + 3)
+	a.energy = mini(10, turn + 3 + (int(traits[3]) if not active else 0)) - a.opening
+	a.opening = 0
 	for u in a.row:
 		if not u:
 			continue
@@ -418,11 +423,14 @@ func _play(index: int, lane: int) -> bool:
 	if turn == 0:
 		if not cheap(key):
 			return false
+		a.opening = int(c.cost)
 		_spawn(0, key, lane)
 		_remove(a, index)
 		var foe: Dictionary = sides[1]
 		for i in foe.hand.size():
 			if cheap(foe.hand[i]):
+				foe.opening = int(data.cards[foe.hand[i]].cost)
+				foe.energy -= foe.opening
 				_spawn(1, foe.hand[i], (lane + 2) % 4)
 				_remove(foe, i)
 				break

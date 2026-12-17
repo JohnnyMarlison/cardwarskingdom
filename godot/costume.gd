@@ -96,7 +96,7 @@ static func dress(
 					)
 			"B01", "B03":
 				for n in 3:
-					r.taper(b, face, Vector3(d * (.08 + n * .096), -.2, .22), Vector3(.12, .2 + .05 * n, .13), accent if key == "B01" else cream, 0).rotation.x = PI
+					r.taper(b, face, Vector3(d * (.08 + n * .096), -.15, .205), Vector3(.09, .075 + .018 * n, .11), accent if key == "B01" else cream, 0).rotation.x = PI
 			"B02":
 				b.orb(face, Vector3(d * .075, -.14, .45), Vector3(.05, .08, .03), dark)
 			"B04":

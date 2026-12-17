@@ -9,10 +9,10 @@ const Battle = preload("res://battle.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
 const Save = preload("res://campaign.gd")
 const LESSON = [
-	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв бесплатный."],
+	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв стоит 2."],
+	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 5 энергии."],
 	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 2. Удар по бойцу даёт карту."],
 	["play", 3, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."],
-	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 5 энергии."],
 	["flip", 0, 1, "Нажмите F, нажмите бойца, затем вторую нижнюю ячейку для перемещения."]
 ]
 var hub := preload("res://hub.gd").new()
@@ -97,6 +97,7 @@ func _ready() -> void:
 		var card: Dictionary = board_content.cards[key]
 		card.text = card.text.replace("Флюп:", "Приём:")
 		if card.hp:
+			card.cost = ceili(card.cost / 2.0)
 			card.hp = 7 + 2 * int(card.hp)
 			card.atk = maxi(2, int(card.atk))
 	board_content.cards.C06.text = "Приём: +1 ATК всем кукурузным"
@@ -435,7 +436,7 @@ func refresh() -> void:
 	refresh_hand()
 	hint.text = "Боец → враг: атака. Удар даёт карту. F — приём. СКМ — осмотр / вращение."
 	if game.turn == 0:
-		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Первый призыв бесплатный."
+		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Призыв стоит как удар."
 	if game.active == 1:
 		hint.text = "Ход соперника…"
 	if practice and lesson < LESSON.size():

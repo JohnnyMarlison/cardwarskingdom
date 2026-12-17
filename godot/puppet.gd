@@ -80,7 +80,7 @@ func assemble(b, u: Dictionary) -> void:
 		featured(b)
 		return
 	var chest := joint("spine", Vector3.UP * height)
-	var head := joint("neck", Vector3(0, 0.07, z * 0.36), 0)
+	var head := joint("neck", Vector3(0, 0.07, z * (0.55 if key == "B03" else 0.36)), 0)
 	var tail := joint("tail", Vector3(0, 0, -z * 0.41), 0)
 	var accent: String = {"C": "609f43", "S": "fff0d7", "B": "285951", "I": "bcf4ff", "N": "fbc574"}[
 		u.suit

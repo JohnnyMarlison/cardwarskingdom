@@ -35,7 +35,7 @@ func update_view(delta: float) -> void:
 		if id != card:
 			clear()
 			card = id
-		cost = g.data.cards[id].cost if g.turn else 0
+		cost = g.data.cards[id].cost
 		var mouse: Vector2 = board.pointer
 		if board.dragging and mouse.distance_to(board.origin) > 12:
 			if not ghost:

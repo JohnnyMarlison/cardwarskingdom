@@ -63,6 +63,8 @@ func cards(db: Dictionary) -> bool:
 		if not g.act("play", 0, 1 if db.cards[key].hp else 0):
 			push_error("Unhandled card " + key)
 			return false
+		if db.cards[key].hp and a.row[1].attack_cost != db.cards[key].cost:
+			return false
 		if a.energy != 10 - db.cards[key].cost:
 			return false
 	return true
@@ -298,7 +300,8 @@ func budget(db: Dictionary) -> bool:
 			return false
 		for step in 18:
 			var side: Dictionary = g.sides[g.active]
-			if side.energy != mini(10, 4 + floori(step / 2.0)):
+			var paid: int = g.units(g.active)[0].attack_cost if step < 2 else 0
+			if side.energy != mini(10, 4 + floori(step / 2.0)) - paid:
 				return false
 			var count: int = g.units(g.active).size() + side.discard.size()
 			for k in side.hand:
