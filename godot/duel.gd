@@ -247,6 +247,7 @@ func start_match(chapter: int, training: bool) -> void:
 		game = Battle.new(board_content, 137)
 		game.turn = 5
 		game.sides[0].energy = 8
+		game.sides[0].stamina = 7
 		game.sides[0].hand = ["C02", "S03", "I04", "SP03", "SP02", "L01", "L02", "L04"]
 		for i in 3:
 			game._spawn(0, game.sides[0].hand[i], i)
@@ -385,8 +386,8 @@ func refresh() -> void:
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	var a: Dictionary = game.sides[0]
 	resources.text = (
-		"Энергия %d   •   Урон %d/2   •   Флюп %d/5   •   Рука %d"
-		% [a.energy, game.pressure, a.meter, _indices(false).size()]
+		"Стамина %d   •   Мана %d   •   Флюп %d/5   •   Рука %d"
+		% [a.stamina, a.energy, a.meter, _indices(false).size()]
 	)
 	if game.rush:
 		hud.text += "   •   Рывок"
@@ -406,7 +407,7 @@ func refresh() -> void:
 	if practice and lesson < LESSON.size():
 		hint.text = "%d/5  •  %s" % [lesson + 1, LESSON[lesson][3]]
 	if showcase:
-		hint.text = "Без сохранения • Призыв справа или атака напротив • R — заново"
+		hint.text = "Без сохранения • Выберите любого врага • R — заново"
 		if game.winner != -1:
 			hud.text = "Победа!" if game.winner == 0 else "Поражение"
 			hint.text = "R — повторить   •   Esc — в меню"
@@ -500,13 +501,16 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 			command(selection, maxi(source, 0), lane)
 	elif source >= 0:
 		if selection == "attack" and square.y != 1:
-			hint.text = "Выберите противоположную ячейку или отмените выбор правой кнопкой."
+			hint.text = "Выберите вражескую цель или отмените выбор правой кнопкой."
 			return
 		command(selection, source, lane)
 	elif square.y == 0 and game.sides[0].row[lane]:
 		var unit: Dictionary = game.sides[0].row[lane]
 		if unit.key == "I03" and selection != "flip":
 			hint.text = "Этот защитник не атакует."
+			return
+		if selection != "flip" and game.sides[0].stamina < unit.attack_cost:
+			hint.text = "Не хватает стамины: нужно %d" % unit.attack_cost
 			return
 		if unit.tired:
 			hint.text = "Этот боец отдыхает до следующего хода."
@@ -519,7 +523,7 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		hint.text = (
 			game.data.cards[unit.key].text
 			if selection == "flip"
-			else "Атакуйте ячейку напротив • перетащите бойца для добора"
+			else "Атакуйте любого врага • перетащите бойца для добора"
 		)
 
 
@@ -618,7 +622,8 @@ func _process(delta: float) -> void:
 	path_arrow.clear_points()
 	if selection == "attack" and source >= 0 and not locked():
 		var origin_px := camera.unproject_position(point(source, 0) + Vector3.UP * 0.45)
-		var defender = game.defender_for(game.sides[0].row[source])
+		var lane := target.x if target.y == 1 and target.x >= 0 else source
+		var defender = game.defender_for(game.sides[0].row[source], lane)
 		var end_px := camera.unproject_position(
 			point(defender.lane if defender else source, 1) + Vector3.UP * 0.45
 		)
@@ -801,7 +806,10 @@ func feedback() -> void:
 			+ verbs[game.last_action]
 			+ " • "
 			+ card.name
-			+ " • линия %d" % (game.last_lane + 1)
+			+ (
+				" • линия %d"
+				% ((game.impact if game.last_action in ["attack", "drag"] else game.last_lane) + 1)
+			)
 		)
 		var frame := PanelContainer.new()
 		var style := StyleBoxFlat.new()

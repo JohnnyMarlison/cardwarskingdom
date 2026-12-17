@@ -64,6 +64,7 @@ func _init(
 			"hand": [],
 			"row": [null, null, null, null],
 			"energy": 0,
+			"stamina": 0,
 			"meter": 0,
 			"heal": 2
 		}
@@ -147,6 +148,8 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"name": c.name,
 		"suit": key[0],
 		"atk": int(c.atk),
+		"attack_cost": ceili(c.cost / 2.0),
+		"magic": 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if c.cost >= 3 else 2),
 		"temp": 0,
 		"hp": hp,
 		"cap": hp,
@@ -229,6 +232,7 @@ func _begin() -> void:
 	pressure = 0
 	extra = false
 	a.energy = mini(10, turn)
+	a.stamina = mini(10, turn + 2)
 	draw_card(a)
 	for u in a.row:
 		if not u:
@@ -293,7 +297,10 @@ func _siege(damage: int) -> void:
 		_breach()
 
 
-func defender_for(u: Dictionary):
+func defender_for(u: Dictionary, lane: int = -1):
+	# Direct targeting takes precedence; guards still intercept open breaches.
+	if lane >= 0 and sides[1 - active].row[lane]:
+		return sides[1 - active].row[lane]
 	var target = sides[1 - active].row[u.lane]
 	if u.key not in ["B04", "I02"]:
 		for defender in units(1 - active):
@@ -303,10 +310,10 @@ func defender_for(u: Dictionary):
 	return target
 
 
-func strike(u: Dictionary, safe: bool = false) -> void:
+func strike(u: Dictionary, safe: bool = false, lane: int = -1) -> void:
 	if u.key == "I03":
 		return
-	var target = defender_for(u)
+	var target = defender_for(u, lane)
 	impact = target.lane if target else u.lane
 	var damage := 1
 	if target:
@@ -347,6 +354,13 @@ func _buff(u: Dictionary, n: int) -> void:
 	u.atk = mini(int(data.cards[u.key].atk) + 4, u.atk + n)
 
 
+func spell_power() -> int:
+	var best := 0
+	for caster in units(active):
+		best = maxi(best, caster.magic)
+	return best if best else 3
+
+
 func _cast(key: String, x, y, lane: int) -> bool:
 	if key in ["SP01", "SP04", "SP07", "SP05", "F01"] and not y:
 		return false
@@ -354,7 +368,7 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		return false
 	match key:
 		"SP01":
-			_hit(y, 3)
+			_hit(y, spell_power())
 		"SP02":
 			x.hp = mini(x.cap, x.hp + 4)
 		"SP03":
@@ -366,10 +380,10 @@ func _cast(key: String, x, y, lane: int) -> bool:
 		"SP06":
 			x.shield = true
 		"SP07":
-			_hit(y, 2)
+			_hit(y, maxi(1, spell_power() - 1))
 			_heal_hero(2)
 		"F01":
-			_hit(y, 4)
+			_hit(y, spell_power() + 1)
 		"L01", "L02", "L03", "L04":
 			if not x or x.land == EARTH.find(key):
 				return false
@@ -377,7 +391,7 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			x.land = EARTH.find(key)
 			_terrain(lane)
 		"SP05":
-			_hit(y, 2)
+			_hit(y, maxi(1, spell_power() - 1))
 			y.poison = 3
 		"SP08":
 			_release_land(x)
@@ -389,12 +403,12 @@ func _cast(key: String, x, y, lane: int) -> bool:
 			var options := units(1 - active)
 			if options.is_empty():
 				return false
-			_hit(options[rng.randi_range(0, options.size() - 1)], 2)
+			_hit(options[rng.randi_range(0, options.size() - 1)], maxi(1, spell_power() - 1))
 		"F02":
 			_boom()
 		"SP10", "F04":
 			for u in units(1 - active):
-				_hit(u, 1 if key == "SP10" else 2)
+				_hit(u, maxi(1, spell_power() - (2 if key == "SP10" else 1)))
 				if key == "SP10":
 					u.ice = true
 		"F03", "F05":
@@ -559,9 +573,14 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 				if not _activate(u, lane):
 					return false
 			else:
-				if index != lane or u.key == "I03":
+				if (
+					u.key == "I03"
+					or a.stamina < u.attack_cost
+					or (index != lane and not sides[1 - p].row[lane])
+				):
 					return false
-				strike(u)
+				a.stamina -= u.attack_cost
+				strike(u, false, lane)
 				if kind == "drag" and u.linked:
 					a.hand.append(LINK[u.suit])
 					u.linked = false
@@ -570,7 +589,7 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			return false
 	last_card = card_id
 	last_side = p
-	last_lane = lane
+	last_lane = index if kind in ["drag", "attack"] else lane
 	last_action = kind
 	_clean()
 	return true
@@ -629,7 +648,16 @@ func bot() -> void:
 				return
 	if not (active and chapter == 0 and turn == 1):
 		for j in 4:
-			if act("attack" if active and chapter < 2 else "drag", j, j):
+			var attacker = a.row[j]
+			if not attacker or attacker.tired or attacker.attack_cost > a.stamina:
+				continue
+			var dest: int = j
+			if sides[1 - active].row[j]:
+				for foe in units(1 - active):
+					if not foe.shield and foe.hp + int(foe.key == "I03") <= power(attacker):
+						dest = foe.lane
+						break
+			if act("attack" if active and chapter < 2 else "drag", j, dest):
 				return
 	act("end")
 
