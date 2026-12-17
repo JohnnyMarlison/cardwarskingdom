@@ -1,7 +1,7 @@
-# Долина четырёх троп • Beta 1.7 RC8
+# Долина четырёх троп • Beta 1.7 RC9
 
-[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50020300509/artifacts/17098428742) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50020300509/artifacts/17100425400) • [Управление и проверки](docs/godot.md)
-В Godot герои без HP. Победа — устранить всех бойцов соперника. Кнопка «Флоп» показывает награды за каждые пять разыгранных карт.
+[Сборка Windows x64](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50025747956/artifacts/17102321415) • [Снимки экранов](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50025747956/artifacts/17102960145) • [Управление и проверки](docs/godot.md)
+В Godot герои без HP. Победа — устранить всех бойцов соперника. Портрет героя показывает награды за каждые пять разыгранных карт.
 
 
 Для проверки графики без профиля: «Полевой альбом» → «Пробный бой». Альбом показывает рисунки карт, а в бою используются процедурные 3D-модели со скелетами. Стрелки — поворот и наклон камеры. R — перезапуск, Esc — выход.
