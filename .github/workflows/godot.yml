@@ -29,7 +29,7 @@ jobs:
           ! grep -q 'ERROR:' animation.log
       - name: Mouse walkthrough
         run: |
-          trap '{ grep -E "Mouse failed|DIAG T2[6-9]|DIAG T3" input.log || head -25 input.log; } | while read -r line; do echo "::error title=Input::$line"; done' ERR
+          trap '{ grep -E "Mouse failed|DIAG T2[6-9]|DIAG T3|SCRIPT ERROR|Parse Error|Invalid call|Cannot |nonexistent|Attempt to|Failed loading" input.log || head -25 input.log; } | while read -r line; do echo "::error title=Input::$line"; done' ERR
           timeout 20 "$RUNNER_TEMP/godot" --headless --resolution 1680x720 --path godot --quit-after 250 -- --check-input >input.log 2>&1
           grep -q INPUT_OK input.log
           if grep -q 'ERROR:' input.log; then false; fi
