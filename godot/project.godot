@@ -4,7 +4,7 @@ config_version=5
 config/version="2.0-pc-preview"
 run/max_fps=60
 config/name="Долина четырёх троп"
-run/main_scene="res://duel.tscn"
+run/main_scene="res://jck_duel.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]

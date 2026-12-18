@@ -5,7 +5,7 @@ signal launch(chapter: int, practice: bool)
 signal preferences(music: bool, quality: int, fast: bool)
 const Town = preload("res://orchard.gd")
 const Mini = preload("res://folio.gd")
-const Rules = preload("res://battle.gd")
+const Rules = preload("res://jck_rules.gd")
 const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
@@ -808,7 +808,7 @@ func _pool(key: String, next: int, magic: int, source: Dictionary = db) -> void:
 	message.text = "Удар по существу даёт следующую карту. После пятой цикл начинается заново."
 
 
-func flop_book(g: Rules) -> void:
+func flop_book(g) -> void:
 	reset("Книга флопа", close_view)
 	var a: Dictionary = g.sides[0]
 	_box(110, 109, 1060, 486, Color("173c48"))

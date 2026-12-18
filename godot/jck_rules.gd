@@ -1,8 +1,9 @@
-# gdlint: disable=max-file-lines,max-returns,max-line-length
+# gdlint: disable=max-file-lines,max-returns,max-line-length,const-naming-style
 extends RefCounted
 ## Jebus Card Kingdom — правила боя (GDD v0.3), headless-ядро.
 ## API совместим с battle.gd (act/bot/frame/spell_damage/defender_for/cheap/_spawn,
-## winner = -1, sides[*] c row/hand/energy/meter) — для переиспользования UI.
+## winner = -1, sides[*] c row/hand/energy/meter, Book/SPELL_SHIFT/EARTH/roster/
+## magic_for как статические) — для переиспользования UI (duel.gd/hub.gd).
 ## Эталон корректности: tests/test_jck_engine.py (pytest, GDD §13).
 
 const START_ENERGY := 3        # EN01: старт 3, +1 за ход, потолок 10
@@ -18,6 +19,11 @@ const FLOP_ENABLED := false    # флоп-метр и выдача F-карт
 const SHIELD_SPAWN := ["S02", "C05"]
 const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
 const LAND_KEYS := ["L01", "L02", "L03", "L04"]
+const EARTH := ["L01", "L02", "L03", "L04"]     # имя из battle.gd (UI)
+const Book = preload("res://grimoire.gd")       # данные карт: имена/цели/книга
+const SPELL_SHIFT := {
+	"SP01": 0, "SP05": -1, "SP07": -1, "SP10": -2, "SP12": -1, "F01": 1, "F04": -1
+}
 const TAUNT := ["C05", "I03"]
 const PIERCE_TAUNT := ["B04", "I02"]
 const NO_COUNTER_OUT := ["I02"]
@@ -75,6 +81,8 @@ var chapter := 0
 var hero := 0
 var phase := 1
 var rush := false
+var round_limit := 0      # совместимость: journey.gd (встречи на карте)
+var traits := {}          # совместимость: journey.gd
 var rng := RandomNumberGenerator.new()
 var serial := 0
 var last_action := "end"
@@ -94,32 +102,53 @@ func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player:
 		for k in cards:
 			factions[k] = String(k)[0]
 		data["factions"] = factions
-	if not data.has("opponent"):
+	chapter = _level
+	hero = _player
+	var stages: Array = data.get("stages", [])
+	if stages.size() > _level:
+		data["opponent"] = String(stages[_level][0])
+	elif not data.has("opponent"):
 		data["opponent"] = "Соперник"
+	# колоды сторон как в battle.gd: игрока — deck или профиль, соперника — этап
+	var decks: Array = [[], []]
+	if _deck.size() > 0:
+		decks[0] = _deck
+	else:
+		var profiles: Array = data.get("profiles", [])
+		if profiles.size() > _player:
+			decks[0] = profiles[_player].get("deck", [])
+	if stages.size() > _level:
+		decks[1] = Array(String(stages[_level][4]).split(" "))
 	rng.seed = initial_seed
 	for p in 2:
 		sides.append(_new_side(p))
-	# стартовые руки: отряд +3 карты поддержки (§6.0, дефолт старой игры)
-	var squad0 := _suit_squad("C")
-	var squad1 := _suit_squad("S")
+	# стартовые руки: отряд (до7) + до3 карт поддержки из колоды (§6.0)
 	for p in 2:
-		var squad: Array = squad0 if p == 0 else squad1
-		var hand: Array = []
-		for k in squad:
-			hand.append(k)
-		var pool := _support_keys()
+		var squad: Array = _suit_squad("C" if p == 0 else "S")
+		var pool: Array = _support_keys()
+		if decks[p].size() > 0:
+			squad = _roster(decks[p])
+			pool = []
+			for k in decks[p]:
+				if not _is_creature(k) and not F_CARDS.has(k):
+					pool.append(k)
+		var hand: Array = squad.duplicate()
+		if p == 1:
+			_shuffle(hand)
+		_shuffle(pool)
 		for i in mini(3, pool.size()):
-			var idx := rng.randi_range(0, pool.size() - 1)
-			hand.append(pool[idx])
-			pool.remove_at(idx)
-		for i in range(hand.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp = hand[i]
-			hand[i] = hand[j]
-			hand[j] = tmp
+			hand.append(pool[i])
 		sides[p].hand = hand
-		sides[p].support = _support_keys()
+		sides[p].support = pool
 	_begin_turn(0)
+
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = a[i]
+		a[i] = a[j]
+		a[j] = tmp
 
 
 # --------------------------------------------------------------- конструкторы
@@ -164,17 +193,22 @@ func _support_keys() -> Array:
 
 
 func _roster(deck: Array) -> Array:
+	# Обёртка над статическим roster() (вызывается и из проверок как g._roster).
+	return roster(cards, deck)
+
+
+static func roster(db: Dictionary, deck: Array) -> Array:
 	# Отряд: до7 существ (E06, чат 17.12; старая игра —5), первый ≤3 — стартовый.
 	var team: Array = []
 	var starter := ""
 	for key in deck:
-		if not _is_creature(key):
+		if not db.get(key, {}).get("hp", 0):
 			continue
-		if int(cards[key].cost) <= 3 and starter == "":
+		if int(db[key].get("cost", 9)) <= 3 and starter == "":
 			starter = key
-		if key not in team and team.size() < 7:
+		if not team.has(key) and team.size() < 7:
 			team.append(key)
-	if starter != "" and starter not in team and team.size() > 0:
+	if starter != "" and not team.has(starter) and team.size() > 0:
 		if team.size() < 7:
 			team.append(starter)
 		else:
@@ -214,7 +248,7 @@ func power(u: Dictionary) -> int:
 	return maxi(0, atk)
 
 
-func magic_for(key: String, c: Dictionary) -> int:
+static func magic_for(key: String, c: Dictionary) -> int:
 	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if int(c.cost) >= 2 else 2)
 
 

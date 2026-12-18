@@ -16,7 +16,7 @@ jobs:
       - name: Lint JCK scripts
         run: |
           python -m pip install --quiet gdtoolkit
-          gdlint godot/jck_rules.gd godot/jck_check.gd
+          gdlint godot/jck_rules.gd godot/jck_check.gd godot/jck_duel.gd
       - name: Run JCK headless checks
         run: |
           set +e
@@ -25,5 +25,15 @@ jobs:
           cat jck.log
           if [ "$code" -ne 0 ] || ! grep -q JCK_OK jck.log || grep -q 'FAIL' jck.log || grep -q 'ERROR:' jck.log; then
             echo "::error title=JCK::$(head -c 3500 jck.log | tr '\n' ' | ')"
+            exit 1
+          fi
+      - name: JCK duel scene (visual build, headless bot duel)
+        run: |
+          set +e
+          timeout 420 "$RUNNER_TEMP/godot" --headless --path godot --quit-after 3 -- --check-duel > jckduel.log 2>&1
+          code=$?
+          tail -c 3000 jckduel.log
+          if [ "$code" -ne 0 ] || ! grep -q DUEL_OK jckduel.log || grep -q 'ERROR:' jckduel.log; then
+            echo "::error title=JCK-DUEL::$(head -c 3500 jckduel.log | tr '\n' ' | ')"
             exit 1
           fi

@@ -208,7 +208,8 @@ func run(scene) -> bool:
 	scene.select_mode("flip")
 	await gesture(scene, ally)
 	await gesture(scene, second)
-	if not scene.hub.visible or scene.lesson != 5:
+	# в jck-уроке нет шага flip (GDD: существа не двигаются) — ждём размер LESSON
+	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return false
 	await gesture(scene, scene.panel.offset + Vector2(191, 302))
 	await gesture(scene, scene.panel.offset + Vector2(192, 461))
