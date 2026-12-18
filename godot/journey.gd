@@ -433,7 +433,7 @@ func arrive(id: int) -> void:
 			note = "Золото +%d" % amount
 
 
-func resolve(won: bool, dead: Array = []) -> void:
+func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
 	if pending < 0:
 		return
 	for key in dead:
@@ -447,6 +447,14 @@ func resolve(won: bool, dead: Array = []) -> void:
 			state.guards.erase(id)
 			arrive(id)
 	else:
+		# M07 (§9, ответы-M07): охрана сохраняет урон между заходами — потери
+		# соперника вычитаются; прорыв «забегами» = охрана кончилась. Босс
+		# (state.bot) дерётся свежим отрядом — его потери не накапливаем.
+		if id != state.bot and id in state.guards:
+			for key in foe_dead:
+				state.guards[id].erase(key)
+			if state.guards[id].is_empty():
+				state.guards.erase(id)
 		state.pos = BASE[state.home]
 		note = "Отступление. Погибших можно нанять в замке."
 	save()

@@ -255,7 +255,7 @@ func leave() -> void:
 	panel.hide()
 	guide.clear()
 	if hub.trip.pending >= 0:
-		hub.trip.resolve(false, game.sides[0].discard)
+		hub.trip.resolve(false, game.sides[0].discard, game.sides[1].discard)
 		hub._world()
 	elif practice or showcase:
 		hub.home()
@@ -466,7 +466,7 @@ func refresh() -> void:
 		if hub.trip.pending >= 0:
 			panel.hide()
 			guide.clear()
-			hub.trip.resolve(game.winner == 0, game.sides[0].discard)
+			hub.trip.resolve(game.winner == 0, game.sides[0].discard, game.sides[1].discard)
 			hub._world()
 			return
 		var old_xp := int(model.p.xp)

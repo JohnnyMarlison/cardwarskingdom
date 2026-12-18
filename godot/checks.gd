@@ -388,6 +388,17 @@ func roads(db: Dictionary) -> bool:
 		if battle.sides[0].roster.size() != 3:
 			return false
 		trip.resolve(false, [trip.ARMY[q][2]])
+		# M07: охрана сохраняет урон между заходами (§9, ответы-M07)
+		trip.pending = trip.GATE[q]
+		var guard_key: String = trip.state.guards[trip.GATE[q]][0]
+		trip.resolve(false, [], [guard_key])
+		if trip.state.guards[trip.GATE[q]].has(guard_key):
+			return false
+		trip.pending = trip.GATE[q]
+		var rest: Array = trip.state.guards[trip.GATE[q]].duplicate()
+		trip.resolve(false, [], rest)
+		if trip.state.guards.has(trip.GATE[q]):
+			return false
 		trip.hire(2)
 		if s.army.size() != 2:
 			return false
