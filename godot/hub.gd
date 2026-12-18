@@ -1138,14 +1138,6 @@ func _dismiss(dialog: Node) -> void:
 
 
 func _world() -> void:
-	# P02/H38: неотложенный выбор навыка перехватывает вход на карту.
-	if (
-		not trip.state.is_empty()
-		and int(trip.state.get("pending_levels", 0)) > 0
-		and not trip.state.get("level_offer", []).is_empty()
-	):
-		_level_screen()
-		return
 	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
 	if mt >= 0 and mt in trip.state.party:
 		_exchange()  # H12: встреча героев — сразу экран обмена

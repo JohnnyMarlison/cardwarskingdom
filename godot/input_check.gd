@@ -47,6 +47,7 @@ func run(scene) -> bool:
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
 	scene.hub.trip.start(2)
+	scene.hub.trip.state.skills = []  # checks: без стартовых навыков
 	scene.hub.trip.state.day = 21
 	scene.hub._expedition()
 	await scene.get_tree().process_frame
