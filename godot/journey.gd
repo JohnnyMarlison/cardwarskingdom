@@ -607,6 +607,8 @@ func arrive(id: int) -> void:
 			state["atk"] = int(state.get("atk", 0)) + 1
 			note = "Лагерь наёмников: Атака +1."
 		17:
+			# MQ06 (чат 18.12): охрана побеждена — два бойца фракции зоны
+			# (слот3) в отряд, иначе в гарнизон домашнего замка.
 			var got := 0
 			for slot in 2:
 				if state.army.size() < 7:
