@@ -101,7 +101,8 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"pending": -1,
 		"xp": 0,
 		"atk": 0,
-		"def": 0
+		"def": 0,
+		"meet": -1
 	}
 	if gift == 0:
 		state.gold += 500
@@ -459,6 +460,14 @@ func reveal(id: int) -> void:
 func arrive(id: int) -> void:
 	reveal(id)
 	state.pos = id
+	# H12 (кодекс-H12): встреча с другим героем партии — обмен войсками и
+	# артефактами; очки движения не передаются. Шаг на клетку встречного.
+	state["meet"] = -1
+	for h in state.party:
+		if h != state.hero and int(state.party[h].get("pos", -1)) == id:
+			state["meet"] = int(h)
+			note = "Встреча с героем — обмен возможен."
+			break
 	if id in state.taken or id not in state.sites:
 		return
 	state.taken.append(id)
@@ -581,6 +590,57 @@ func apply_academy(dir: int) -> void:
 		state["atk"] = maxi(0, int(state.get("atk", 0)) - 1)
 		note = "Академия: Защита +1, Атака −1."
 	state["academy_pending"] = -1
+	save()
+
+
+func exchange(to_other: bool, index: int) -> void:
+	# H12: передача одного бойца активного героя ↔ встречного (лимит 7).
+	var h: int = int(state.get("meet", -1))
+	if h < 0 or h not in state.party:
+		return
+	if not state.party[h].has("army"):
+		state.party[h]["army"] = []
+	var mine: Array = state.army
+	var theirs: Array = state.party[h]["army"]
+	if to_other:
+		if index < 0 or index >= mine.size() or theirs.size() >= 7:
+			return
+		theirs.append(mine[index])
+		mine.remove_at(index)
+	else:
+		if index < 0 or index >= theirs.size() or mine.size() >= 7:
+			return
+		mine.append(theirs[index])
+		theirs.remove_at(index)
+	note = "Обмен завершён."
+	save()
+
+
+func exchange_relic(slot: int, to_other: bool) -> void:
+	# H12: артефакты (реликты-черты) — по одному за передачу.
+	var h: int = int(state.get("meet", -1))
+	if h < 0 or h not in state.party or slot < 0 or slot > 3:
+		return
+	if not state.party[h].has("traits"):
+		state.party[h]["traits"] = [0, 0, 0, 0]
+	var mine: Array = state.traits
+	var theirs: Array = state.party[h]["traits"]
+	if to_other:
+		if int(mine[slot]) <= 0:
+			return
+		mine[slot] = int(mine[slot]) - 1
+		theirs[slot] = int(theirs[slot]) + 1
+	else:
+		if int(theirs[slot]) <= 0:
+			return
+		theirs[slot] = int(theirs[slot]) - 1
+		mine[slot] = int(mine[slot]) + 1
+	note = "Обмен завершён."
+	save()
+
+
+func meet_done() -> void:
+	state["meet"] = -1
 	save()
 
 

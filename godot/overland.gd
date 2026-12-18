@@ -247,6 +247,9 @@ func terrain(trip, i: int) -> void:
 		part(3, "ad2037", .235, .039, .42, .52, .056, .48)
 	if i == s.pos or i == s.bot:
 		walker(-.14, .34, "00e7de" if i == s.pos else "ff392c", 1.0)
+	for h in s.party:
+		if h != s.hero and int(s.party[h].get("pos", -1)) == i and i != s.pos:
+			walker(-.46, .34, "ffd35a", .92)  # H12: встречный герой виден
 
 
 func landmark(k: int, s: Dictionary, i: int) -> void:

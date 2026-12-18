@@ -1034,7 +1034,64 @@ func _academy(dir: int) -> void:
 	_world()
 
 
+func _exchange() -> void:
+	var s := trip.state
+	var h: int = int(s.get("meet", -1))
+	if h < 0 or h not in s.party:
+		_world()
+		return
+	reset("Встреча • обмен", _meet_done)
+	var content := db.duplicate(true)
+	Rules.Book.install(content)
+	_label(db.heroes[int(s.hero)] + " (активный)", 60, 96, 540, 22, GOLD)
+	_label(db.heroes[h], 700, 96, 540, 22, GOLD)
+	var mine: Array = s.army
+	var theirs: Array = s.party[h].get("army", [])
+	if mine.is_empty():
+		_label("нет бойцов", 60, 140, 540, 18)
+	for i in mine.size():
+		var k: String = String(mine[i])
+		var nm: String = String(content.cards.get(k, {}).get("name", k))
+		_btn("→ %s • %s" % [k, nm], 60, 134 + 44 * i, 540, _swap.bind(true, i))
+	if theirs.is_empty():
+		_label("нет бойцов", 700, 140, 540, 18)
+	for i in theirs.size():
+		var k2: String = String(theirs[i])
+		var nm2: String = String(content.cards.get(k2, {}).get("name", k2))
+		_btn("← %s • %s" % [k2, nm2], 700, 134 + 44 * i, 540, _swap.bind(false, i))
+	_label("Артефакты:", 60, 470, 300, 18, GOLD)
+	for slot in 4:
+		var y: int = 500 + 34 * slot
+		var mc: int = int(s.traits[slot])
+		var tc: int = int(s.party[h].get("traits", [0, 0, 0, 0])[slot])
+		_label("%s: %d ↔ %d" % [trip.RELICS[slot], mc, tc], 60, y, 330, 16)
+		if mc > 0:
+			_btn("→ %s" % trip.RELICS[slot], 420, y - 6, 240, _relic.bind(slot, true))
+		if tc > 0:
+			_btn("← %s" % trip.RELICS[slot], 680, y - 6, 240, _relic.bind(slot, false))
+	_btn("Готово", 540, 646, 200, _meet_done, true)
+
+
+func _swap(to_other: bool, index: int) -> void:
+	trip.exchange(to_other, index)
+	_exchange()
+
+
+func _relic(slot: int, to_other: bool) -> void:
+	trip.exchange_relic(slot, to_other)
+	_exchange()
+
+
+func _meet_done() -> void:
+	trip.meet_done()
+	_world()
+
+
 func _world() -> void:
+	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
+	if mt >= 0 and mt in trip.state.party:
+		_exchange()  # H12: встреча героев — сразу экран обмена
+		return
 	reset("Четыре дороги", home)
 	_btn("Воины фракций", 480, 25, 190, _catalog.bind(0 if trip.state.home != 3 else 5))
 	var s := trip.state

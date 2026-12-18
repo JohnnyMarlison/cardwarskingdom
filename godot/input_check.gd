@@ -452,4 +452,53 @@ func run(scene) -> bool:
 	t31.arrive(oid31)
 	if int(s31.get("atk", 0)) != atk_l + 4:
 		return fail("T31-camp")
+	# T32 (H12, кодекс-H12): встреча героев — обмен войсками и артефактами
+	# через экран; очки движения не передаются.
+	var t32 = scene.hub.trip
+	var s32: Dictionary = t32.state
+	s32.pos = s32.towns[0]
+	if 1 not in s32.party:
+		t32.select(1)
+	s32.party[0]["pos"] = 101
+	s32.army = ["C01", "C02"]
+	s32.party[0]["army"] = ["S01"]
+	s32.traits = [1, 0, 0, 0]
+	s32.party[0]["traits"] = [0, 0, 0, 0]
+	var moves32: int = int(s32.moves)
+	s32.seen[101] = true
+	t32.arrive(101)
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	if int(s32.get("meet", -1)) != 0 or not scene.hub.visible:
+		print("DIAG T32 meet=%s hero=%s" % [s32.get("meet", -1), s32.get("hero", -1)])
+		return fail("T32-meet")
+	var swap_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.visible and String(node.text).begins_with("→ C01"):
+			swap_btn = node
+	if swap_btn == null:
+		return fail("T32-swap-panel")
+	await gesture(scene, scene.panel.offset + swap_btn.get_global_rect().get_center())
+	if s32.army != ["C02"] or s32.party[0]["army"] != ["S01", "C01"]:
+		return fail("T32-swap")
+	if int(s32.moves) != moves32:
+		return fail("T32-moves")
+	var relic_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.visible and String(node.text).begins_with("→ Перстень силы"):
+			relic_btn = node
+	if relic_btn == null:
+		return fail("T32-relic-panel")
+	await gesture(scene, scene.panel.offset + relic_btn.get_global_rect().get_center())
+	if int(s32.traits[0]) != 0 or int(s32.party[0]["traits"][0]) != 1:
+		return fail("T32-relic")
+	var done_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.visible and String(node.text) == "Готово":
+			done_btn = node
+	if done_btn == null:
+		return fail("T32-done-panel")
+	await gesture(scene, scene.panel.offset + done_btn.get_global_rect().get_center())
+	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
+		return fail("T32-done")
 	return true

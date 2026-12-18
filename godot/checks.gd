@@ -527,6 +527,40 @@ func roads(db: Dictionary) -> bool:
 		return false
 	if t2.grant_xp(50) != 10 or int(st.xp) != 100 or int(st.atk) + int(st.def) != 1:
 		return false
+	# H12 (кодекс-H12): встреча — обмен войсками и артефактами, без движения
+	t2.file = ""
+	t2.start(0)
+	var sh: Dictionary = t2.state
+	if t2.town() < 0:
+		return false
+	t2.select(1)
+	if int(sh.hero) != 1 or 0 not in sh.party:
+		return false
+	sh.party[0]["pos"] = 501
+	sh.army = ["C01", "C02"]
+	sh.party[0]["army"] = ["S01"]
+	sh.traits = [1, 0, 0, 0]
+	sh.party[0]["traits"] = [0, 0, 0, 0]
+	var moves_h: int = int(sh.moves)
+	sh.seen[501] = true
+	t2.arrive(501)
+	if int(sh.get("meet", -1)) != 0:
+		return false
+	t2.exchange(true, 0)
+	if sh.army != ["C02"] or sh.party[0]["army"] != ["S01", "C01"]:
+		return false
+	if int(sh.moves) != moves_h:
+		return false
+	t2.exchange_relic(0, true)
+	if int(sh.traits[0]) != 0 or int(sh.party[0]["traits"][0]) != 1:
+		return false
+	sh.party[0]["army"] = ["A", "B", "C", "D", "E", "F", "G"]
+	t2.exchange(true, 0)
+	if sh.army != ["C02"] or sh.party[0]["army"].size() != 7:
+		return false
+	t2.meet_done()
+	if int(sh.get("meet", -1)) != -1:
+		return false
 	return true
 
 
