@@ -459,15 +459,23 @@ func run(scene) -> bool:
 	print("DIAG T32 start")
 	var t32 = scene.hub.trip
 	var s32: Dictionary = t32.state
-	s32.pos = s32.towns[0]
-	if 1 not in s32.party:
-		t32.select(1)
-	print("DIAG T32a hero=%s party=%s gold=%s" % [s32.get("hero"), s32.party.keys(), s32.get("gold")])
-	s32.party[0]["pos"] = 101
+	# активный герой может быть любым (E2E стартует с.realm) — встречного
+	# создаём вручную, как это делает select(), без привязки к номеру.
+	var active32: int = int(s32.get("hero", 0))
+	var other32: int = (active32 + 1) % 3
+	if other32 not in s32.party:
+		s32.party[other32] = {
+			"pos": int(s32.get("pos", -1)),
+			"moves": 800,
+			"army": [],
+			"traits": [0, 0, 0, 0]
+		}
+	print("DIAG T32a hero=%s other=%s party=%s" % [active32, other32, s32.party.keys()])
+	s32.party[other32]["pos"] = 101
 	s32.army = ["C01", "C02"]
-	s32.party[0]["army"] = ["S01"]
+	s32.party[other32]["army"] = ["S01"]
 	s32.traits = [1, 0, 0, 0]
-	s32.party[0]["traits"] = [0, 0, 0, 0]
+	s32.party[other32]["traits"] = [0, 0, 0, 0]
 	var moves32: int = int(s32.moves)
 	s32.seen[101] = true
 	t32.arrive(101)
@@ -475,7 +483,7 @@ func run(scene) -> bool:
 	scene.hub._world()
 	print("DIAG T32c after-world")
 	await scene.get_tree().process_frame
-	if int(s32.get("meet", -1)) != 0 or not scene.hub.visible:
+	if int(s32.get("meet", -1)) != other32 or not scene.hub.visible:
 		print("DIAG T32 meet=%s hero=%s" % [s32.get("meet", -1), s32.get("hero", -1)])
 		return fail("T32-meet")
 	print("DIAG T32 exchange screen shown")
@@ -486,7 +494,7 @@ func run(scene) -> bool:
 	if swap_btn == null:
 		return fail("T32-swap-panel")
 	await gesture(scene, scene.panel.offset + swap_btn.get_global_rect().get_center())
-	if s32.army != ["C02"] or s32.party[0]["army"] != ["S01", "C01"]:
+	if s32.army != ["C02"] or s32.party[other32]["army"] != ["S01", "C01"]:
 		return fail("T32-swap")
 	if int(s32.moves) != moves32:
 		return fail("T32-moves")
@@ -497,7 +505,7 @@ func run(scene) -> bool:
 	if relic_btn == null:
 		return fail("T32-relic-panel")
 	await gesture(scene, scene.panel.offset + relic_btn.get_global_rect().get_center())
-	if int(s32.traits[0]) != 0 or int(s32.party[0]["traits"][0]) != 1:
+	if int(s32.traits[0]) != 0 or int(s32.party[other32]["traits"][0]) != 1:
 		return fail("T32-relic")
 	var done_btn: Button = null
 	for node in scene.hub.screen.get_children():
