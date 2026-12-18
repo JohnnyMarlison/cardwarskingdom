@@ -358,11 +358,16 @@ func run(scene) -> bool:
 		return fail("T30-panel")
 	var c_rect: Rect2 = cancel_btn.get_global_rect()
 	var c_center: Vector2 = c_rect.get_center()
-	var hit = scene.get_viewport().gui_find_control(c_center)
 	print(
 		(
-			"DIAG T30 pre-click rect=%s center=%s hit=%s paneloff=%s screenpos=%s"
-			% [c_rect, c_center, hit, scene.panel.offset, scene.hub.screen.position]
+			"DIAG T30 pre-click rect=%s center=%s paneloff=%s screenpos=%s visible=%s"
+			% [
+				c_rect,
+				c_center,
+				scene.panel.offset,
+				scene.hub.screen.position,
+				cancel_btn.visible,
+			]
 		)
 	)
 	await gesture(scene, c_center)

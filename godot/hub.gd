@@ -1006,6 +1006,7 @@ func _travel(action: Callable) -> void:
 
 
 func _march(id: int) -> void:
+	print("DIAG MARCH id=%d pending=%d" % [id, trip.pending])
 	trip.move(id)
 	if trip.town() >= 0:
 		castle = trip.town()
