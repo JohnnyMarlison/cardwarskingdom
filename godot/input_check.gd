@@ -395,7 +395,6 @@ func run(scene) -> bool:
 	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
 	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
 	# библиотека по уровню; статы и опыт живут в матче.
-	print("DIAG T31 start")
 	var t31 = scene.hub.trip
 	var s31: Dictionary = t31.state
 	var atk0: int = int(s31.get("atk", 0))
@@ -420,7 +419,6 @@ func run(scene) -> bool:
 	if arena_btn == null:
 		return fail("T31-panel")
 	await gesture(scene, scene.panel.offset + arena_btn.get_global_rect().get_center())
-	print("DIAG T31 arena clicked")
 	if int(s31.get("atk", 0)) != atk0 + 2 or int(s31.get("arena_pending", -1)) != -1:
 		return fail("T31-arena")
 	s31.xp = 0
@@ -456,7 +454,6 @@ func run(scene) -> bool:
 		return fail("T31-camp")
 	# T32 (H12, кодекс-H12): встреча героев — обмен войсками и артефактами
 	# через экран; очки движения не передаются.
-	print("DIAG T32 start")
 	var t32 = scene.hub.trip
 	var s32: Dictionary = t32.state
 	# активный герой может быть любым (E2E стартует с.realm) — встречного
@@ -470,7 +467,6 @@ func run(scene) -> bool:
 			"army": [],
 			"traits": [0, 0, 0, 0]
 		}
-	print("DIAG T32a hero=%s other=%s party=%s" % [active32, other32, s32.party.keys()])
 	s32.party[other32]["pos"] = 101
 	s32.army = ["C01", "C02"]
 	s32.party[other32]["army"] = ["S01"]
@@ -479,14 +475,11 @@ func run(scene) -> bool:
 	var moves32: int = int(s32.moves)
 	s32.seen[101] = true
 	t32.arrive(101)
-	print("DIAG T32b meet=%s" % [s32.get("meet")])
 	scene.hub._world()
-	print("DIAG T32c after-world")
 	await scene.get_tree().process_frame
 	if int(s32.get("meet", -1)) != other32 or not scene.hub.visible:
 		print("DIAG T32 meet=%s hero=%s" % [s32.get("meet", -1), s32.get("hero", -1)])
 		return fail("T32-meet")
-	print("DIAG T32 exchange screen shown")
 	var swap_btn: Button = null
 	for node in scene.hub.screen.get_children():
 		if node is Button and node.visible and String(node.text).begins_with("→ C01"):
