@@ -356,21 +356,9 @@ func run(scene) -> bool:
 			cancel_btn = node
 	if cancel_btn == null:
 		return fail("T30-panel")
-	var c_rect: Rect2 = cancel_btn.get_global_rect()
-	var c_center: Vector2 = c_rect.get_center()
-	print(
-		(
-			"DIAG T30 pre-click rect=%s center=%s paneloff=%s screenpos=%s visible=%s"
-			% [
-				c_rect,
-				c_center,
-				scene.panel.offset,
-				scene.hub.screen.position,
-				cancel_btn.visible,
-			]
-		)
-	)
-	await gesture(scene, c_center)
+	# hub — CanvasLayer с offset: get_global_rect() в координатах слоя,
+	# к вьюпорту добавляем panel.offset (== hub.offset), как все жесты теста.
+	await gesture(scene, scene.panel.offset + cancel_btn.get_global_rect().get_center())
 	if m_trip.pending != -1 or not scene.hub.visible:
 		print("DIAG T30 cancel pending=%s hub=%s" % [m_trip.pending, scene.hub.visible])
 		return fail("T30-cancel")
@@ -383,7 +371,7 @@ func run(scene) -> bool:
 			start_btn = node
 	if start_btn == null:
 		return fail("T30-panel2")
-	await gesture(scene, start_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + start_btn.get_global_rect().get_center())
 	await scene.get_tree().process_frame
 	if (
 		scene.hub.visible
