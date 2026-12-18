@@ -30,7 +30,8 @@ const SITES = [
 	"Башня Малрина",
 	"Библиотека",
 	"Военная академия",
-	"Лагерь наёмников"
+	"Лагерь наёмников",
+	"Банк существ"
 ]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
 const ARMY = [
@@ -152,6 +153,8 @@ func _populate(q: int, pool: Array) -> void:
 	if not center:
 		# Объекты первой версии (§2/MQ01, §14.22): по одному в каждой зоне.
 		objects.append_array([12, 13, 14, 15, 16])
+		# MQ06/H21 (чат 18.12): два банка существ в каждой зоне.
+		objects.append_array([17, 17])
 	for kind in objects:
 		var id: int = pool.pop_back()
 		state.sites[id] = kind
@@ -159,7 +162,10 @@ func _populate(q: int, pool: Array) -> void:
 			state.towns.append(id)
 			state.factions.append(randi_range(0, 3))
 			state.levels.append(0)
-		if center or kind == 0 or randf() < 0.2:
+		if kind == 17:
+			# MQ06: банк — охрана 4–5 бойцов (как в центре/на заставе).
+			_guard(id, 5)
+		elif center or kind == 0 or randf() < 0.2:
 			_guard(id, 5 if center else 2)
 	# Density is a relative weight, not a fixed count per map.
 	var bands: Array = CENTER if center else OUTER
@@ -600,6 +606,28 @@ func arrive(id: int) -> void:
 		16:
 			state["atk"] = int(state.get("atk", 0)) + 1
 			note = "Лагерь наёмников: Атака +1."
+		17:
+			# MQ06 (чат 18.12): охрана побеждена — два бойца фракции зоны
+			# (слот3) в отряд, иначе в гарнизон домашнего замка.
+			var got := 0
+			for n in 2:
+				if state.army.size() < 7:
+					state.army.append(ARMY[zone(id)][3])
+					got += 1
+				elif int(state.get("home", -1)) >= 0:
+					if not state.has("garrison"):
+						state.garrison = {}
+					var gq: int = int(state.home)
+					if not state.garrison.has(gq):
+						state.garrison[gq] = []
+					if state.garrison[gq].size() < 7:
+						state.garrison[gq].append(ARMY[zone(id)][3])
+						got += 1
+			note = (
+				"Банк существ: +%d бойца." % got
+				if got > 0
+				else "Банк взят, но отряд и гарнизон полны."
+			)
 
 
 func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
