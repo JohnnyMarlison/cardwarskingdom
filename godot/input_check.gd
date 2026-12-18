@@ -212,10 +212,12 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(1190, 640))
 	await gesture(scene, ally, enemy)
 	await gesture(scene, scene.panel.offset + Vector2(694, 607), ally)
-	scene.select_mode("flip")
-	await gesture(scene, ally)
-	await gesture(scene, second)
-	# в jck-уроке нет шага flip (GDD: существа не двигаются) — ждём размер LESSON
+	# в jck-уроке нет шага flip (GDD: существа не двигаются): когда урок уже
+	# завершён, leave() показал меню — flip-жесты по нему не посылаем
+	if scene.lesson < scene.LESSON.size():
+		scene.select_mode("flip")
+		await gesture(scene, ally)
+		await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return fail("T25")
 	push_error("NAV0 msg=" + scene.hub.message.text)
