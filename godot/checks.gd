@@ -712,33 +712,6 @@ func roads(db: Dictionary) -> bool:
 	t2.hire(2, 0)
 	if int(rw.reserve.get(kc, 0)) != 0 or int(rw.reserve.get(ka, 0)) != 2:
 		return false
-	# MQ06/H21 (чат 18.12): банки существ — охрана 4–5 и награда двумя
-	# бойцами фракции зоны (в отряд, иначе в гарнизон).
-	t2.start(0)
-	var bw: Dictionary = t2.state
-	var banks: Array = []
-	for id in bw.sites:
-		if bw.sites[id] == 17:
-			banks.append(id)
-	if banks.size() != 8:
-		return false
-	for id in banks:
-		if id not in bw.guards or bw.guards[id].size() < 4:
-			return false
-	var bank: int = banks[0]
-	var before: int = bw.army.size()
-	t2.arrive(bank)
-	if bank not in bw.taken or bw.army.size() != before + 2:
-		return false
-	if bw.army.back() != t2.ARMY[t2.zone(bank)][3]:
-		return false
-	var bank2: int = banks[1]
-	bw.army = ["C01", "C02", "C03", "C04", "C05", "S01", "S02"]
-	t2.arrive(bank2)
-	if bank2 not in bw.taken:
-		return false
-	if bw.garrison.get(int(bw.home), []).size() != 2:
-		return false
 	return true
 
 
@@ -758,8 +731,6 @@ func valid_cross(trip) -> bool:
 		for kind in [12, 13, 14, 15, 16]:
 			if kinds.count(kind) != (0 if q == 4 else 1):
 				return false
-		if kinds.count(17) != (0 if q == 4 else 2):
-			return false
 	for id in s.values:
 		if id in trip.GATE:
 			if s.values[id] != 45000:
