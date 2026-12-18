@@ -1,0 +1,427 @@
+extends SceneTree
+## Headless-проверки JCK-правил (GDD v0.3 §13) — эталон: tests/test_jck_engine.py.
+## Запуск: godot --headless --path godot --script res://jck_check.gd
+## CI: печатает JCK_OK при успехе, JCK_FAIL <n> при провале.
+
+const Rules = preload("res://jck_rules.gd")
+
+var fails := 0
+var content: Dictionary = {}
+
+
+func _init() -> void:
+	content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
+	if content == null or not content.has("cards"):
+		print("JCK_FAIL data")
+		quit(1)
+		return
+	_test_energy()
+	_test_summon_costs()
+	_test_damage_formula()
+	_test_shield()
+	_test_crit()
+	_test_spell_bypass_def()
+	_test_no_cap_growth()
+	_test_commit_limit()
+	_test_taunt()
+	_test_counter()
+	_test_r01_draw()
+	_test_flop()
+	_test_poison_owner_end()
+	_test_freeze()
+	_test_atomic()
+	_test_win()
+	_test_return_to_hand()
+	_test_determinism()
+	_test_ai_duel()
+	if fails == 0:
+		print("JCK_OK")
+		quit(0)
+	else:
+		print("JCK_FAIL ", fails)
+		quit(1)
+
+
+func check(cond: bool, name: String) -> void:
+	if cond:
+		print("  ok   ", name)
+	else:
+		fails += 1
+		print("  FAIL ", name)
+
+
+func battle(hand0: Array, hand1: Array, seed_v: int = 1) -> Rules:
+	var g = Rules.new(content, seed_v)
+	g.sides[0].hand = hand0.duplicate()
+	g.sides[1].hand = hand1.duplicate()
+	g.sides[0].support = []
+	g.sides[1].support = []
+	return g
+
+
+func row0(g: Rules) -> Array:
+	return g.units(0)
+
+
+func row1(g: Rules) -> Array:
+	return g.units(1)
+
+
+# ---------------------------------------------------------------- EN: энергия
+
+func _test_energy() -> void:
+	var g = battle(["C01"], ["S01"])
+	check(g.sides[0].energy == 3, "EN01 старт3")
+	check(g.act("play", 0, 0), "EN04 первый призыв платный")
+	check(g.sides[0].energy == 1, "EN01 после призыва C01 (3-2=1)")
+	check(g.act("end"), "ход1 завершается")
+	check(g.sides[1].energy == 3, "EN01 свежая энергия соперника")
+	check(g.act("end"), "ход2 завершается")
+	check(g.sides[0].energy == 4, "EN01 +1 за свой ход")
+	for i in 30:
+		g.act("end")
+	check(g.sides[g.active].energy == 10, "EN01 потолок 10")
+
+
+func _test_summon_costs() -> void:
+	var g = battle(["C01", "C01"], ["S01"])
+	check(g.act("play", 0, 0), "призыв C01")
+	check(g.sides[0].energy == 1, "энергия1 осталась")
+	var hand_before := g.sides[0].hand.size()
+	check(not g.act("play", 0, 1), "второй C01 не по карману")
+	check(g.sides[0].hand.size() == hand_before, "O05 рука не изменилась")
+	check(g.sides[0].energy == 1, "O05 энергия не изменилась")
+
+
+# ---------------------------------------------------------------- F: формулы
+
+func _test_damage_formula() -> void:
+	var g = battle(["C01"], ["S01"])
+	g.act("play", 0, 0)
+	g.act("end")
+	g.act("play", 0, 0)
+	g.act("end")
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	tgt["def"] = 50
+	var hp: int = tgt.hp
+	g.act("attack", int(att.lane), int(tgt.lane))
+	check(hp - int(tgt.hp) == 1, "F01/F03 атака2 × защита50%% = 1")
+
+	var g2 = battle(["C01"], ["S01"])
+	g2.act("play", 0, 0)
+	g2.act("end")
+	g2.act("play", 0, 0)
+	g2.act("end")
+	var t2 = row1(g2)[0]
+	t2["def"] = 100
+	var hp2: int = t2.hp
+	g2.act("attack", 0, int(t2.lane))
+	check(int(t2.hp) == hp2, "F09 урон0 при защите100%%")
+	check(g2.last_action == "attack", "F09 попадание засчитано")
+
+
+func _test_shield() -> void:
+	var g = battle(["C04"], ["C05"])
+	g.act("play", 0, 0)
+	g.act("end")
+	check(g.act("play", 0, 0), "C05 со щитом (старая игра)")
+	g.act("end")
+	var tgt = row1(g)[0]
+	var hp: int = tgt.hp
+	g.act("attack", 0, int(tgt.lane))
+	check(bool(tgt.shield) == false and int(tgt.hp) == hp, "F05 щит поглощает первое попадание")
+	g.act("end")
+	g.act("end")
+	g.act("attack", 0, int(tgt.lane))
+	check(int(tgt.hp) == hp - 1, "F05 второй удар проходит")
+
+
+func _test_crit() -> void:
+	var found := false
+	for seed_v in 80:
+		var g = battle(["N02"], ["I03"], seed_v + 1)
+		g.act("play", 0, 0)
+		g.act("end")
+		g.sides[1].energy = 10
+		g.act("play", 0, 0)
+		g.act("end")
+		g.sides[0].energy = 10
+		var tgt = row1(g)[0]
+		var hp: int = tgt.hp
+		g.act("attack", 0, int(tgt.lane))
+		if hp - int(tgt.hp) == 6:
+			found = true
+			break
+	check(found, "F04 крит N02 12%%×2 находится за 80 seed")
+
+
+func _test_spell_bypass_def() -> void:
+	var g = battle(["SP01"], ["S01"])
+	g.act("end")
+	g.act("play", 0, 0)
+	g.act("end")
+	var tgt = row1(g)[0]
+	tgt["def"] = 90
+	check(g.act("play", 0, int(tgt.lane)), "SP01 летит в цель")
+	check(5 - int(tgt.hp) == 3, "F06 заклинание обходит защиту (3 урона)")
+
+
+func _test_no_cap_growth() -> void:
+	var g = battle(["C01", "SP11"], ["S01"])
+	g.act("play", 0, 0)
+	g.sides[0].energy = 10
+	var ally = row0(g)[0]
+	var idx := g.sides[0].hand.find("SP11")
+	check(g.act("play", idx, int(ally.lane)), "SP11 применён")
+	check(int(ally.hp) == int(ally.cap), "F07 без роста максимума — лечение до потолка")
+
+
+# ---------------------------------------------------------------- EN/K37: поле
+
+func _test_commit_limit() -> void:
+	var g = battle(["C01", "C04", "C05", "C02", "C03", "C06"], [])
+	g.sides[0].energy = 30
+	var ok := true
+	for key in ["C01", "C04", "C05", "C02"]:
+		var idx: int = g.sides[0].hand.find(key)
+		ok = g.act("play", idx, g._first_free_slot()) and ok
+	check(ok and row0(g).size() == 4, "EN03 четыре позиции заняты")
+	var idx3: int = g.sides[0].hand.find("C03")
+	check(not g.act("play", idx3, 0), "EN03 позиция занята")
+	row0(g)[0].hp = 0
+	g._clean()
+	var idx3b: int = g.sides[0].hand.find("C03")
+	check(g.act("play", idx3b, g._first_free_slot()), "K37 3 активных +1 сброшенный < 5")
+	row0(g)[0].hp = 0
+	g._clean()
+	var idx6: int = g.sides[0].hand.find("C06")
+	check(not g.act("play", idx6, g._first_free_slot()), "K37 3+2 = 5 → призыв запрещён")
+	check(g.sides[0].hand.has("C06"), "O05 карта осталась в руке")
+
+
+func _test_taunt() -> void:
+	var g = battle(["C01", "B04"], ["C05", "C04"])
+	g.act("play", 0, 0)
+	g.act("end")
+	g.sides[1].energy = 10
+	g.act("play", 0, 0)  # C04 → слот0
+	g.act("play", 0, 1)  # C05 → слот1 (проводка)
+	g.act("end")
+	g.sides[0].energy = 10
+	check(not g.act("attack", 0, 0), "L03 мимо провокации нельзя")
+	check(g.act("attack", 0, 1), "L03 по провокации — можно")
+	g.sides[0].energy = 10
+	var idx_b04: int = g.sides[0].hand.find("B04")
+	check(g.act("play", idx_b04, g._first_free_slot()), "B04 призван")
+	var b04 = null
+	for u in row0(g):
+		if u.key == "B04":
+			b04 = u
+	check(b04 != null and g.act("attack", int(b04.lane), 0), "B04 игнорирует провокацию")
+
+	var g2 = battle(["I03"], ["S01"])
+	g2.sides[0].energy = 10
+	g2.act("play", 0, 0)
+	g2.act("end")
+	g2.act("play", 0, 0)
+	g2.act("end")
+	check(not g2.act("attack", 0, 0), "I03 не может атаковать")
+
+
+func _test_counter() -> void:
+	var g = battle(["C01", "C04"], ["S01"])
+	g.act("play", 0, 0)
+	g.act("play", 0, 1)
+	g.act("end")
+	g.act("play", 0, 0)
+	g.act("end")
+	var att = row0(g)[0]
+	var att2 = row0(g)[1]
+	var tgt = row1(g)[0]
+	var hp_att: int = att.hp
+	g.act("attack", int(att.lane), int(tgt.lane))
+	check(int(att.hp) == hp_att - 1, "H25 S01 контратакует (Ответ1 = 1 урон)")
+	check(int(g.sides[1].counter) == 0, "H25 бюджет контратак израсходован")
+	var hp2: int = att2.hp
+	g.act("attack", int(att2.lane), int(tgt.lane))
+	check(int(att2.hp) == hp2, "H25 второй атаке в раунде контратаки нет")
+	g.act("end")
+	check(int(g.sides[1].counter) == 1, "H25 бюджет восстановлен на своём ходу")
+
+	var g3 = battle(["I02"], ["S01"])
+	g3.sides[0].energy = 10
+	g3.act("play", 0, 0)
+	g3.act("end")
+	g3.act("play", 0, 0)
+	g3.act("end")
+	g3.sides[0].energy = 10
+	var i02 = row0(g3)[0]
+	var foe = row1(g3)[0]
+	var hp_i: int = i02.hp
+	g3.act("attack", int(i02.lane), int(foe.lane))
+	check(int(i02.hp) == hp_i, "I02 не провоцирует контратаку")
+
+
+# ---------------------------------------------------------------- R: карты
+
+func _test_r01_draw() -> void:
+	var g = battle(["C01", "C04", "C05"], ["S01"])
+	g.act("play", 0, 0)
+	g.act("play", 0, 1)
+	g.act("end")
+	g.act("play", 0, 0)
+	g.act("end")
+	var att = row0(g)[0]
+	var att2 = row0(g)[1]
+	var tgt = row1(g)[0]
+	g.act("attack", int(att.lane), int(tgt.lane))
+	check(g.sides[0].hand.has("SP03"), "R01 первая атака → карта личного набора")
+	check(int(att.next_card) == 1, "R02 индекс личного набора сдвинулся")
+	var hand_size: int = g.sides[0].hand.size()
+	g.act("attack", int(att2.lane), int(tgt.lane))
+	check(g.sides[0].hand.size() == hand_size, "R01 вторая атака за ход без карты")
+	check(int(att2.next_card) == 0, "R02 у второго бойца цикл не тронут")
+
+
+func _test_flop() -> void:
+	var g = battle(["C01", "SP06", "SP02", "SP06", "SP02", "F05"], [])
+	g.sides[0].energy = 30
+	g.act("play", 0, 0)  # призыв → шаг1
+	check(int(g.sides[0].meter) == 1, "K36 призыв добавляет шаг")
+	var idx6: int = g.sides[0].hand.find("SP06")
+	g.act("play", idx6, 0)
+	var idx2: int = g.sides[0].hand.find("SP02")
+	g.act("play", idx2, 0)
+	var idxf: int = g.sides[0].hand.find("F05")
+	check(g.act("play", idxf, 0), "F05 сыграна")
+	check(int(g.sides[0].meter) == 3, "K36 F-карта не добавляет шаг")
+	idx6 = g.sides[0].hand.find("SP06")
+	g.act("play", idx6, 0)
+	idx2 = g.sides[0].hand.find("SP02")
+	g.act("play", idx2, 0)
+	check(int(g.sides[0].meter) == 0, "K36 пятый шаг сбрасывает счётчик")
+	check(g.sides[0].hand.has("F01"), "R03/K36 выдана особая карта из очереди (F01)")
+
+
+func _test_poison_owner_end() -> void:
+	var g = battle(["B01"], ["I03"])
+	g.sides[0].energy = 10
+	g.act("play", 0, 0)
+	g.act("end")
+	g.sides[1].energy = 10
+	g.act("play", 0, 0)
+	g.act("end")
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	var hp: int = tgt.hp
+	g.act("attack", int(att.lane), int(tgt.lane))
+	check(int(tgt.poison) == 3 and int(tgt.hp) == hp - 4, "яд наложен, тикает не сразу")
+	g.act("end")
+	check(int(tgt.hp) == hp - 5 and int(tgt.poison) == 2, "O02 тик яда в конце хода наложившего")
+
+	var g2 = battle(["I03"], ["B01"])
+	g2.sides[0].energy = 10
+	g2.act("play", 0, 0)
+	g2.act("end")
+	g2.sides[1].energy = 10
+	g2.act("play", 0, 0)
+	g2.act("end")
+	g2.act("end")  # ход0 пропускаем — B01 готов со2-го хода
+	var me = row0(g2)[0]
+	var foe = row1(g2)[0]
+	var hp2: int = me.hp
+	g2.act("attack", int(foe.lane), int(me.lane))
+	check(int(me.poison) == 3, "яд от соперника наложен")
+	g2.act("end")  # конец хода наложившего (сторона1)
+	check(int(me.hp) == hp2 - 5 and int(me.poison) == 2, "O02 чужой яд тикает в конце чужого хода")
+
+
+func _test_freeze() -> void:
+	var g = battle(["C01"], ["S01", "SP04"])
+	g.act("play", 0, 0)
+	g.act("end")
+	g.sides[1].energy = 10
+	g.act("play", 0, 0)
+	var idx: int = g.sides[1].hand.find("SP04")
+	check(g.act("play", idx, 0), "SP04 заморозил C01")
+	g.act("end")
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	check(bool(att.tired), "замороженный пропускает ход")
+	check(not g.act("attack", int(att.lane), int(tgt.lane)), "атака замороженного запрещена")
+	g.act("end")
+	g.act("end")
+	check(not bool(att.tired), "заморозка снята к следующему ходу")
+
+
+func _test_atomic() -> void:
+	var g = battle(["SP01"], [])
+	var hand := str(g.sides[0].hand)
+	var energy: int = g.sides[0].energy
+	check(not g.act("play", 0, 0), "O05 заклинание без цели отклонено")
+	check(str(g.sides[0].hand) == hand and g.sides[0].energy == energy, "O05 состояние не изменилось")
+
+
+func _test_win() -> void:
+	var g = battle(["C01", "C04"], ["S01"])
+	g.act("play", 0, 0)
+	g.act("end")
+	g.act("play", 0, 0)
+	g.act("end")
+	row1(g)[0].hp = 0
+	g._clean()
+	check(g.winner == 0, "H38 победа, когда у соперника нет существ")
+	check(not g.act("end"), "после победы ходы запрещены")
+
+	var g2 = battle(["C01"], [])
+	g2.act("play", 0, 0)
+	g2._check_win()
+	check(g2.winner == -1, "§6.0 нет победы до развёртывания обеих сторон")
+
+
+func _test_return_to_hand() -> void:
+	var g = battle(["C01", "SP08"], [])
+	g.act("play", 0, 0)
+	g.act("end")
+	g.act("end")
+	var ally = row0(g)[0]
+	var idx: int = g.sides[0].hand.find("SP08")
+	check(g.act("play", idx, int(ally.lane)), "SP08 применён")
+	check(row0(g).is_empty(), "существо покинуло поле")
+	check(g.sides[0].hand.has("C01"), "существо вернулось в руку")
+	check(g.sides[0].discard.is_empty(), "это не смерть (в discard не попало)")
+
+
+# ---------------------------------------------------------------- детерминизм / ИИ
+
+func _run_ai(seed_v: int) -> Dictionary:
+	var g = Rules.new(content, seed_v)
+	var log := ""
+	var steps := 0
+	while g.winner == -1 and steps < 600:
+		g.bot()
+		log += str(g.frame()) + "|"
+		steps += 1
+	return {"winner": g.winner, "log": log, "steps": steps, "game": g}
+
+
+func _test_determinism() -> void:
+	var a := _run_ai(42)
+	var b := _run_ai(42)
+	check(int(a.winner) != -1, "GM04 AI-партия завершается")
+	check(a.log == b.log and a.winner == b.winner, "GM04 одинаковый seed → одинаковый ход партии")
+	var g = Rules.new(content, 42)
+	var log := ""
+	var steps := 0
+	while g.winner == -1 and steps < 600:
+		g.bot()
+		log += str(g.frame()) + "|"
+		steps += 1
+	check(log == a.log, "GM04 повторная партия воспроизводима покадрово")
+
+
+func _test_ai_duel() -> void:
+	var res := _run_ai(3)
+	check(int(res.winner) in [0, 1], "AI-дуэль доходит до победы")
+	print("  info AI-партия: ходов ", res.steps, ", победитель ", res.winner)

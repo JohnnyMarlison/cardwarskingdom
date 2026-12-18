@@ -1,0 +1,909 @@
+# gdlint: disable=max-file-lines,max-returns,max-line-length
+extends RefCounted
+## Jebus Card Kingdom — правила боя (GDD v0.3), headless-ядро.
+## API совместим с battle.gd (act/bot/frame/spell_damage/defender_for/cheap/_spawn,
+## winner = -1, sides[*] c row/hand/energy/meter) — для переиспользования UI.
+## Эталон корректности: tests/test_jck_engine.py (pytest, GDD §13).
+
+const START_ENERGY := 3        # EN01: старт 3, +1 за ход, потолок 10
+const MAX_ENERGY := 10
+const FIELD_SLOTS := 4         # EN03
+const COMMIT_LIMIT := 5        # K37
+const METER_FLOP := 5          # K36
+const POISON_DURATION := 3     # старая игра
+const COUNTER_BUDGET := 1      # H25
+const SHIELD_SPAWN := ["S02", "C05"]
+const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
+const LAND_KEYS := ["L01", "L02", "L03", "L04"]
+const TAUNT := ["C05", "I03"]
+const PIERCE_TAUNT := ["B04", "I02"]
+const NO_COUNTER_OUT := ["I02"]
+const RUSH := ["S03", "I04", "B04"]
+const NO_ATTACK := ["I03"]
+const COUNTER_CAPABLE := ["S01"]
+const POISON_ON_HIT := ["B01"]
+const SPELL_DAMAGE := {
+	"SP01": 3, "SP05": 2, "SP07": 2, "SP12": 2, "F01": 4, "F04": 2, "SP10": 1
+}
+const SPELL_HEAL := {"SP02": 4, "SP07": 2, "SP11": 3, "F03": 5}
+const FLAT_ABILITY := {"N03": 2, "C03": 2}
+const CRIT := {"N02": [12, 2]}
+const VAMP := {"B03": 2}
+const SPECIAL_QUEUE := [0, 1]
+const SPECIALS := [
+	["F01", "F05", "F06", "F04", "F03"],
+	["F02", "F06", "F05", "F03", "F01"],
+	["F05", "F04", "F03", "F01", "F06"],
+]
+const POOLS := {
+	"C01": ["SP03", "SP06", "SP02", "L01", "SP01"],
+	"C02": ["SP03", "SP06", "L01", "SP03", "SP09"],
+	"C03": ["SP01", "L01", "SP03", "SP11", "SP12"],
+	"C04": ["L01", "SP03", "SP02", "SP11", "SP06"],
+	"C05": ["SP06", "SP02", "L01", "SP06", "SP11"],
+	"C06": ["SP09", "SP03", "L01", "SP11", "SP01"],
+	"S01": ["SP06", "SP02", "L02", "SP01", "SP11"],
+	"S02": ["L02", "SP06", "SP06", "SP02", "SP08"],
+	"S03": ["SP01", "L02", "SP06", "SP12", "SP02"],
+	"S04": ["SP02", "SP11", "L02", "SP02", "SP06"],
+	"S05": ["SP11", "L02", "SP01", "SP06", "SP02"],
+	"B01": ["SP05", "SP07", "L03", "SP05", "SP12"],
+	"B02": ["SP07", "SP02", "SP08", "L03", "SP06"],
+	"B03": ["L03", "SP07", "SP11", "SP07", "SP01"],
+	"B04": ["SP12", "L03", "SP05", "SP01", "SP08"],
+	"B05": ["SP05", "SP07", "SP04", "L03", "SP10"],
+	"I01": ["SP04", "L04", "SP01", "SP06", "SP12"],
+	"I02": ["SP01", "SP04", "SP12", "L04", "SP01"],
+	"I03": ["SP06", "L04", "SP11", "SP04", "SP10"],
+	"I04": ["SP04", "SP12", "L04", "SP01", "SP02"],
+	"I05": ["SP10", "SP04", "SP04", "L04", "SP07"],
+	"N01": ["SP02", "SP06", "SP01", "SP11", "SP08"],
+	"N02": ["SP01", "SP12", "SP01", "SP07", "SP04"],
+	"N03": ["SP12", "SP10", "SP11", "SP06", "SP01"],
+}
+
+var data: Dictionary = {}
+var cards: Dictionary = {}
+var sides: Array = []
+var active := 0
+var winner := -1
+var turn := 0
+var chapter := 0
+var hero := 0
+var phase := 1
+var rush := false
+var rng := RandomNumberGenerator.new()
+var serial := 0
+var last_action := "end"
+var last_card := ""
+var last_side := 0
+var last_lane := 0
+var impact := -1
+var started := false
+var _uid: Dictionary = {}
+
+
+func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player: int = 0, _deck: Array = []) -> void:
+	data = content
+	cards = content.get("cards", {})
+	if not data.has("factions"):
+		var factions := {}
+		for k in cards:
+			factions[k] = String(k)[0]
+		data["factions"] = factions
+	if not data.has("opponent"):
+		data["opponent"] = "Соперник"
+	rng.seed = initial_seed
+	for p in 2:
+		sides.append(_new_side(p))
+	# стартовые руки: отряд +3 карты поддержки (§6.0, дефолт старой игры)
+	var squad0 := _suit_squad("C")
+	var squad1 := _suit_squad("S")
+	for p in 2:
+		var squad: Array = squad0 if p == 0 else squad1
+		var hand: Array = []
+		for k in squad:
+			hand.append(k)
+		var pool := _support_keys()
+		for i in mini(3, pool.size()):
+			var idx := rng.randi_range(0, pool.size() - 1)
+			hand.append(pool[idx])
+			pool.remove_at(idx)
+		for i in range(hand.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = hand[i]
+			hand[i] = hand[j]
+			hand[j] = tmp
+		sides[p].hand = hand
+		sides[p].support = _support_keys()
+	_begin_turn(0)
+
+
+# --------------------------------------------------------------- конструкторы
+
+func _new_side(p: int) -> Dictionary:
+	return {
+		"index": p,
+		"hand": [],
+		"row": [null, null, null, null],
+		"discard": [],
+		"lands": [null, null, null, null],
+		"meter": 0,
+		"flop": SPECIALS[SPECIAL_QUEUE[p]].duplicate(),
+		"roster": [],
+		"support": [],
+		"used": [],
+		"origins": {},
+		"energy": START_ENERGY,
+		"turns": 0,
+		"extra": false,
+		"attacked": false,
+		"counter": COUNTER_BUDGET,
+		"deployed": false,
+	}
+
+
+func _is_creature(key: String) -> bool:
+	return int(cards[key].get("hp", 0)) > 0
+
+
+func _support_keys() -> Array:
+	var out: Array = []
+	for k in cards:
+		if not _is_creature(k) and k not in F_CARDS and k not in LAND_KEYS:
+			out.append(k)
+	for k in LAND_KEYS:
+		if cards.has(k):
+			out.append(k)
+	out.sort()
+	return out
+
+
+func _roster(deck: Array) -> Array:
+	var team: Array = []
+	var starter := ""
+	for key in deck:
+		if not _is_creature(key):
+			continue
+		if int(cards[key].cost) <= 3 and starter == "":
+			starter = key
+		if key not in team and team.size() < 5:
+			team.append(key)
+	if starter != "" and starter not in team and team.size() > 0:
+		team[4] = starter
+	return team
+
+
+func _suit_squad(suit: String) -> Array:
+	var deck: Array = []
+	for k in cards:
+		if String(k).begins_with(suit) and _is_creature(k):
+			deck.append(k)
+	deck.sort()
+	return _roster(deck)
+
+
+# --------------------------------------------------------------- утилиты
+
+func units(p: int) -> Array:
+	var out: Array = []
+	for u in sides[p].row:
+		if u:
+			out.append(u)
+	return out
+
+
+func unit_at(p: int, lane: int) -> Variant:
+	if lane < 0 or lane >= FIELD_SLOTS:
+		return null
+	return sides[p].row[lane]
+
+
+func power(u: Dictionary) -> int:
+	var atk: int = int(u.atk) + int(u.temp)
+	if int(u.land) == 0 and u.suit == "C":
+		atk += 1
+	return maxi(0, atk)
+
+
+func magic_for(key: String, c: Dictionary) -> int:
+	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if int(c.cost) >= 2 else 2)
+
+
+func cheap(key: String) -> bool:
+	return _is_creature(key) and int(cards[key].cost) <= 3
+
+
+func spell_damage(_key: String, _index: int = -1, _owner: int = -1) -> int:
+	return int(SPELL_DAMAGE.get(_key, 0))
+
+
+func defender_for(u: Dictionary, lane: int = -1) -> Variant:
+	var foes := units(1 - int(u.side))
+	if lane >= 0:
+		return unit_at(1 - int(u.side), lane)
+	if foes.is_empty():
+		return null
+	return foes[0]
+
+
+func living_count(p: int) -> int:
+	var n := units(p).size()
+	for k in sides[p].hand:
+		if _is_creature(k):
+			n += 1
+	return n
+
+
+# --------------------------------------------------------------- ход
+
+func _begin_turn(p: int) -> void:
+	var side: Dictionary = sides[p]
+	side.energy = mini(MAX_ENERGY, START_ENERGY + int(side.turns))
+	side.turns = int(side.turns) + 1
+	side.counter = COUNTER_BUDGET
+	side.attacked = false
+	if p == 0:
+		turn += 1
+	for u in units(p):
+		if u.ice:
+			u.tired = true
+			u.ice = false
+		else:
+			u.tired = false
+		_aura_regen(u)
+
+
+func _aura_regen(u: Dictionary) -> void:
+	var land = sides[int(u.side)].lands[int(u.lane)]
+	if (land == "L02" and u.suit == "S") or (land == "L01" and u.key == "C04"):
+		_heal(u, 1)
+
+
+func _end_turn() -> bool:
+	if winner != -1:
+		return false
+	var a := active
+	var side: Dictionary = sides[a]
+	# эффекты конца хода: яд, наложенный этой стороной (O02)
+	for p in 2:
+		for u in units(p).duplicate():
+			if int(u.poison) > 0 and u.poison_owner == a:
+				_damage(u, 1, "direct")
+				u.poison = int(u.poison) - 1
+	for u in units(a):
+		u.temp = 0
+	side.extra = false
+	_clean()
+	active = 1 - a
+	_begin_turn(active)
+	last_action = "end"
+	last_side = a
+	last_lane = 0
+	last_card = ""
+	return true
+
+
+# --------------------------------------------------------------- урон
+
+func _damage(target: Dictionary, amount: int, kind: String = "physical") -> int:
+	if target.shield:
+		target.shield = false
+		return 0
+	var dealt := amount
+	if kind == "physical":
+		dealt = dealt * (100 - int(target.get("def", 0))) / 100
+	dealt = maxi(0, dealt)
+	target.hp = int(target.hp) - dealt
+	return dealt
+
+
+func _heal(target: Dictionary, amount: int) -> int:
+	var before: int = int(target.hp)
+	target.hp = mini(int(target.cap), int(target.hp) + amount)
+	return int(target.hp) - before
+
+
+func _clean() -> void:
+	for p in 2:
+		var side: Dictionary = sides[p]
+		for lane in FIELD_SLOTS:
+			var u = side.row[lane]
+			if u and int(u.hp) <= 0:
+				side.row[lane] = null
+				side.discard.append(u.key)
+				_uid.erase(int(u.uid))
+	_check_win()
+
+
+func _check_win() -> void:
+	if not started:
+		return
+	for p in 2:
+		if living_count(p) == 0 and winner == -1:
+			winner = 1 - p
+			return
+
+
+# --------------------------------------------------------------- атака
+
+func _valid_targets(att: Dictionary) -> Array:
+	var foes := units(1 - int(att.side))
+	var taunts: Array = []
+	for u in foes:
+		if u.key in TAUNT:
+			taunts.append(u)
+	if not taunts.is_empty() and att.key not in PIERCE_TAUNT:
+		return taunts
+	return foes
+
+
+func _strike(att: Dictionary, tgt: Dictionary, safe: bool) -> void:
+	var raw := power(att)
+	var crit := false
+	if att.key in CRIT and not tgt.shield:
+		var cr: Array = CRIT[att.key]
+		if rng.randf() * 100.0 < float(cr[0]):
+			raw *= int(cr[1])
+			crit = true
+	impact = int(tgt.lane)
+	var dealt := _damage(tgt, raw, "physical")
+	if (
+		not safe
+		and att.key not in NO_COUNTER_OUT
+		and int(tgt.hp) > 0
+		and not tgt.ice
+		and tgt.key in COUNTER_CAPABLE
+		and int(sides[int(tgt.side)].counter) > 0
+	):
+		sides[int(tgt.side)].counter = int(sides[int(tgt.side)].counter) - 1
+		var c_raw := 1 if tgt.key == "S01" else power(tgt)
+		_damage(att, c_raw, "physical")
+	if int(tgt.hp) > 0:
+		if att.key in POISON_ON_HIT:
+			tgt.poison = POISON_DURATION
+			tgt.poison_owner = int(att.side)
+		var land = sides[int(att.side)].lands[int(att.lane)]
+		if land == "L04" and att.suit == "I" and rng.randf() * 100.0 < 10.0:
+			tgt.ice = true
+	if int(att.hp) > 0 and dealt > 0:
+		var drain: int = int(VAMP.get(att.key, 0))
+		if att.suit == "B" and sides[int(att.side)].lands[int(att.lane)] == "L03":
+			drain += 1
+		if drain > 0:
+			_heal(att, drain)
+	_clean()
+
+
+func _attack(index: int, lane: int) -> bool:
+	if winner != -1:
+		return false
+	var side: Dictionary = sides[active]
+	var att = unit_at(active, index)
+	var tgt = unit_at(1 - active, lane)
+	if att == null or tgt == null:
+		return false
+	if int(tgt.hp) <= 0:
+		return false
+	if att.tired or att.key in NO_ATTACK:
+		return false
+	if tgt not in _valid_targets(att):
+		return false
+	var cost: int = int(att.attack_cost)
+	if cost > int(side.energy):
+		return false
+	side.energy = int(side.energy) - cost
+	att.tired = true
+	var first: bool = not side.attacked
+	side.attacked = true
+	if first:
+		_flup(att, tgt)
+	_strike(att, tgt, false)
+	if first:
+		_draw_r01(att)
+	_clean()
+	return true
+
+
+func _draw_r01(u: Dictionary) -> void:
+	if not POOLS.has(u.key):
+		return
+	var pool: Array = POOLS[u.key]
+	var card: String = pool[int(u.next_card) % pool.size()]
+	sides[int(u.side)].hand.append(card)
+	u.next_card = (int(u.next_card) + 1) % pool.size()
+
+
+func _flup(att: Dictionary, tgt: Dictionary) -> void:
+	var k: String = att.key
+	var allies := units(int(att.side))
+	var foes := units(1 - int(att.side))
+	match k:
+		"C01":
+			var others: Array = []
+			for u in allies:
+				if int(u.uid) != int(att.uid):
+					others.append(u)
+			if others.is_empty():
+				others = allies
+			var buff: Dictionary = others[0]
+			for u in others:
+				if power(u) < power(buff):
+					buff = u
+			_buff_atk(buff, 1)
+		"C02":
+			pass  # «рывок в пустую дорожку» — без линий, заглушка (§14#2)
+		"C03":
+			if int(tgt.hp) > 0 and tgt.shield:
+				tgt.shield = false
+			if int(tgt.hp) > 0:
+				_damage(tgt, int(FLAT_ABILITY["C03"]), "direct")
+				_clean()
+		"C06":
+			for u in allies:
+				if u.suit == "C":
+					_buff_atk(u, 1)
+		"B02", "N02":
+			_draw_r01(att)
+		"N01":
+			sides[int(att.side)].energy = mini(MAX_ENERGY, int(sides[int(att.side)].energy) + 1)
+		"B05":
+			if int(tgt.hp) > 0:
+				tgt.poison = POISON_DURATION
+				tgt.poison_owner = int(att.side)
+		"I01":
+			if int(tgt.hp) > 0:
+				tgt.ice = true
+		"I05":
+			for u in foes:
+				u.ice = true
+		"N03":
+			for u in foes:
+				_damage(u, int(FLAT_ABILITY["N03"]), "direct")
+			_clean()
+		"S01":
+			_heal(att, 2)
+		"S05":
+			for u in allies:
+				_buff_atk(u, 1)
+				_heal(u, 1)
+		_:
+			pass
+
+
+func _buff_atk(u: Dictionary, n: int) -> void:
+	u.atk = mini(int(u.get("base_atk", u.atk)) + 4, int(u.atk) + n)
+
+
+# --------------------------------------------------------------- карты
+
+func _advance_meter(side: Dictionary, key: String) -> void:
+	if key in F_CARDS:
+		return
+	side.meter = int(side.meter) + 1
+	if int(side.meter) >= METER_FLOP:
+		side.meter = 0
+		var reward: String = side.flop.pop_front()
+		side.hand.append(reward)
+		side.flop.append(reward)
+
+
+func _play(index: int, lane: int) -> bool:
+	if winner != -1:
+		return false
+	var side: Dictionary = sides[active]
+	if index < 0 or index >= side.hand.size():
+		return false
+	var key: String = side.hand[index]
+	var cost: int = int(cards[key].cost)
+	if cost > int(side.energy):
+		return false
+	if _is_creature(key):
+		if units(active).size() + side.discard.size() >= COMMIT_LIMIT:
+			return false
+		if lane < 0 or lane >= FIELD_SLOTS or side.row[lane] != null:
+			return false
+	elif key in LAND_KEYS:
+		if lane < 0 or lane >= FIELD_SLOTS:
+			return false
+	else:
+		if not _validate_spell(key, lane):
+			return false
+	# --- мутации только после полной проверки (O05)
+	side.energy = int(side.energy) - cost
+	side.hand.remove_at(index)
+	if _is_creature(key):
+		_spawn(active, key, lane)
+		side.deployed = true
+		if not started and sides[0].deployed and sides[1].deployed:
+			started = true
+	elif key in LAND_KEYS:
+		side.lands[lane] = key
+		_sync_lands()
+	else:
+		_apply_spell(key, lane)
+	_advance_meter(side, key)
+	_clean()
+	last_action = "play"
+	last_card = key
+	last_side = active
+	last_lane = lane
+	return true
+
+
+func _sync_lands() -> void:
+	for p in 2:
+		for lane in FIELD_SLOTS:
+			var u = sides[p].row[lane]
+			if u:
+				var land = sides[p].lands[lane]
+				u.land = LAND_KEYS.find(land) if land else -1
+
+
+func _spawn(p: int, key: String, lane: int) -> void:
+	var c: Dictionary = cards[key]
+	serial += 1
+	var u := {
+		"side": p,
+		"lane": lane,
+		"key": key,
+		"uid": serial,
+		"name": c.get("name", key),
+		"suit": String(key)[0],
+		"atk": int(c.atk),
+		"base_atk": int(c.atk),
+		"attack_cost": int(c.cost),
+		"magic": magic_for(key, c),
+		"temp": 0,
+		"hp": int(c.hp),
+		"cap": int(c.hp),
+		"def": int(c.get("def", 0)),
+		"tired": key not in RUSH,
+		"shield": key in SHIELD_SPAWN,
+		"poison": 0,
+		"poison_owner": null,
+		"ice": false,
+		"next_card": 0,
+		"growth": 0,
+		"land": -1,
+		"bonus": 0,
+	}
+	sides[p].row[lane] = u
+	_uid[serial] = u
+	_sync_lands()
+	_aura_regen(u)
+
+
+func _validate_spell(key: String, lane: int) -> bool:
+	var mine = unit_at(active, lane)
+	var foe = unit_at(1 - active, lane)
+	var need_enemy := key in ["SP01", "SP04", "SP05", "SP07", "F01"]
+	var need_ally := key in ["SP02", "SP03", "SP06", "SP08", "SP11"]
+	if need_enemy:
+		return foe != null and int(foe.hp) > 0 and (key != "SP03" or foe.suit == "C")
+	if need_ally:
+		return mine != null and int(mine.hp) > 0 and (key != "SP03" or mine.suit == "C")
+	if key == "SP09":
+		if int(sides[active].extra) != 0:
+			return false
+		for u in units(active):
+			if u.suit == "C":
+				return true
+		return false
+	if key in ["SP10", "F04", "SP12"]:
+		return not units(1 - active).is_empty()
+	if key in ["F03", "F05"]:
+		return not units(active).is_empty()
+	if key == "F02":
+		for u in units(active):
+			if u.suit == "C":
+				return true
+		return false
+	if key == "F06":
+		if bool(sides[active].extra):
+			return false
+		return not units(active).is_empty()
+	return true
+
+
+func _apply_spell(key: String, lane: int) -> void:
+	var side: Dictionary = sides[active]
+	var mine = unit_at(active, lane)
+	var foe = unit_at(1 - active, lane)
+	match key:
+		"SP01", "F01":
+			_damage(foe, int(SPELL_DAMAGE[key]), "direct")
+		"SP05":
+			_damage(foe, int(SPELL_DAMAGE[key]), "direct")
+			if int(foe.hp) > 0:
+				foe.poison = POISON_DURATION
+				foe.poison_owner = active
+		"SP07":
+			_damage(foe, int(SPELL_DAMAGE[key]), "direct")
+			var wounded: Array = []
+			for u in units(active):
+				if int(u.hp) < int(u.cap):
+					wounded.append(u)
+			if not wounded.is_empty():
+				var best: Dictionary = wounded[0]
+				for u in wounded:
+					if int(u.hp) - int(u.cap) < int(best.hp) - int(best.cap):
+						best = u
+				_heal(best, int(SPELL_HEAL["SP07"]))
+		"SP12":
+			var foes := units(1 - active)
+			_damage(foes[rng.randi_range(0, foes.size() - 1)], int(SPELL_DAMAGE["SP12"]), "direct")
+		"SP02":
+			_heal(mine, int(SPELL_HEAL["SP02"]))
+		"SP11":
+			_heal(mine, int(SPELL_HEAL["SP11"]))
+		"SP04":
+			foe.ice = true
+		"SP06":
+			mine.shield = true
+		"SP08":
+			side.row[lane] = null
+			_uid.erase(int(mine.uid))
+			side.hand.append(mine.key)
+			_sync_lands()
+		"SP03":
+			var cap: int = int(mine.base_atk) + (2 if int(mine.attack_cost) == 1 else 4)
+			mine.atk = mini(cap, int(mine.atk) + 2)
+		"SP09":
+			side.extra = true
+			for u in units(active):
+				if int(u.hp) > 0 and winner == -1 and u.suit == "C":
+					var t = _auto_target(u)
+					if t:
+						_strike(u, t, false)
+		"F06":
+			side.extra = true
+			for u in units(active):
+				if int(u.hp) > 0 and winner == -1:
+					var t = _auto_target(u)
+					if t:
+						_strike(u, t, true)
+		"F02":
+			for u in units(active):
+				if u.suit == "C":
+					u.temp = int(u.temp) + 3
+		"F03":
+			for u in units(active):
+				_heal(u, int(SPELL_HEAL["F03"]))
+		"F05":
+			for u in units(active):
+				u.shield = true
+		"SP10":
+			for u in units(1 - active):
+				_damage(u, int(SPELL_DAMAGE["SP10"]), "direct")
+				if int(u.hp) > 0:
+					u.ice = true
+		"F04":
+			for u in units(1 - active):
+				_damage(u, int(SPELL_DAMAGE["F04"]), "direct")
+		_:
+			pass
+
+
+func _auto_target(att: Dictionary) -> Variant:
+	var targets := _valid_targets(att)
+	if targets.is_empty():
+		return null
+	var atk_pow := power(att)
+	var best: Dictionary = targets[0]
+	var best_score := 999999
+	for t in targets:
+		var killable := 0 if (not t.shield and atk_pow >= int(t.hp)) else 1
+		var score: int = killable * 10000 + int(t.hp) * 10 - power(t)
+		if score < best_score:
+			best_score = score
+			best = t
+	return best
+
+
+# --------------------------------------------------------------- акты UI
+
+func act(kind: String, index: int = 0, lane: int = 0) -> bool:
+	var p := active
+	var ok := false
+	match kind:
+		"play":
+			ok = _play(index, lane)
+		"end":
+			ok = _end_turn()
+		"attack", "drag":
+			ok = _attack(index, lane)
+		"flip":
+			ok = false  # T03: отдельного действия «способность» нет
+		_:
+			ok = false
+	if ok:
+		last_action = kind
+		last_side = p
+		if kind in ["attack", "drag"]:
+			last_lane = index
+			var u = unit_at(p, index)
+			last_card = String(u.key) if u else ""
+		elif kind == "end":
+			last_lane = 0
+			last_card = ""
+	return ok
+
+
+func bot() -> void:
+	"""Один шаг ИИ (как battle.gd): вызывается таймером UI между действиями."""
+	var a: Dictionary = sides[active]
+	var allies := units(active)
+	if allies.size() < 2:
+		var best := -1
+		var value := -1.0
+		for i in a.hand.size():
+			var c: Dictionary = cards[a.hand[i]]
+			if _is_creature(a.hand[i]) and int(c.cost) <= int(a.energy):
+				var score: float = (
+					float(c.atk) + float(c.hp) / 6.0 - float(c.cost) * 0.5 + rng.randf_range(0.0, 2.5)
+				)
+				if score > value:
+					best = i
+					value = score
+		if best >= 0 and act("play", best, _first_free_slot()):
+			return
+	if not (active == 1 and chapter == 0 and turn == 1):
+		var foes := units(1 - active)
+		if not foes.is_empty():
+			foes.sort_custom(func(l, r): return int(l.hp) + int(int(l.shield)) * 4 < int(r.hp) + int(int(r.shield)) * 4)
+			allies.sort_custom(func(l, r): return power(l) * int(r.attack_cost) > power(r) * int(l.attack_cost))
+			for u in allies:
+				if (
+					not foes[0].shield
+					and power(u) >= int(foes[0].hp)
+					and act("attack", int(u.lane), int(foes[0].lane))
+				):
+					return
+			if _tactic(a, allies, foes):
+				return
+			for u in allies:
+				if act("attack", int(u.lane), int(foes[0].lane)):
+					return
+	var order := range(a.hand.size())
+	order.sort_custom(func(i, j): return int(cards[a.hand[i]].cost) > int(cards[a.hand[j]].cost))
+	for i in order:
+		var key: String = a.hand[i]
+		if (
+			(_is_creature(key) and allies.size() >= 3)
+			or key == "SP08"
+			or int(cards[key].cost) > int(a.energy)
+		):
+			continue
+		var lanes := [0, 1, 2, 3]
+		lanes.sort_custom(func(x, y): return _priority(key, x) < _priority(key, y))
+		if key in LAND_KEYS:
+			var suit := String("CSBI"[LAND_KEYS.find(key)])
+			for slot in FIELD_SLOTS:
+				if a.row[slot] and a.row[slot].suit == suit and a.lands[slot] == null:
+					if act("play", i, slot):
+						return
+			continue
+		for j in lanes:
+			if act("play", i, j):
+				return
+	act("end")
+
+
+func _first_free_slot() -> int:
+	for lane in FIELD_SLOTS:
+		if sides[active].row[lane] == null:
+			return lane
+	return -1
+
+
+func _priority(key: String, j: int) -> int:
+	var target = unit_at(1 - active, j)
+	if active == 0 or chapter < 2:
+		return int(target == null)
+	var card: Dictionary = cards[key]
+	if _is_creature(key):
+		if target == null:
+			return 0
+		if (rush or key in ["I04", "S03"]) and int(target.hp) <= int(card.atk) and not target.shield:
+			return -2
+		return 1 if power(target) >= int(card.hp) else -1
+	if key in ["SP02", "SP06", "SP03", "SP11"]:
+		var ally = unit_at(active, j)
+		if ally == null:
+			return 1
+		return int(ally.hp) - int(ally.cap) if key == "SP02" else -int(ally.atk)
+	return -int(target.atk) if target else 0
+
+
+func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
+	if allies.is_empty() or foes.is_empty():
+		return false
+	var foe: Dictionary = foes[0]
+	var ready: Dictionary = allies[0]
+	var wounded: Dictionary = allies[0]
+	for u in allies:
+		if int(u.cap) - int(u.hp) > int(wounded.cap) - int(wounded.hp):
+			wounded = u
+		if not u.tired and (ready.tired or power(u) > power(ready)):
+			ready = u
+	var best := 0
+	var choice := [0, 0]
+	for i in a.hand.size():
+		var k: String = a.hand[i]
+		var cost: int = int(cards[k].cost)
+		if cost > int(a.energy) or _is_creature(k):
+			continue
+		var lane: int = int(foe.lane)
+		var score := 0
+		match k:
+			"SP01", "SP05", "SP07", "F01":
+				if not foe.shield:
+					var damage := SPELL_DAMAGE.get(k, 0)
+					score = 100 if damage >= int(foe.hp) else 42 + damage - cost
+			"SP04":
+				for enemy in foes:
+					if not enemy.ice and power(enemy) >= 3:
+						score = 52
+						lane = int(enemy.lane)
+						break
+			"SP10", "F04":
+				score = 70 if foes.size() > 1 else 34
+			"SP06", "F05":
+				if not wounded.shield:
+					score = 62 if int(wounded.hp) * 2 <= int(wounded.cap) else 36
+					lane = int(wounded.lane)
+			"SP02", "F03":
+				if int(wounded.cap) - int(wounded.hp) >= 3:
+					score = 60
+					lane = int(wounded.lane)
+			"SP03", "L01", "F02":
+				if (
+					ready.suit == "C"
+					and not ready.tired
+					and int(a.energy) >= cost + int(ready.attack_cost)
+					and (k != "L01" or int(ready.land) != 0)
+					and int(ready.atk) < int(cards[ready.key].atk) + (2 if int(ready.attack_cost) == 1 else 4)
+				):
+					score = 64
+					lane = int(ready.lane)
+			"F06", "SP09":
+				if not bool(a.extra) and (k == "F06" or _any_corn(allies)):
+					score = 72
+			"SP11":
+				if int(wounded.growth) < 6:
+					score = 32
+					lane = int(wounded.lane)
+			"SP12":
+				score = 30
+		if score > best:
+			best = score
+			choice = [i, lane]
+	return best > 0 and act("play", choice[0], choice[1])
+
+
+func _any_corn(allies: Array) -> bool:
+	for u in allies:
+		if u.suit == "C":
+			return true
+	return false
+
+
+func frame() -> Dictionary:
+	var views: Array = []
+	for side in sides:
+		for u in side.row:
+			if u:
+				var view: Dictionary = u.duplicate()
+				view["atk"] = power(u)
+				view["magic"] = magic_for(String(u.key), cards[u.key])
+				views.append(view)
+	return {
+		"side": last_side,
+		"action": last_action,
+		"lane": last_lane,
+		"impact": impact if last_action in ["drag", "attack"] and impact >= 0 else last_lane,
+		"turn": turn,
+		"meter": [int(sides[0].meter), int(sides[1].meter)],
+		"units": views,
+	}
