@@ -428,6 +428,13 @@ func _test_roster_seven() -> void:
 	check(team.size() == 7, "E06 отряд вмещает7")
 	check(String(team[0]) == "C01", "стартовый — первый стоимостью ≤3")
 	check(int(g.sides[0].commit) == 7, "лимит K37 = вместимость отряда")
+	# side.roster заполняется существами колоды (checks.gd roads: roster.size()==3)
+	var g2 = Rules.new(content, 3, 0, 0, ["C01", "C02", "SP01", "S01", "SP06"])
+	check(g2.sides[0].roster.size() == 3, "ROSTER side.roster =3 существа колоды")
+	check(
+		g2.sides[0].roster.has("C01") and g2.sides[0].roster.has("S01"),
+		"ROSTER состав верен (только существа)"
+	)
 
 
 func _test_poison_owner_end() -> void:

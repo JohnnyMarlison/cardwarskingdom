@@ -139,6 +139,7 @@ func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player:
 		for i in mini(3, pool.size()):
 			hand.append(pool[i])
 		sides[p].hand = hand
+		sides[p].roster = squad  # как в battle.gd: checks.gd roads читает side.roster
 		sides[p].support = pool
 	_begin_turn(0)
 
