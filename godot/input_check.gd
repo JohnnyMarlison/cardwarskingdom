@@ -356,7 +356,16 @@ func run(scene) -> bool:
 			cancel_btn = node
 	if cancel_btn == null:
 		return fail("T30-panel")
-	await gesture(scene, cancel_btn.get_global_rect().get_center())
+	var c_rect: Rect2 = cancel_btn.get_global_rect()
+	var c_center: Vector2 = c_rect.get_center()
+	var hit = scene.get_viewport().gui_find_control(c_center)
+	print(
+		(
+			"DIAG T30 pre-click rect=%s center=%s hit=%s paneloff=%s screenpos=%s"
+			% [c_rect, c_center, hit, scene.panel.offset, scene.hub.screen.position]
+		)
+	)
+	await gesture(scene, c_center)
 	if m_trip.pending != -1 or not scene.hub.visible:
 		print("DIAG T30 cancel pending=%s hub=%s" % [m_trip.pending, scene.hub.visible])
 		return fail("T30-cancel")

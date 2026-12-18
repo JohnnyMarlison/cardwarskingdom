@@ -1013,6 +1013,7 @@ func _march(id: int) -> void:
 
 
 func _cancel_encounter() -> void:
+	print("DIAG CANCEL-CLICK pending=%d" % trip.pending)
 	trip.cancel()
 	_world()
 
