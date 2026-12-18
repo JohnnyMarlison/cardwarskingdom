@@ -110,11 +110,8 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"xp": 0,
 		"atk": 0,
 		"def": 0,
-		"skills": _roll_skills(2),
 		"meet": -1
 	}
-	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
-	state.moves = 900 if knows("endur") else 800
 	if gift == 0:
 		state.gold += 500
 	elif gift == 1:
@@ -151,6 +148,11 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 	_prepare_grid()
 	grow()
 	reveal(state.pos)
+	# Навыки катим ПОСЛЕ стартового раскрытия: стартовое окно всегда
+	# радиус 3 (регрессия checks/туман), эффекты действуют дальше.
+	state.skills = _roll_skills(2)
+	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
+	state.moves = 900 if knows("endur") else 800
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
 	save()

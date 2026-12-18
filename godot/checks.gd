@@ -355,6 +355,7 @@ func roads(db: Dictionary) -> bool:
 	for q in 4:
 		trip.start(q, (q + 1) % 3, 7)
 		trip.state.skills = []  # checks: без стартовых навыков
+		trip.state.moves = 800  # без endur-бонуса старта для ассерта ходов
 		var s := trip.state
 		if s.seen.size() != 37 or trip.GATE[q] in s.seen:
 			return false
