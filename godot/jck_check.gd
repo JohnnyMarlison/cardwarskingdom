@@ -28,6 +28,9 @@ func _init() -> void:
 	_test_counter()
 	_test_r01_draw()
 	_test_flop()
+	_test_flup_disabled()
+	_test_multi_attack()
+	_test_roster_seven()
 	_test_poison_owner_end()
 	_test_freeze()
 	_test_atomic()
@@ -182,6 +185,7 @@ func _test_no_cap_growth() -> void:
 
 func _test_commit_limit() -> void:
 	var g = battle(["C01", "C04", "C05", "C02", "C03", "C06"], [])
+	g.sides[0].commit = 5          # правило проверяем с явным лимитом
 	g.sides[0].energy = 30
 	var ok := true
 	for key in ["C01", "C04", "C05", "C02"]:
@@ -288,23 +292,68 @@ func _test_r01_draw() -> void:
 
 
 func _test_flop() -> void:
-	var g = battle(["C01", "SP06", "SP02", "SP06", "SP02", "F05"], [])
+	# Чат 17.12: флоп-метр и F-карты отключены из билда (заглушка).
+	var g = battle(["C01", "SP06", "SP02"], [])
 	g.sides[0].energy = 30
-	g.act("play", 0, 0)  # призыв → шаг1
-	check(int(g.sides[0].meter) == 1, "K36 призыв добавляет шаг")
+	g.act("play", 0, 0)  # призыв
+	check(int(g.sides[0].meter) == 0, "флоп отключён: шаг не накапливается")
 	var idx6: int = g.sides[0].hand.find("SP06")
 	g.act("play", idx6, 0)
 	var idx2: int = g.sides[0].hand.find("SP02")
 	g.act("play", idx2, 0)
-	var idxf: int = g.sides[0].hand.find("F05")
-	check(g.act("play", idxf, 0), "F05 сыграна")
-	check(int(g.sides[0].meter) == 3, "K36 F-карта не добавляет шаг")
-	idx6 = g.sides[0].hand.find("SP06")
-	g.act("play", idx6, 0)
-	idx2 = g.sides[0].hand.find("SP02")
-	g.act("play", idx2, 0)
-	check(int(g.sides[0].meter) == 0, "K36 пятый шаг сбрасывает счётчик")
-	check(g.sides[0].hand.has("F01"), "R03/K36 выдана особая карта из очереди (F01)")
+	check(int(g.sides[0].meter) == 0, "счётчик флопа остаётся0")
+	var has_f := false
+	for k in g.sides[0].hand:
+		if String(k).begins_with("F"):
+			has_f = true
+	check(not has_f, "F-карты не выдаются")
+
+
+func _test_flup_disabled() -> void:
+	# Чат 17.12: «Флюп»-эффекты существ отключены из билда.
+	var g = battle(["N01"], ["I03"])
+	g.act("play", 0, 0)  # N01 стоимость2 → энергия1
+	g.act("end")
+	g.sides[1].energy = 10
+	var i1: int = g.sides[1].hand.find("I03")
+	g.act("play", i1, 0)
+	g.act("end")
+	g.sides[0].energy = 5
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "N01 атака проходит")
+	check(int(g.sides[0].energy) == 3, "флюп отключён: только цена атаки (5-2)")
+
+
+func _test_multi_attack() -> void:
+	# Чат 17.12: существо атакует сколько раз, пока хватает энергии (старая игра).
+	var g = battle(["N02"], ["I03"])
+	g.act("play", 0, 0)  # N02 стоимость3
+	g.act("end")
+	g.sides[1].energy = 10
+	var i1: int = g.sides[1].hand.find("I03")
+	g.act("play", i1, 0)
+	g.act("end")
+	g.sides[0].energy = 10
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	tgt.hp = 100
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "1-я атака")
+	var hp1: int = int(tgt.hp)
+	check(not att.tired, "атака не утомляет существо")
+	check(int(g.sides[0].energy) == 7, "энергия 10-3")
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "2-я атака тем же существом")
+	check(int(tgt.hp) < hp1, "цель получила урон второй раз")
+	check(int(g.sides[0].energy) == 4, "энергия 10-3-3")
+
+
+func _test_roster_seven() -> void:
+	# E06/чат 17.12: отряд вмещает до7, лимит K37 = вместимость.
+	var g = battle([], [])
+	var team: Array = g._roster(["C01", "C02", "C03", "C04", "C05", "C06", "S01"])
+	check(team.size() == 7, "E06 отряд вмещает7")
+	check(String(team[0]) == "C01", "стартовый — первый стоимостью ≤3")
+	check(int(g.sides[0].commit) == 7, "лимит K37 = вместимость отряда")
 
 
 func _test_poison_owner_end() -> void:

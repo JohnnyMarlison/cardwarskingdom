@@ -8,10 +8,13 @@ extends RefCounted
 const START_ENERGY := 3        # EN01: старт 3, +1 за ход, потолок 10
 const MAX_ENERGY := 10
 const FIELD_SLOTS := 4         # EN03
-const COMMIT_LIMIT := 5        # K37
+const COMMIT_LIMIT := 7        # K37: лимит = размер отряда (чат 17.12: отряд7; старая 5→5)
 const METER_FLOP := 5          # K36
 const POISON_DURATION := 3     # старая игра
 const COUNTER_BUDGET := 1      # H25
+# Чат 17.12: из первого билда отключены (структура — заглушки):
+const FLUP_ENABLED := false    # «Флюп»-эффекты существ
+const FLOP_ENABLED := false    # флоп-метр и выдача F-карт
 const SHIELD_SPAWN := ["S02", "C05"]
 const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
 const LAND_KEYS := ["L01", "L02", "L03", "L04"]
@@ -140,6 +143,7 @@ func _new_side(p: int) -> Dictionary:
 		"attacked": false,
 		"counter": COUNTER_BUDGET,
 		"deployed": false,
+		"commit": COMMIT_LIMIT,
 	}
 
 
@@ -160,6 +164,7 @@ func _support_keys() -> Array:
 
 
 func _roster(deck: Array) -> Array:
+	# Отряд: до7 существ (E06, чат 17.12; старая игра —5), первый ≤3 — стартовый.
 	var team: Array = []
 	var starter := ""
 	for key in deck:
@@ -167,10 +172,13 @@ func _roster(deck: Array) -> Array:
 			continue
 		if int(cards[key].cost) <= 3 and starter == "":
 			starter = key
-		if key not in team and team.size() < 5:
+		if key not in team and team.size() < 7:
 			team.append(key)
 	if starter != "" and starter not in team and team.size() > 0:
-		team[4] = starter
+		if team.size() < 7:
+			team.append(starter)
+		else:
+			team[6] = starter
 	return team
 
 
@@ -393,10 +401,11 @@ func _attack(index: int, lane: int) -> bool:
 	if cost > int(side.energy):
 		return false
 	side.energy = int(side.energy) - cost
-	att.tired = true
+	# Атака НЕ утомляет: повторы разрешены, лимит — только энергия (чат 17.12,
+	# старая игра: tired ставят только спавн/flip/лёд).
 	var first: bool = not side.attacked
 	side.attacked = true
-	if first:
+	if first and FLUP_ENABLED:
 		_flup(att, tgt)
 	_strike(att, tgt, false)
 	if first:
@@ -478,6 +487,8 @@ func _buff_atk(u: Dictionary, n: int) -> void:
 # --------------------------------------------------------------- карты
 
 func _advance_meter(side: Dictionary, key: String) -> void:
+	if not FLOP_ENABLED:
+		return                      # флоп-метр отключён из билда (чат 17.12)
 	if key in F_CARDS:
 		return
 	side.meter = int(side.meter) + 1
@@ -499,7 +510,8 @@ func _play(index: int, lane: int) -> bool:
 	if cost > int(side.energy):
 		return false
 	if _is_creature(key):
-		if units(active).size() + side.discard.size() >= COMMIT_LIMIT:
+		# K37: активные + сброшенные < лимита отряда (вместимость7, чат 17.12)
+		if units(active).size() + side.discard.size() >= int(side.commit):
 			return false
 		if lane < 0 or lane >= FIELD_SLOTS or side.row[lane] != null:
 			return false

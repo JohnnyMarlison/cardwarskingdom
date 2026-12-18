@@ -84,7 +84,10 @@ def support_keys(cards: dict[str, dict]) -> list[str]:
 
 
 def roster(cards: dict[str, dict], deck: list[str]) -> list[str]:
-    """Отряд из колоды: до 5 существ, первый стоимостью ≤3 — стартовый (старая игра)."""
+    """Отряд из колоды: до 7 существ (E06, чат 17.12), первый ≤3 — стартовый.
+
+    В старой игре отряд был 5 (roster() <5); лимит K37 = размер отряда.
+    """
     team: list[str] = []
     starter = ""
     for key in deck:
@@ -92,10 +95,13 @@ def roster(cards: dict[str, dict], deck: list[str]) -> list[str]:
             continue
         if cards[key]["cost"] <= 3 and not starter:
             starter = key
-        if key not in team and len(team) < 5:
+        if key not in team and len(team) < 7:
             team.append(key)
     if starter and starter not in team and team:
-        team[4] = starter
+        if len(team) < 7:
+            team.append(starter)
+        else:
+            team[6] = starter
     return team
 
 

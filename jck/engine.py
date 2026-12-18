@@ -30,11 +30,14 @@ from .data import (
 START_ENERGY = 3       # EN01: старт 3, +1 за ход, потолок 10
 MAX_ENERGY = 10
 FIELD_SLOTS = 4        # EN03: четыре позиции
-COMMIT_LIMIT = 5       # K37: активные + сброшенные ≥ 5 → призыв запрещён
+COMMIT_LIMIT = 7       # K37: лимит = размер отряда (чат 17.12: отряд 7; старая игра: 5→5)
 METER_FLOP = 5         # K36: порог флопа
 POISON_DURATION = 3    # старая игра (тексты «яд1» = 1 урон за тик)
 COUNTER_BUDGET = 1     # H25: контратака 1 за раунд на сторону
 SHIELD_SPAWN = {"S02", "C05"}   # спавн-щиты старой игры
+# Чат 17.12: из первого билда отключены (структура — заглушки на будущее):
+FLUP_ENABLED = False   # «Флюп»-эффекты существ (тексты карт)
+FLOP_ENABLED = False   # флоп-метр и выдача F-карт (особые карты)
 
 # Мощность заклинаний — числа из текста карт (§6.0: R05 вне билда).
 SPELL_DAMAGE = {"SP01": 3, "SP05": 2, "SP07": 2, "SP12": 2, "F01": 4, "F04": 2, "SP10": 1}
@@ -88,6 +91,7 @@ class Side:
     counter_budget: int = COUNTER_BUDGET
     ever_deployed: bool = False
     creature_keys: frozenset[str] = frozenset()   # заполняет Battle
+    commit_limit: int = COMMIT_LIMIT     # K37: = размеру отряда (см. Battle.__init__)
 
     def units(self) -> list[Unit]:
         return [u for u in self.field if u is not None]
@@ -289,6 +293,8 @@ class Battle:
     # ------------------------------------------------------------------ карты
 
     def _advance_meter(self, s: Side, key: str) -> None:
+        if not FLOP_ENABLED:
+            return                      # флоп-метр отключён из билда (чат 17.12)
         if key in F_CARDS:
             return                      # F01–F06 шаг не добавляют (K36)
         s.meter += 1
@@ -316,8 +322,8 @@ class Battle:
         # Валидация до любых изменений (O05)
         spawned: Unit | None = None
         if self._is_creature(key):
-            if len(s.units()) + len(s.discarded) >= COMMIT_LIMIT:
-                raise BattleError("призыв запрещён: сумма активных и сброшенных ≥5 (K37)")
+            if len(s.units()) + len(s.discarded) >= s.commit_limit:
+                raise BattleError("призыв запрещён: активные+сброшенные ≥ лимита отряда (K37)")
             if target_slot is None:
                 free = [i for i, u in enumerate(s.field) if u is None]
                 if not free:
@@ -514,11 +520,12 @@ class Battle:
 
         self.history.append(("attack", attacker_uid, target_uid, self.active))
         s.energy -= cost
-        att.tired = True                        # каждое существо атакует1 раз за ход (§6.0)
+        # Атака НЕ утомляет: повторы разрешены, лимит — только энергия (чат 17.12,
+        # старая игра: tired ставят только спавн/flip/лёд).
         first = not s.attacked_this_turn
         s.attacked_this_turn = True
-        if first:
-            self._flup(att, tgt)                 # «Флюп»: первая атака за ход (§6.0)
+        if first and FLUP_ENABLED:
+            self._flup(att, tgt)                 # «Флюп» — отключён из билда (§6.0)
         self._strike(att, tgt, safe=False)
         if first:
             self._draw_r01(att)                  # R01: первая атака → карта личного набора

@@ -153,8 +153,9 @@ def test_f07_no_max_hp_growth():
 
 
 def test_en03_field_slots_and_k37_commit_limit():
-    """EN03/K37: 4 позиции; призыв запрещён при сумме активных+сброшенных ≥5."""
+    """EN03/K37: 4 позиции; призыв запрещён при активных+сброшенных ≥ лимита (правило)."""
     b = make(["C01", "C04", "C05", "C02", "C03", "C06"], [])
+    b.sides[0].commit_limit = 5          # правило проверяем с явным лимитом
     b.sides[0].energy = 30
     for k in ("C01", "C04", "C05", "C02"):
         b.summon(k)
@@ -261,20 +262,16 @@ def test_r01_first_attack_draws_personal_card():
     assert att2.next_card == 0
 
 
-def test_r03_flop_threshold_and_f_cards_skip_step():
-    """R03/K36:5 обычных карт → особая карта из очереди; F-карты шаг не добавляют."""
-    b = make(["C01", "SP06", "SP02", "SP06", "SP02", "F05"], [])
+def test_flop_disabled_in_build():
+    """Чат 17.12: флоп-метр и F-карты отключены из билда (заглушка)."""
+    b = make(["C01", "SP06", "SP02"], [])
     b.sides[0].energy = 30
-    b.summon("C01")                     # шаг1
-    assert b.sides[0].meter == 1
-    b.play_card(hand_i(b, "SP06"), target_uid=units(b, 0)[0].uid)   # шаг2
-    b.play_card(hand_i(b, "SP02"), target_uid=units(b, 0)[0].uid)   # шаг3
-    b.play_card(hand_i(b, "F05"))       # F05: щиты всем — шаг НЕ добавляет
-    assert b.sides[0].meter == 3
-    b.play_card(hand_i(b, "SP06"), target_uid=units(b, 0)[0].uid)   # шаг4
-    b.play_card(hand_i(b, "SP02"), target_uid=units(b, 0)[0].uid)   # шаг5 → флоп
+    b.summon("C01")
+    assert b.sides[0].meter == 0        # шаг не накапливается
+    b.play_card(hand_i(b, "SP06"), target_uid=units(b, 0)[0].uid)
+    b.play_card(hand_i(b, "SP02"), target_uid=units(b, 0)[0].uid)
     assert b.sides[0].meter == 0
-    assert "F01" in b.sides[0].hand     # SPECIALS[0][0], цикл очереди (K34)
+    assert not any(k.startswith("F") for k in b.sides[0].hand)   # F-карты не выдаются
 
 
 def test_r06_land_owns_position():
@@ -435,11 +432,10 @@ def test_ai_duel_completes():
     assert b.winner in (0, 1)
 
 
-def test_flup_effects_smoke():
-    """§13-15: «Флюп»-эффекты срабатывают на первой атаке за ход."""
-    # N01: +1 энергия при первой атаке
+def test_flup_disabled_in_build():
+    """Чат 17.12: «Флюп»-эффекты существ отключены из билда (заглушка)."""
     b = make(["N01"], ["I03"])
-    n = b.summon("N01")                  # стоимость2 → энергия1
+    b.summon("N01")
     b.end_turn()
     b.sides[1].energy = 10
     b.summon("I03")
@@ -447,13 +443,39 @@ def test_flup_effects_smoke():
     b.sides[0].energy = 5
     att, tgt = units(b, 0)[0], units(b, 1)[0]
     b.attack(att.uid, tgt.uid)
-    assert b.sides[0].energy == 5 - 2 + 1   # −атака, +флюп N01
-    # C02: без линий эффект — заглушка (§14#2), но атака проходит
-    b2 = make(["C02"], ["S01"])
-    c = b2.summon("C02")
-    b2.end_turn()
-    b2.summon("S01")
-    b2.end_turn()
-    b2.sides[0].energy = 10
-    b2.attack(c.uid, units(b2, 1)[0].uid)
-    assert any(e["e"] == "flup_noop" for e in b2.events)
+    assert b.sides[0].energy == 5 - 2       # только цена атаки, без +1 от N01
+    assert not any(e["e"] == "flup_noop" for e in b.events)
+
+
+def test_multi_attack_unlimited_per_turn():
+    """Чат 17.12: существо атакует сколько раз, пока хватает энергии (старая игра)."""
+    b = make(["N02"], ["I03"])
+    b.summon("N02")                         # стоимость3
+    b.end_turn()
+    b.sides[1].energy = 10
+    b.summon("I03")
+    b.end_turn()
+    b.sides[0].energy = 10
+    att, tgt = units(b, 0)[0], units(b, 1)[0]
+    tgt.hp = 100                            # исключаем гибель цели из проверки
+    b.attack(att.uid, tgt.uid)              # 1-я атака
+    hp1 = tgt.hp
+    assert hp1 < 100 and not att.tired      # существо не устаёт после атаки
+    b.attack(att.uid, tgt.uid)              # 2-я атака тем же существом — разрешена
+    assert tgt.hp < hp1
+    assert b.sides[0].energy == 10 - 3 - 3  # каждая атака платит как карта (F10)
+    b.attack(att.uid, tgt.uid)              # 3-я, пока энергия ≥3
+    assert b.sides[0].energy == 1
+
+
+def test_roster_seven():
+    """E06/чат 17.12: отряд вмещает до7 существ."""
+    cards = D.load_cards()
+    deck = ["C01", "C02", "C03", "C04", "C05", "C06", "S01"]
+    team = D.roster(cards, deck)
+    assert len(team) == 7
+    assert team[0] == "C01"                 # стартовый — первый стоимостью ≤3
+    # дефолтный отряд фракции: вместимость7, но существ в знаке меньше — берём все
+    assert len(D.suit_squad(cards, "N")) == 3
+    b = Battle(seed=1, hands=(["C01"] * 1, []))
+    assert b.sides[0].commit_limit == 7     # лимит K37 = вместимость отряда
