@@ -417,7 +417,7 @@ func _show_flop() -> void:
 
 func refresh() -> void:
 	guide.clear()
-	var snapshot := game.frame()
+	var snapshot: Dictionary = game.frame()
 	if game.last_action in ["attack", "drag"]:
 		snapshot.contact = impact_point
 	render_frame(snapshot)
@@ -923,7 +923,7 @@ func feedback() -> void:
 		if history.get_child_count() > 5:
 			history.get_child(5).free()
 	var pos := point(game.last_lane, game.last_side)
-	var sound := game.last_action
+	var sound: String = String(game.last_action)
 	if sound == "play" and game.last_card != "" and not game.data.cards[game.last_card].hp:
 		pos = point(
 			game.last_lane,
