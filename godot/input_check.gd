@@ -220,24 +220,24 @@ func run(scene) -> bool:
 		await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return fail("T25")
-	push_error("NAV0 msg=" + scene.hub.message.text)
+	print("DIAG NAV0 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(191, 302))
-	push_error("NAV1 msg=" + scene.hub.message.text)
+	print("DIAG NAV1 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(192, 461))
-	push_error("NAV2 msg=" + scene.hub.message.text)
+	print("DIAG NAV2 msg=" + scene.hub.message.text)
 	await snapshot(scene, "campaign")
 	await gesture(scene, scene.panel.offset + Vector2(1225, 315))
-	push_error("NAV3 msg=" + scene.hub.message.text)
+	print("DIAG NAV3 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(48, 315))
-	push_error("NAV4 msg=" + scene.hub.message.text)
+	print("DIAG NAV4 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(217, 476))
-	push_error("NAV5 msg=" + scene.hub.message.text)
+	print("DIAG NAV5 msg=" + scene.hub.message.text)
 	await snapshot(scene, "versus")
 	for b in scene.hub.screen.get_children():
 		if b is Button and String(b.text).begins_with("Начать"):
-			push_error(
+			print(
 				(
-					"BTN rect=%s disabled=%s visible=%s huboff=%s paneloff=%s pt=%s"
+					"DIAG BTN rect=%s disabled=%s visible=%s huboff=%s paneloff=%s pt=%s"
 					% [
 						b.get_global_rect(),
 						b.disabled,
@@ -249,11 +249,11 @@ func run(scene) -> bool:
 				)
 			)
 	await gesture(scene, scene.panel.offset + Vector2(957, 610))
-	push_error("NAV6 msg=" + scene.hub.message.text)
+	print("DIAG NAV6 msg=" + scene.hub.message.text)
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
-		push_error(
+		print(
 			(
-				"T26: hub=%s practice=%s chapter=%s lesson=%s msg=%s"
+				"DIAG T26: hub=%s practice=%s chapter=%s lesson=%s msg=%s"
 				% [
 					scene.hub.visible,
 					scene.practice,

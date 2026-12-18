@@ -264,7 +264,7 @@ func leave() -> void:
 
 
 func start_match(chapter: int, training: bool) -> void:
-	push_error("START_MATCH chapter=%d training=%s" % [chapter, training])
+	print("DIAG START_MATCH chapter=%d training=%s" % [chapter, training])
 	guide.clear()
 	for node in figures.values():
 		node.queue_free()
