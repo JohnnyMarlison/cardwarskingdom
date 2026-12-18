@@ -227,6 +227,18 @@ func run(scene) -> bool:
 	await snapshot(scene, "versus")
 	await gesture(scene, scene.panel.offset + Vector2(957, 610))
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
+		push_error(
+			(
+				"T26: hub=%s practice=%s chapter=%s lesson=%s msg=%s"
+				% [
+					scene.hub.visible,
+					scene.practice,
+					scene.game.chapter,
+					scene.lesson,
+					scene.hub.message.text,
+				]
+			)
+		)
 		return fail("T26")
 	# Exercise the real settlement route on an isolated in-memory profile.
 	scene.game.winner = 0
