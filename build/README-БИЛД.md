@@ -1,7 +1,7 @@
 # Jebus Card Kingdom — тестовый билд (Windows)
 
-**Сборка:** Godot 4.4.1, коммит `3588a71` (пакет `b25df01`), ветка `arena/8d63dd10-cardwarskingdom`.
-**Проверки CI на этом коммите:** JCK rules ✓ (gdlint + pytest-сцена DUEL_OK ×50 ботов), Godot Beta 3D ✓ (INPUT_OK, EFFECTS_OK, CAMPAIGN_OK, DUEL_OK), Windows build ✓ (экспорт + ClamAV + pack-check), pytest 137 ✓.
+**Сборка:** Godot 4.4.1, коммит `96ad2e4` (пакет `8b3469a`), ветка `arena/8d63dd10-cardwarskingdom`.
+**Проверки CI на этом коммите:** JCK rules ✓ (gdlint + pytest-сцена DUEL_OK ×50 ботов), Godot Beta 3D ✓ (INPUT_OK, EFFECTS_OK, CAMPAIGN_OK, DUEL_OK + H09 roads), Windows build ✓ (экспорт + ClamAV + pack-check + verify-windows), pytest 138 ✓.
 
 ## Запуск
 
