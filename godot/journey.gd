@@ -606,28 +606,6 @@ func arrive(id: int) -> void:
 		16:
 			state["atk"] = int(state.get("atk", 0)) + 1
 			note = "Лагерь наёмников: Атака +1."
-		17:
-			# MQ06 (чат 18.12): охрана побеждена — два бойца фракции зоны
-			# (слот3) в отряд, иначе в гарнизон домашнего замка.
-			var got := 0
-			for n in 2:
-				if state.army.size() < 7:
-					state.army.append(ARMY[zone(id)][3])
-					got += 1
-				elif int(state.get("home", -1)) >= 0:
-					if not state.has("garrison"):
-						state.garrison = {}
-					var gq: int = int(state.home)
-					if not state.garrison.has(gq):
-						state.garrison[gq] = []
-					if state.garrison[gq].size() < 7:
-						state.garrison[gq].append(ARMY[zone(id)][3])
-						got += 1
-			note = (
-				"Банк существ: +%d бойца." % got
-				if got > 0
-				else "Банк взят, но отряд и гарнизон полны."
-			)
 
 
 func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:

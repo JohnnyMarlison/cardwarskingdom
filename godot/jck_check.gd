@@ -10,6 +10,8 @@ var content: Dictionary = {}
 
 
 func _init() -> void:
+	var dj = load("res://journey.gd")
+	print("DIAG JOURNEY_LOAD ", dj)
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("cards"):
 		print("JCK_FAIL data")
