@@ -243,8 +243,9 @@ def test_counter_one_per_round_and_i02_no_counter():
 # ---------------------------------------------------------------- R: карты
 
 
-def test_r01_first_attack_draws_personal_card():
-    """R01: первая атака за ход даёт следующую карту личного набора (R02: цикл из 5)."""
+def test_r01_every_attack_draws_personal_card():
+    """R01 (чат 18.12 + старая battle.gd `if hit: _reward(u)`): карту личного
+    набора даёт КАЖДАЯ атака, включая повторные; цикл из 5 (R02)."""
     b = make(["C01", "C04", "C05"], ["S01"])
     b.summon("C01")                     # 2 + 1 = 3 энергии — оба в первый ход
     b.summon("C04")
@@ -252,14 +253,21 @@ def test_r01_first_attack_draws_personal_card():
     b.summon("S01")
     b.end_turn()
     att, att2, tgt = units(b, 0)[0], units(b, 0)[1], units(b, 1)[0]
-    b.attack(att.uid, tgt.uid)
+    tgt.hp = 100                        # цель переживает все удары
+    b.sides[0].energy = 10
+    b.attack(att.uid, tgt.uid)          # 1-я атака
     assert "SP03" in b.sides[0].hand    # POOLS["C01"][0]
     assert att.next_card == 1
     hand_after_first = list(b.sides[0].hand)
-    # вторая атака другим существом в тот же ход — без доп. карты
+    # ПОВТОРНАЯ атака того же существа — тоже карта (просьба 18.12)
+    b.attack(att.uid, tgt.uid)
+    assert len(b.sides[0].hand) == len(hand_after_first) + 1
+    assert att.next_card == 2
+    hand_after_second = list(b.sides[0].hand)
+    # атака другого существа — его собственный пул
     b.attack(att2.uid, tgt.uid)
-    assert b.sides[0].hand == hand_after_first
-    assert att2.next_card == 0
+    assert len(b.sides[0].hand) == len(hand_after_second) + 1
+    assert att2.next_card == 1
 
 
 def test_flop_disabled_in_build():

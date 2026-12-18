@@ -442,8 +442,9 @@ func _attack(index: int, lane: int) -> bool:
 	if first and FLUP_ENABLED:
 		_flup(att, tgt)
 	_strike(att, tgt, false)
-	if first:
-		_draw_r01(att)
+	# Чат 18.12 + старая battle.gd (`if hit: _reward(u)`): карту личного набора
+	# даёт КАЖДАЯ атака, включая повторные — пул атакующего существа (R02, цикл).
+	_draw_r01(att)
 	_clean()
 	return true
 

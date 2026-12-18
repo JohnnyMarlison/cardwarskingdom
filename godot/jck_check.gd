@@ -273,22 +273,32 @@ func _test_counter() -> void:
 # ---------------------------------------------------------------- R: карты
 
 func _test_r01_draw() -> void:
+	# Чат 18.12 (сверено со старой battle.gd: `if hit: _reward(u)`):
+	# карту личного набора даёт КАЖДАЯ атака, включая повторные.
 	var g = battle(["C01", "C04", "C05"], ["S01"])
 	g.act("play", 0, 0)
 	g.act("play", 0, 1)
 	g.act("end")
 	g.act("play", 0, 0)
 	g.act("end")
+	g.sides[0].energy = 10
 	var att = row0(g)[0]
 	var att2 = row0(g)[1]
 	var tgt = row1(g)[0]
+	tgt.hp = 100
+	var hand0: int = g.sides[0].hand.size()
 	g.act("attack", int(att.lane), int(tgt.lane))
-	check(g.sides[0].hand.has("SP03"), "R01 первая атака → карта личного набора")
+	check(g.sides[0].hand.size() == hand0 + 1, "R01 первая атака → карта личного набора")
+	check(g.sides[0].hand.has("SP03"), "R01 карта из пула C01 (POOLS[C01][0])")
 	check(int(att.next_card) == 1, "R02 индекс личного набора сдвинулся")
-	var hand_size: int = g.sides[0].hand.size()
+	var hand1: int = g.sides[0].hand.size()
+	g.act("attack", int(att.lane), int(tgt.lane))
+	check(g.sides[0].hand.size() == hand1 + 1, "R01b ПОВТОРНАЯ атака → тоже карта пула")
+	check(int(att.next_card) == 2, "R02b цикл сдвинулся второй раз")
+	var hand2: int = g.sides[0].hand.size()
 	g.act("attack", int(att2.lane), int(tgt.lane))
-	check(g.sides[0].hand.size() == hand_size, "R01 вторая атака за ход без карты")
-	check(int(att2.next_card) == 0, "R02 у второго бойца цикл не тронут")
+	check(g.sides[0].hand.size() == hand2 + 1, "R01c атака другого существа → его пул")
+	check(int(att2.next_card) == 1, "R02c цикл второго бойца сдвинулся")
 
 
 func _test_flop() -> void:

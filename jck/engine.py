@@ -527,8 +527,9 @@ class Battle:
         if first and FLUP_ENABLED:
             self._flup(att, tgt)                 # «Флюп» — отключён из билда (§6.0)
         self._strike(att, tgt, safe=False)
-        if first:
-            self._draw_r01(att)                  # R01: первая атака → карта личного набора
+        # Чат 18.12 + старая battle.gd (`if hit: _reward(u)`): карту личного набора
+        # даёт КАЖДАЯ атака, включая повторные — пул атакующего существа (R02, цикл).
+        self._draw_r01(att)
         self._clean()
 
     def _draw_r01(self, u: Unit, src: str = "r01") -> None:
