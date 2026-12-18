@@ -653,30 +653,37 @@ func roads(db: Dictionary) -> bool:
 	# фиксированно; увольнение теряет армию/артефакты, последнего — нет.
 	t2.start(0)
 	var hs: Dictionary = t2.state
+	print("DIAG H11 a party=%d gold=%s" % [hs.party.size(), hs.gold])
 	if hs.party.size() != 1 or int(hs.gold) != 900:
 		return false
 	hs.gold = 3000
 	t2.select(1)
+	print("DIAG H11 b gold=%s hero=%s has1=%s" % [hs.gold, hs.hero, hs.party.has(1)])
 	if hs.gold != 500 or 1 not in hs.party or hs.hero != 1:
 		return false
 	hs.gold = 500
 	t2.select(2)
+	print("DIAG H11 c gold=%s has2=%s" % [hs.gold, hs.party.has(2)])
 	if 2 in hs.party or int(hs.gold) != 500:
 		return false
 	hs.gold = 3000
 	t2.select(2)
+	print("DIAG H11 d gold=%s has2=%s hero=%s" % [hs.gold, hs.party.has(2), hs.hero])
 	if int(hs.gold) != 500 or 2 not in hs.party:
 		return false
 	hs.party[2]["army"] = ["C01"]
 	t2.dismiss(2)
+	print("DIAG H11 e party=%d hero=%s army=%d" % [hs.party.size(), hs.hero, hs.army.size()])
 	if hs.party.size() != 2 or 2 in hs.party or hs.hero != 0:
 		return false
 	if hs.army.size() != 2:
 		return false
 	t2.dismiss(1)
+	print("DIAG H11 f party=%d hero=%s" % [hs.party.size(), hs.hero])
 	if hs.party.size() != 1 or 1 in hs.party or hs.hero != 0:
 		return false
 	t2.dismiss(0)
+	print("DIAG H11 g party=%d has0=%s" % [hs.party.size(), hs.party.has(0)])
 	if hs.party.size() != 1 or 0 not in hs.party:
 		return false
 	return true
