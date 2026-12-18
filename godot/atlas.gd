@@ -104,7 +104,7 @@ func _request(id: int) -> void:
 	var prev: int = s.pos
 	var left: int = s.moves
 	for step in trip.route(prev, id):
-		left -= 141 if trip.cell(prev).distance_squared_to(trip.cell(step)) == 2 else 100
+		left -= trip.step_cost(step, prev)  # H09: та же цена, что в move() и превью
 		if left < 0:
 			break
 		if step in s.guards or step == s.bot:

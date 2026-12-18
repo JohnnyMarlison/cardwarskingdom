@@ -624,6 +624,31 @@ func roads(db: Dictionary) -> bool:
 	t2.move(ta)
 	if gt.moves != 900 or gt.pos != ta:
 		return false
+	# H07 (кодекс-H07, G04, MQ02; чат 18.12): туман — стартовый радиус,
+	# разведанное не забывается, движение только по разведанному; оценка
+	# охраны на любой разведанной клетке («any_seen», E2E T03/T04).
+	t2.start(0)
+	var fs: Dictionary = t2.state
+	if fs.seen.size() != 37:
+		return false
+	var fog_seen: Dictionary = fs.seen.duplicate()
+	var fog_unseen: int = -1
+	for i in t2.W * t2.W:
+		if i not in fs.seen:
+			fog_unseen = i
+			break
+	if fog_unseen < 0:
+		return false
+	fs.moves = 500
+	t2.move(fog_unseen)
+	if fs.pos == fog_unseen or fs.moves != 500:
+		return false
+	t2.reveal(fog_unseen)
+	if fog_unseen not in fs.seen or fs.seen.size() <= 37:
+		return false
+	for i in fog_seen:
+		if i not in fs.seen:
+			return false
 	return true
 
 
