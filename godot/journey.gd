@@ -31,7 +31,8 @@ const SITES = [
 	"Библиотека",
 	"Военная академия",
 	"Лагерь наёмников",
-	"Банк существ"
+	"Банк существ",
+	"Внешнее жилище"
 ]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
 # P02/H38 (чат 18.12): дефолтный пул навыков (фл.36); финальный — контент-этап.
@@ -145,6 +146,16 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 					pool.append(i)
 		pool.shuffle()
 		_populate(q, pool)
+	# H20 (чат 17.12): охрана внешних жилищ — 2–4 бойца; но если замков
+	# фракции героя на карте больше двух — сразу без охраны.
+	var fc18 := 0
+	for t in state.towns.size():
+		if faction(t) == f:
+			fc18 += 1
+	if fc18 <= 2:
+		for id18 in state.sites:
+			if state.sites[id18] == 18:
+				_guard(id18, randi_range(3, 4))
 	_prepare_grid()
 	grow()
 	reveal(state.pos)
@@ -167,6 +178,8 @@ func _populate(q: int, pool: Array) -> void:
 		objects.append_array([12, 13, 14, 15, 16])
 		# MQ06/H21 (чат 18.12): два банка существ в каждой зоне.
 		objects.append_array([17, 17])
+		# H20 (чат 17.12): одно внешнее жилище в каждой внешней зоне.
+		objects.append(18)
 	for kind in objects:
 		var id: int = pool.pop_back()
 		state.sites[id] = kind
@@ -177,6 +190,10 @@ func _populate(q: int, pool: Array) -> void:
 		if kind == 17:
 			# MQ06: банк — охрана 4–5 бойцов (как в центре/на заставе).
 			_guard(id, 5)
+		elif kind == 18:
+			# H20: охрану внешнего жилища решаем после генерации —
+			# правило «больше двух замков фракции — без охраны».
+			pass
 		elif center or kind == 0 or randf() < 0.2:
 			_guard(id, 5 if center else 2)
 	# Density is a relative weight, not a fixed count per map.
@@ -378,6 +395,16 @@ func grow() -> void:
 		for i in 2 + int(state.levels[q]):
 			var k: String = squad[i]
 			state.reserve[k] = int(state.reserve.get(k, 0)) + 1
+	# H20 (чат 17.12): внешние жилища — собственный пул, +1 в неделю;
+	# на городской прирост не влияет.
+	if not state.has("ext_reserve"):
+		state.ext_reserve = {}
+	for id in state.sites:
+		if int(state.sites[id]) == 18 and id in state.taken:
+			var ek := ext_unit()
+			var ep: Dictionary = state.ext_reserve.get(id, {})
+			ep[ek] = int(ep.get(ek, 0)) + 1
+			state.ext_reserve[id] = ep
 
 
 func hero_level() -> int:
@@ -495,6 +522,55 @@ func hire(i: int, target: int = -1) -> void:
 		state.garrison[q].append(k)
 		note = "Боец в гарнизоне."
 	state.gold -= 150
+	save()
+
+
+func ext_unit() -> String:
+	# H20 (чат 17.12): фракция домашнего замка, первый слот жилища (фл.42).
+	return ARMY[faction(state.home)][2]
+
+
+func ext_status(id: int) -> String:
+	# H20: наём только на месте (маршрут и контроль); со следующего дня.
+	if pending >= 0 or id not in state.taken or int(state.sites.get(id, -1)) != 18:
+		return "Недоступно"
+	if state.pos != id:
+		return "Недоступно"
+	if state.day < int(state.get("hire_from", {}).get(id, 0)):
+		return "Найм со следующего дня"
+	var k := ext_unit()
+	if int(state.get("ext_reserve", {}).get(id, {}).get(k, 0)) <= 0:
+		return "Нет запаса — пополнение в понедельник"
+	if state.gold < 150:
+		return "Недостаточно золота"
+	if state.army.size() < 7:
+		return ""
+	if int(state.get("garrison", {}).get(state.home, [])).size() >= 7:
+		return "Гарнизон заполнен"
+	return ""
+
+
+func ext_hire(id: int) -> void:
+	note = ext_status(id)
+	if not note.is_empty():
+		return
+	var k := ext_unit()
+	if not state.has("ext_reserve"):
+		state.ext_reserve = {}
+	var pool: Dictionary = state.ext_reserve.get(id, {})
+	pool[k] = int(pool.get(k, 0)) - 1
+	state.ext_reserve[id] = pool
+	state.gold -= 150
+	if state.army.size() < 7:
+		state.army.append(k)
+		note = "Боец принят в отряд."
+	else:
+		if not state.has("garrison"):
+			state.garrison = {}
+		if not state.garrison.has(state.home):
+			state.garrison[state.home] = []
+		state.garrison[state.home].append(k)
+		note = "Боец в гарнизоне."
 	save()
 
 
@@ -702,6 +778,15 @@ func arrive(id: int) -> void:
 				note = "Банк существ: +%d бойца." % got
 			else:
 				note = "Банк взят, но отряд и гарнизон полны."
+		18:
+			# H20 (чат 17.12): внешнее жилище захвачено — контроль и свой
+			# пул; наём со следующего дня (правило MQ03 как у замков).
+			if not state.has("ext_reserve"):
+				state.ext_reserve = {}
+			if not state.has("hire_from"):
+				state.hire_from = {}
+			state.hire_from[id] = state.day + 1
+			note = "Внешнее жилище захвачено. Найм — со следующего дня."
 
 
 func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:

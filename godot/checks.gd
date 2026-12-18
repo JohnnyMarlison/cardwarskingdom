@@ -804,6 +804,87 @@ func roads(db: Dictionary) -> bool:
 	t2.reveal(t2.MID)
 	if sk.seen.size() != 57:
 		return false
+	# H20 (чат 17.12): внешние жилища — в каждой внешней зоне один объект18;
+	# охрана 2–4 (нет, если замков фракции героя на карте больше двух), свой
+	# пул +1 в неделю, наём на месте за150; городской прирост не трогает.
+	t2.file = ""
+	t2.start(0)
+	t2.state.skills = []  # checks: без стартовых навыков
+	var hs: Dictionary = t2.state
+	var homes18: Array = []
+	for id18 in hs.sites:
+		if hs.sites[id18] == 18:
+			homes18.append(int(id18))
+	if homes18.size() != 4:
+		return false
+	var zmask18 := 0
+	for id18 in homes18:
+		zmask18 |= 1 << t2.zone(id18)
+	if zmask18 != 15:
+		return false
+	var fc18 := 0
+	for ti in hs.towns.size():
+		if t2.faction(ti) == int(hs.home):
+			fc18 += 1
+	for id18 in homes18:
+		if fc18 > 2:
+			if id18 in hs.guards:
+				return false
+		elif id18 not in hs.guards:
+			return false
+		elif hs.guards[id18].size() < 2 or hs.guards[id18].size() > 4:
+			return false
+	var h18: int = homes18[0]
+	hs.guards.erase(h18)  # охрана побеждена — вход в жилище
+	var city0: Dictionary = hs.get("reserve", {}).duplicate()
+	t2.arrive(h18)
+	if h18 not in hs.taken:
+		return false
+	if int(hs.get("hire_from", {}).get(h18, -1)) != int(hs.day) + 1:
+		return false
+	for k18 in city0:
+		if int(hs.reserve.get(k18, -1)) != int(city0[k18]):
+			return false
+	if t2.ext_status(h18).findn("следующего дня") < 0:
+		return false
+	hs.bot = -1
+	var w0: int = t2.week()
+	for i18 in 7:
+		t2.rest()
+	if t2.week() <= w0:
+		return false
+	var eu18: String = t2.ext_unit()
+	if int(hs.get("ext_reserve", {}).get(h18, {}).get(eu18, 0)) != 1:
+		return false
+	if int(hs.reserve.get(eu18, 0)) != 0:
+		return false
+	if t2.ext_status(h18) != "":
+		return false
+	var g18: int = int(hs.gold)
+	var a18: int = hs.army.size()
+	t2.ext_hire(h18)
+	if hs.army.size() != a18 + 1 or hs.army[hs.army.size() - 1] != eu18:
+		return false
+	if int(hs.gold) != g18 - 150:
+		return false
+	if int(hs.get("ext_reserve", {}).get(h18, {}).get(eu18, 0)) != 0:
+		return false
+	if t2.ext_status(h18).findn("Нет запаса") < 0:
+		return false
+	# армия полна → боец идёт в гарнизон домашнего замка
+	hs.army = (t2.ARMY[0] + t2.ARMY[1]).slice(0, 7)
+	hs.gold = 150
+	var np18: Dictionary = {}
+	np18[eu18] = 1
+	hs.ext_reserve[h18] = np18
+	if t2.ext_status(h18) != "":
+		return false
+	t2.ext_hire(h18)
+	var gar18: Array = hs.get("garrison", {}).get(int(hs.home), [])
+	if gar18.size() != 1 or gar18[0] != eu18:
+		return false
+	if int(hs.gold) != 0:
+		return false
 	return true
 
 

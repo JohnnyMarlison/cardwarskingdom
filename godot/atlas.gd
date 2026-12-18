@@ -160,6 +160,8 @@ func report(id: int) -> String:
 					)
 				6:
 					text += "\nЗолото: %d" % maxi(25, roundi(s.values[id] / 50.0))
+				18:
+					text += "\nЗахватите: свой пул и найм на месте"
 	if id == s.bot:
 		return text + "\nВражеский герой • 4–5 бойцов"
 	if id in s.guards:

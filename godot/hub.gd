@@ -1034,6 +1034,11 @@ func _academy(dir: int) -> void:
 	_world()
 
 
+func _ext_hire(id: int) -> void:
+	trip.ext_hire(id)
+	_world()
+
+
 func _exchange() -> void:
 	var s := trip.state
 	var h: int = int(s.get("meet", -1))
@@ -1234,6 +1239,12 @@ func _world() -> void:
 	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 914, 508, 345, 16, GOLD)
 	_label("Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare, 914, 534, 345, 14)
 
+	# H20 (чат 17.12): внешнее жилище — герой стоит на захваченном жилище.
+	var hid: int = -1
+	for id18 in s.sites:
+		if int(s.sites[id18]) == 18 and id18 in s.taken and int(id18) == int(s.pos):
+			hid = int(id18)
+			break
 	if trip.pending >= 0:
 		# §9 «может отменить» (чат 18.12): сила охраны + вход/отмена боя.
 		_box(60, 466, 780, 170, Color("1c354de6"))
@@ -1242,6 +1253,33 @@ func _world() -> void:
 		intel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_btn("В бой!", 80, 574, 240, begin.bind(-2, false))
 		_btn("Отменить", 340, 574, 240, _cancel_encounter)
+	elif hid >= 0:
+		_box(60, 466, 780, 170, Color("1c354de6"))
+		var eu18: String = trip.ext_unit()
+		var st18: String = trip.ext_status(hid)
+		var pool18: int = int(s.get("ext_reserve", {}).get(hid, {}).get(eu18, 0))
+		_label("Внешнее жилище — запас %d" % pool18, 80, 480, 740, 20, GOLD)
+		var hint18 := _label(
+			expedition.cards[eu18].name if st18 == "" else st18, 80, 508, 740, 20, MINT
+		)
+		hint18.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var hb18 := _btn(
+			"Нанять • 150" if st18 == "" else "Недоступно",
+			80,
+			574,
+			240,
+			_ext_hire.bind(hid),
+			st18 == ""
+		)
+		hb18.disabled = st18 != ""
+		_label(
+			"Найм в отряд" if s.army.size() < 7 else "Найм в гарнизон",
+			340,
+			574,
+			480,
+			20,
+			MINT
+		)
 
 	# Объекты §14.22 (чат 18.12): арена/академия — выбор награды плашкой.
 	if int(s.get("arena_pending", -1)) >= 0:
