@@ -340,23 +340,19 @@ func roads(db: Dictionary) -> bool:
 	trip.build(0, true)
 	trip.build(0)
 	if trip.income(0) != 250 or trip.state.levels[0] != 0:
-		push_error("ROADS_STAGE_01")
 		return false
 	trip.rest()
 	trip.build(0, true)
 	if trip.district(0) != 1 or trip.state.gold != 900:
-		push_error("ROADS_STAGE_02")
 		return false
 	trip.build(0)
 	trip.hire(2, 0)
 	trip.hire(2, 0)
 	if trip.state.gold != 550 or trip.state.garrison[0] != [trip.ARMY[0][2]]:
-		push_error("ROADS_STAGE_03")
 		return false
 	trip.state.pos = trip.BASE[0]
 	trip.station(trip.ARMY[0][2])
 	if trip.state.army.size() != 3:
-		push_error("ROADS_STAGE_04")
 		return false
 	for q in 4:
 		trip.start(q, (q + 1) % 3, 7)
@@ -364,48 +360,37 @@ func roads(db: Dictionary) -> bool:
 		trip.state.moves = 800  # без endur-бонуса старта для ассерта ходов
 		var s := trip.state
 		if s.seen.size() != 37 or trip.GATE[q] in s.seen:
-			push_error("ROADS_STAGE_05")
 			return false
 		var recruit: String = s.army[0]
 		trip.station(recruit)
 		if recruit in s.army or recruit not in s.garrison[q]:
-			push_error("ROADS_STAGE_06")
 			return false
 		trip.station(recruit)
 		if s.army.size() != 2 or not s.garrison[q].is_empty():
-			push_error("ROADS_STAGE_07")
 			return false
 		if not valid_cross(trip):
-			push_error("ROADS_STAGE_08")
 			return false
 		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):
-			push_error("ROADS_STAGE_09")
 			return false
 		if s.hero != (q + 1) % 3 or s.traits[s.start_relic] != 1:
-			push_error("ROADS_STAGE_10")
 			return false
 		s.pos = trip.MID
 		trip.build((q + 2) % 4)
 		if s.gold != 900:
-			push_error("ROADS_STAGE_11")
 			return false
 		trip.build(q)
 		trip.build(q)
 		if s.pos != trip.MID or s.gold != 700 or s.moves != 800:
-			push_error("ROADS_STAGE_12")
 			return false
 		s.pos = trip.BASE[q]
 		if s.levels[q] != 1:
-			push_error("ROADS_STAGE_13")
 			return false
 		trip.hire(2)
 		trip.pending = trip.GATE[q]
 		var battle = trip.encounter(db)
 		if q == 0 and not books(battle.data):
-			push_error("ROADS_STAGE_14")
 			return false
 		if battle.sides[0].roster.size() != 3:
-			push_error("ROADS_STAGE_15")
 			return false
 		trip.resolve(false, [trip.ARMY[q][2]])
 		# M07: охрана сохраняет урон между заходами (§9, ответы-M07)
@@ -413,13 +398,11 @@ func roads(db: Dictionary) -> bool:
 		var guard_key: String = trip.state.guards[trip.GATE[q]][0]
 		trip.resolve(false, [], [guard_key])
 		if trip.state.guards[trip.GATE[q]].has(guard_key):
-			push_error("ROADS_STAGE_16")
 			return false
 		trip.pending = trip.GATE[q]
 		var rest: Array = trip.state.guards[trip.GATE[q]].duplicate()
 		trip.resolve(false, [], rest)
 		if trip.state.guards.has(trip.GATE[q]):
-			push_error("ROADS_STAGE_17")
 			return false
 		# §9 «может отменить» (чат 18.12): отмена снимает pending и возвращает шаг
 		trip.state.moves = 500
@@ -427,26 +410,21 @@ func roads(db: Dictionary) -> bool:
 		trip.state["pending_cost"] = 100
 		trip.cancel()
 		if trip.pending != -1 or trip.state.moves != 600 or trip.state.pending_cost != 0:
-			push_error("ROADS_STAGE_18")
 			return false
 		trip.hire(2)
 		if s.army.size() != 2:
-			push_error("ROADS_STAGE_19")
 			return false
 		s.day = 8
 		trip.grow()  # H19: понедельник = прирост запаса (чат 18.12)
 		trip.hire(2)
 		if s.army.size() != 3:
-			push_error("ROADS_STAGE_20")
 			return false
 		s.gold = 3000  # H11: новый герой стоит 2500 (чат 18.12)
 		trip.select((s.hero + 1) % 3)
 		if not s.army.is_empty():
-			push_error("ROADS_STAGE_21")
 			return false
 		trip.select((q + 1) % 3)
 		if s.army.size() != 3:
-			push_error("ROADS_STAGE_22")
 			return false
 	# Шаг «стратегия» (чат 18.12): дорога, объекты §14.22, опыт P01, MQ03.
 	var t2 := trip  # тот же файл, повторный preload запрещён gdlint
@@ -467,7 +445,6 @@ func roads(db: Dictionary) -> bool:
 			b = cand
 			break
 	if b < 0:
-		push_error("ROADS_STAGE_23")
 		return false
 	# дорога: шаг вдвое дешевле (H08/MQ05); контроль — полная цена
 	st.seen[b] = true
@@ -476,7 +453,6 @@ func roads(db: Dictionary) -> bool:
 	var half: int = (141 if t2.cell(b).distance_squared_to(t2.cell(a)) == 2 else 100) / 2
 	t2.move(b)
 	if st.moves != 1000 - half or st.pos != b:
-		push_error("ROADS_STAGE_24")
 		return false
 	st.roads.erase(b)
 	st.roads.erase(a)
@@ -484,7 +460,6 @@ func roads(db: Dictionary) -> bool:
 	var full: int = 141 if t2.cell(a).distance_squared_to(t2.cell(b)) == 2 else 100
 	t2.move(a)
 	if st.moves != 1000 - full or st.pos != a:
-		push_error("ROADS_STAGE_25")
 		return false
 	# объекты §14.22: башня/лагерь авто, арена — выбор, библиотека — уровень
 	var oid: int = 100
@@ -494,36 +469,30 @@ func roads(db: Dictionary) -> bool:
 	st.taken.erase(oid)
 	t2.arrive(oid)
 	if int(st.get("def", 0)) != base_def + 1 or oid not in st.taken:
-		push_error("ROADS_STAGE_26")
 		return false
 	st.sites[oid] = 12
 	st.taken.erase(oid)
 	st["arena_pending"] = -1
 	t2.arrive(oid)
 	if int(st.get("arena_pending", -1)) != oid:
-		push_error("ROADS_STAGE_27")
 		return false
 	t2.apply_arena(0)
 	if int(st.get("atk", 0)) != base_atk + 2 or int(st.get("arena_pending", -1)) != -1:
-		push_error("ROADS_STAGE_28")
 		return false
 	st.xp = 0
 	st.sites[oid] = 14
 	st.taken.erase(oid)
 	t2.arrive(oid)
 	if oid in st.taken or int(st.get("atk", 0)) != base_atk + 2:
-		push_error("ROADS_STAGE_29")
 		return false
 	st.xp = 1100
 	t2.arrive(oid)
 	if int(st.get("atk", 0)) != base_atk + 4 or int(st.get("def", 0)) != base_def + 3:
-		push_error("ROADS_STAGE_30")
 		return false
 	st.sites[oid] = 16
 	st.taken.erase(oid)
 	t2.arrive(oid)
 	if int(st.get("atk", 0)) != base_atk + 5:
-		push_error("ROADS_STAGE_31")
 		return false
 	st.sites[oid] = 15
 	st.taken.erase(oid)
@@ -535,7 +504,6 @@ func roads(db: Dictionary) -> bool:
 		or int(st.get("atk", 0)) != base_atk + 6
 		or int(st.get("def", 0)) != base_def + 2
 	):
-		push_error("ROADS_STAGE_32")
 		return false
 	st.sites[oid] = 15
 	st.taken.erase(oid)
@@ -543,7 +511,6 @@ func roads(db: Dictionary) -> bool:
 	t2.arrive(oid)
 	t2.apply_academy(1)
 	if int(st.get("academy_pending", -1)) != oid or int(st.gold) != 0:
-		push_error("ROADS_STAGE_33")
 		return false
 	# MQ03: после захвата замка найм со следующего дня
 	var tid: int = st.towns[1]
@@ -551,39 +518,32 @@ func roads(db: Dictionary) -> bool:
 	st.pos = tid
 	t2.arrive(tid)
 	if int(st.get("hire_from", {}).get(tid, 0)) != st.day + 1:
-		push_error("ROADS_STAGE_34")
 		return false
 	var q1: int = st.towns.find(tid)
 	if t2.recruit_status(q1, 0) != "Найм со следующего дня":
-		push_error("ROADS_STAGE_35")
 		return false
 	st.bot = -1
 	st.gold = 500
 	t2.rest()
 	if t2.recruit_status(q1, 0) == "Найм со следующего дня":
-		push_error("ROADS_STAGE_36")
 		return false
 	# P01: опыт в матче, уровень 1+xp/100, за уровень +1 в одно из двух
 	st.xp = 0
 	st.atk = 0
 	st.def = 0
 	if t2.grant_xp(50) != 0 or int(st.xp) != 50 or int(st.atk) + int(st.def) != 0:
-		push_error("ROADS_STAGE_37")
 		return false
 	if t2.grant_xp(50) != 10 or int(st.xp) != 100 or int(st.atk) + int(st.def) != 1:
-		push_error("ROADS_STAGE_38")
 		return false
 	# H12 (кодекс-H12): встреча — обмен войсками и артефактами, без движения
 	t2.file = ""
 	t2.start(0)
 	var sh: Dictionary = t2.state
 	if t2.town() < 0:
-		push_error("ROADS_STAGE_39")
 		return false
 	sh.gold = 3000  # H11: новый герой стоит 2500 (чат 18.12)
 	t2.select(1)
 	if int(sh.hero) != 1 or 0 not in sh.party:
-		push_error("ROADS_STAGE_40")
 		return false
 	sh.party[0]["pos"] = 501
 	sh.army = ["C01", "C02"]
@@ -594,27 +554,21 @@ func roads(db: Dictionary) -> bool:
 	sh.seen[501] = true
 	t2.arrive(501)
 	if int(sh.get("meet", -1)) != 0:
-		push_error("ROADS_STAGE_41")
 		return false
 	t2.exchange(true, 0)
 	if sh.army != ["C02"] or sh.party[0]["army"] != ["S01", "C01"]:
-		push_error("ROADS_STAGE_42")
 		return false
 	if int(sh.moves) != moves_h:
-		push_error("ROADS_STAGE_43")
 		return false
 	t2.exchange_relic(0, true)
 	if int(sh.traits[0]) != 0 or int(sh.party[0]["traits"][0]) != 1:
-		push_error("ROADS_STAGE_44")
 		return false
 	sh.party[0]["army"] = ["A", "B", "C", "D", "E", "F", "G"]
 	t2.exchange(true, 0)
 	if sh.army != ["C02"] or sh.party[0]["army"].size() != 7:
-		push_error("ROADS_STAGE_45")
 		return false
 	t2.meet_done()
 	if int(sh.get("meet", -1)) != -1:
-		push_error("ROADS_STAGE_46")
 		return false
 	# H09 (чат 18.12): чужая зона — трудный грунт, наценка ×(1+0.5×доля
 	# чужих); родная армия — база; дорога — всегда −50%.
@@ -633,21 +587,16 @@ func roads(db: Dictionary) -> bool:
 		if road_cell < 0 and i in gt.roads:
 			road_cell = i
 	if z0_cell < 0 or z1_cell < 0 or road_cell < 0:
-		push_error("ROADS_STAGE_47")
 		return false
 	gt.army = ["C01", "C02"]  # родные зоне0
 	if t2.step_cost(z0_cell, z0_cell + 1) != 100:
-		push_error("ROADS_STAGE_48")
 		return false
 	if t2.step_cost(z1_cell, z1_cell + 1) != 150:
-		push_error("ROADS_STAGE_49")
 		return false
 	gt.army = ["C01", "S01"]  # в зоне1: C чужой, S родной → ×1.25
 	if t2.step_cost(z1_cell, z1_cell + 1) != 125:
-		push_error("ROADS_STAGE_50")
 		return false
 	if t2.step_cost(road_cell, road_cell + 1) != 50:
-		push_error("ROADS_STAGE_51")
 		return false
 	# move() на практике: шаг100→150 в чужой зоне без дороги
 	gt.army = ["C01", "C02"]
@@ -672,7 +621,6 @@ func roads(db: Dictionary) -> bool:
 				tb = nb
 				break
 	if ta < 0:
-		push_error("ROADS_STAGE_52")
 		return false
 	gt.pos = ta
 	gt.seen[ta] = true
@@ -680,13 +628,11 @@ func roads(db: Dictionary) -> bool:
 	gt.moves = 1000
 	t2.move(tb)
 	if gt.moves != 850 or gt.pos != tb:
-		push_error("ROADS_STAGE_53")
 		return false
 	gt.army = ["S01"]  # родная зоне1 — база100
 	gt.moves = 1000
 	t2.move(ta)
 	if gt.moves != 900 or gt.pos != ta:
-		push_error("ROADS_STAGE_54")
 		return false
 	# H07 (кодекс-H07, G04, MQ02; чат 18.12): туман — стартовый радиус,
 	# разведанное не забывается, движение только по разведанному; оценка
@@ -695,7 +641,6 @@ func roads(db: Dictionary) -> bool:
 	t2.state.skills = []  # checks: без стартовых навыков
 	var fs: Dictionary = t2.state
 	if fs.seen.size() != 37:
-		push_error("ROADS_STAGE_55")
 		return false
 	var fog_seen: Dictionary = fs.seen.duplicate()
 	var fog_unseen: int = -1
@@ -704,58 +649,46 @@ func roads(db: Dictionary) -> bool:
 			fog_unseen = i
 			break
 	if fog_unseen < 0:
-		push_error("ROADS_STAGE_56")
 		return false
 	fs.moves = 500
 	t2.move(fog_unseen)
 	if fs.pos == fog_unseen or fs.moves != 500:
-		push_error("ROADS_STAGE_57")
 		return false
 	t2.reveal(fog_unseen)
 	if fog_unseen not in fs.seen or fs.seen.size() <= 37:
-		push_error("ROADS_STAGE_58")
 		return false
 	for i in fog_seen:
 		if i not in fs.seen:
-			push_error("ROADS_STAGE_59")
 			return false
 	# H11 (кодекс-H11, чат 18.12): стартовый герой бесплатен; новый — 2500
 	# фиксированно; увольнение теряет армию/артефакты, последнего — нет.
 	t2.start(0)
 	var hs: Dictionary = t2.state
 	if hs.party.size() != 1 or int(hs.gold) != 900:
-		push_error("ROADS_STAGE_60")
 		return false
 	hs.gold = 3000
 	t2.select(1)
 	if hs.gold != 500 or 1 not in hs.party or hs.hero != 1:
-		push_error("ROADS_STAGE_61")
 		return false
 	hs.gold = 500
 	t2.select(2)
 	if 2 in hs.party or int(hs.gold) != 500:
-		push_error("ROADS_STAGE_62")
 		return false
 	hs.gold = 3000
 	t2.select(2)
 	if int(hs.gold) != 500 or 2 not in hs.party:
-		push_error("ROADS_STAGE_63")
 		return false
 	hs.party[2]["army"] = ["C01"]
 	t2.dismiss(2)
 	if hs.party.size() != 2 or 2 in hs.party or hs.hero != 0:
-		push_error("ROADS_STAGE_64")
 		return false
 	if hs.army.size() != 2:
-		push_error("ROADS_STAGE_65")
 		return false
 	t2.dismiss(1)
 	if hs.party.size() != 1 or 1 in hs.party or hs.hero != 0:
-		push_error("ROADS_STAGE_66")
 		return false
 	t2.dismiss(0)
 	if hs.party.size() != 1 or 0 not in hs.party:
-		push_error("ROADS_STAGE_67")
 		return false
 	# H19 (кодекс-H19, чат 18.12): прирост пополняет запас (+1 за жилище
 	# в понедельник и сразу при постройке), найм списывает запас за 150,
@@ -765,34 +698,27 @@ func roads(db: Dictionary) -> bool:
 	var ka: String = t2.ARMY[0][0]
 	var kc: String = t2.ARMY[0][2]
 	if int(rw.get("reserve", {}).get(ka, 0)) != 1 or int(rw.reserve.get(kc, 0)) != 0:
-		push_error("ROADS_STAGE_68")
 		return false
 	rw.wood = 10
 	t2.build(0)
 	if rw.levels[0] != 1 or int(rw.reserve.get(kc, 0)) != 1:
-		push_error("ROADS_STAGE_69")
 		return false
 	var gold0: int = int(rw.gold)
 	t2.hire(2, 0)
 	if int(rw.reserve.get(kc, 0)) != 0 or int(rw.gold) != gold0 - 150:
-		push_error("ROADS_STAGE_70")
 		return false
 	rw.army.erase(kc)  # боец погиб — исчерпанный запас виден в палате
 	if t2.recruit_status(0, 2) != "Нет запаса — пополнение в понедельник":
-		push_error("ROADS_STAGE_71")
 		return false
 	var before_week: int = t2.week()
 	for i in 7:
 		t2.rest()
 	if t2.week() != before_week + 1:
-		push_error("ROADS_STAGE_72")
 		return false
 	if int(rw.reserve.get(ka, 0)) != 2 or int(rw.reserve.get(kc, 0)) != 1:
-		push_error("ROADS_STAGE_73")
 		return false
 	t2.hire(2, 0)
 	if int(rw.reserve.get(kc, 0)) != 0 or int(rw.reserve.get(ka, 0)) != 2:
-		push_error("ROADS_STAGE_74")
 		return false
 	# MQ06/H21 (чат 18.12): банки существ — охрана 4–5 и награда двумя
 	# бойцами фракции зоны (в отряд, иначе в гарнизон).
@@ -803,29 +729,23 @@ func roads(db: Dictionary) -> bool:
 		if bw.sites[id] == 17:
 			banks.append(id)
 	if banks.size() != 8:
-		push_error("ROADS_STAGE_75")
 		return false
 	for id in banks:
 		if id not in bw.guards or bw.guards[id].size() < 4:
-			push_error("ROADS_STAGE_76")
 			return false
 	var bank: int = banks[0]
 	var before: int = bw.army.size()
 	t2.arrive(bank)
 	if bank not in bw.taken or bw.army.size() != before + 2:
-		push_error("ROADS_STAGE_77")
 		return false
 	if bw.army.back() != t2.ARMY[t2.zone(bank)][3]:
-		push_error("ROADS_STAGE_78")
 		return false
 	var bank2: int = banks[1]
 	bw.army = ["C01", "C02", "C03", "C04", "C05", "S01", "S02"]
 	t2.arrive(bank2)
 	if bank2 not in bw.taken:
-		push_error("ROADS_STAGE_79")
 		return false
 	if bw.garrison.get(int(bw.home), []).size() != 2:
-		push_error("ROADS_STAGE_80")
 		return false
 	# P02/H38 (ответы-P02, кодекс-H38, чат 18.12): старт — два случайных
 	# навыка из дефолтного пула, за уровень — выбор 1 из 2; эффекты навыков
@@ -835,40 +755,30 @@ func roads(db: Dictionary) -> bool:
 	t2.start(0)
 	var sk: Dictionary = t2.state
 	if sk.skills.size() != 2 or sk.skills[0] == sk.skills[1]:
-		push_error("ROADS_STAGE_81")
 		return false
 	for id in sk.skills:
 		if id not in t2.SKILLS:
-			push_error("ROADS_STAGE_82")
 			return false
 	if int(sk.get("pending_levels", 0)) != 0 or not sk.get("level_offer", []).is_empty():
-		push_error("ROADS_STAGE_83")
 		return false
 	if t2.grant_xp(100) != 10:
-		push_error("ROADS_STAGE_84")
 		return false
 	if int(sk.get("pending_levels", 0)) != 1:
-		push_error("ROADS_STAGE_85")
 		return false
 	var off: Array = sk.level_offer
 	if off.size() != 2 or off[0] == off[1]:
-		push_error("ROADS_STAGE_86")
 		return false
 	for id in off:
 		if id not in t2.SKILLS or id in sk.skills:
-			push_error("ROADS_STAGE_87")
 			return false
 	if not t2.pick_skill(off[0]):
-		push_error("ROADS_STAGE_88")
 		return false
 	if sk.skills.size() != 3 or int(sk.get("pending_levels", 0)) != 0:
-		push_error("ROADS_STAGE_89")
 		return false
 	# эффекты пула: торговля +50, поиск пути −25% без дороги (дорога — как
 	# была), выносливость +100, зоркость радиус4 → 57 клеток из центра.
 	sk.skills = ["trade"]
 	if t2.income(0) != 200:
-		push_error("ROADS_STAGE_90")
 		return false
 	sk.skills = ["path"]
 	var pc0: int = -1
@@ -879,25 +789,20 @@ func roads(db: Dictionary) -> bool:
 		if pr0 < 0 and i in sk.roads:
 			pr0 = i
 	if pc0 < 0 or pr0 < 0:
-		push_error("ROADS_STAGE_91")
 		return false
 	if t2.step_cost(pc0, pc0 + 1) != 75:
-		push_error("ROADS_STAGE_92")
 		return false
 	if t2.step_cost(pr0, pr0 + 1) != 50:
-		push_error("ROADS_STAGE_93")
 		return false
 	sk.skills = ["endur"]
 	sk.bot = -1
 	t2.rest()
 	if int(sk.moves) != 900:
-		push_error("ROADS_STAGE_94")
 		return false
 	sk.skills = ["vision"]
 	sk.seen = {}
 	t2.reveal(t2.MID)
 	if sk.seen.size() != 57:
-		push_error("ROADS_STAGE_95")
 		return false
 	return true
 
