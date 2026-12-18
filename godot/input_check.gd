@@ -2,6 +2,13 @@
 extends RefCounted
 const Atlas = preload("res://atlas.gd")
 
+var fail_tag := ""
+
+
+func fail(tag: String) -> bool:
+	fail_tag = tag
+	return false
+
 
 ## Feed normal viewport input, not direct state changes. Run in an isolated profile.
 func gesture(
@@ -45,13 +52,13 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(310, 190))
 	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
-		return false
+		return fail("T01")
 	await gesture(scene, scene.panel.offset + Vector2(125, 190))
 	await gesture(scene, scene.panel.offset + Vector2(508, 390))
 	await snapshot(scene, "setup")
 	await gesture(scene, scene.panel.offset + Vector2(1025, 580))
 	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 1400:
-		return false
+		return fail("T02")
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
 	var inspected := false
@@ -63,7 +70,7 @@ func run(scene) -> bool:
 				and node.report(node.trip.GATE[0]).contains("4–5")
 			)
 	if not inspected:
-		return false
+		return fail("T03")
 	await snapshot(scene, "atlas")
 	var trip = scene.hub.trip
 	var gate: int = trip.GATE[0]
@@ -74,7 +81,7 @@ func run(scene) -> bool:
 		if node.get_script() == Atlas:
 			node.center_on(gate)
 			if not node.world.sentries.has(gate) or not node.report(gate).contains("Дозорный"):
-				return false
+				return fail("T04")
 	await snapshot(scene, "pass")
 	await gesture(scene, scene.panel.offset + Vector2(1025, 392))
 	await snapshot(scene, "orchard")
@@ -82,18 +89,18 @@ func run(scene) -> bool:
 	await snapshot(scene, "council")
 	await gesture(scene, scene.panel.offset + Vector2(214, 282))
 	if scene.hub.trip.state.levels[0] != 1:
-		return false
+		return fail("T05")
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
 	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 1100:
-		return false
+		return fail("T06")
 	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
 	await snapshot(scene, "barracks")
 	await gesture(scene, scene.panel.offset + Vector2(635, 485))
 	if trip.state.army.size() != 3:
-		return false
+		return fail("T07")
 	await gesture(scene, scene.panel.offset + Vector2(562, 606))
 	if trip.state.army.size() != 2:
-		return false
+		return fail("T08")
 	if "--capture" in OS.get_cmdline_user_args():
 		for realm in 4:
 			trip.start(realm)
@@ -113,7 +120,7 @@ func run(scene) -> bool:
 		await gesture(scene, scene.panel.offset + Vector2(1055, 461))
 	await gesture(scene, scene.panel.offset + Vector2(1000, 530))
 	if not scene.showcase or scene.game.units(0).size() != 4:
-		return false
+		return fail("T09")
 	await snapshot(scene, "showcase")
 	for biome in [1, 2, 3]:
 		scene.border.grow(scene, biome)
@@ -121,23 +128,23 @@ func run(scene) -> bool:
 	scene.border.grow(scene, 0)
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
 	if not scene.hub.visible:
-		return false
+		return fail("T10")
 	await snapshot(scene, "preview")
 	await gesture(scene, scene.panel.offset + Vector2(650, 605))
 	if scene.hub.visible:
-		return false
+		return fail("T11")
 	await gesture(scene, scene.panel.offset + Vector2(89, 542))
 	if not scene.hub.visible:
-		return false
+		return fail("T12")
 	await snapshot(scene, "flop")
 	await gesture(scene, scene.panel.offset + Vector2(630, 624))
 	if scene.hub.visible:
-		return false
+		return fail("T13")
 	var from_px: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var to_px: Vector2 = scene.camera.unproject_position(scene.point(0, 1) + Vector3.UP * 0.3)
 	await gesture(scene, scene.panel.offset + Vector2(640, 601), to_px)
 	if scene.game.sides[0].row[0].land != -1:
-		return false
+		return fail("T14")
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.position = scene.panel.offset + Vector2(640, 601)
@@ -150,18 +157,18 @@ func run(scene) -> bool:
 	for tick in 3:
 		await scene.get_tree().process_frame
 	if not scene.guide.ghost or scene.guide.cost != 1:
-		return false
+		return fail("T15")
 	await snapshot(scene, "drag")
 	press.position = from_px
 	press.pressed = false
 	scene.get_viewport().push_input(press, true)
 	await scene.get_tree().process_frame
 	if scene.game.sides[0].row[0].land != 0:
-		return false
+		return fail("T16")
 	var moved := from_px + Vector2(290, 0)
 	await gesture(scene, from_px, moved, MOUSE_BUTTON_MIDDLE)
 	if scene.hub.visible or absf(scene.angle) < 1:
-		return false
+		return fail("T17")
 	await snapshot(scene, "orbit")
 	await gesture(scene, moved, from_px, MOUSE_BUTTON_MIDDLE)
 	for lane in [2, 1, 3, 0]:
@@ -170,32 +177,32 @@ func run(scene) -> bool:
 		)
 		await gesture(scene, position, Vector2.ZERO, MOUSE_BUTTON_MIDDLE)
 		if not scene.hub.visible:
-			return false
+			return fail("T18")
 		if lane != 0:
 			await snapshot(scene, "rig%d" % lane)
 			await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	await snapshot(scene, "equipped")
 	await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	if scene.hub.visible:
-		return false
+		return fail("T19")
 	await gesture(scene, from_px)
 	await snapshot(scene, "target")
 	await gesture(scene, scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3))
 	if scene.game.impact != 2 or scene.game.sides[0].energy != 4:
-		return false
+		return fail("T20")
 	var next_px: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
 	await gesture(scene, next_px, to_px)
 	if scene.game.impact != 0 or scene.game.sides[0].energy != 3:
-		return false
+		return fail("T21")
 	if scene.game.sides[0].row[0].tired:
-		return false
+		return fail("T22")
 	scene.leave()
 	if not scene.model.p.is_empty():
-		return false
+		return fail("T23")
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(196, 358))
 	if scene.hub.visible or not scene.practice:
-		return false
+		return fail("T24")
 	var ally: Vector2 = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	await gesture(scene, scene.panel.offset + Vector2(60, 100), ally)
 	ally = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
@@ -210,7 +217,7 @@ func run(scene) -> bool:
 	await gesture(scene, second)
 	# в jck-уроке нет шага flip (GDD: существа не двигаются) — ждём размер LESSON
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
-		return false
+		return fail("T25")
 	await gesture(scene, scene.panel.offset + Vector2(191, 302))
 	await gesture(scene, scene.panel.offset + Vector2(192, 461))
 	await snapshot(scene, "campaign")
@@ -220,14 +227,14 @@ func run(scene) -> bool:
 	await snapshot(scene, "versus")
 	await gesture(scene, scene.panel.offset + Vector2(957, 610))
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
-		return false
+		return fail("T26")
 	# Exercise the real settlement route on an isolated in-memory profile.
 	scene.game.winner = 0
 	scene.game.turn = 7
 	scene.refresh()
 	scene.refresh()
 	if scene.model.p.wins != 1 or scene.model.p.stage != 1:
-		return false
+		return fail("T27")
 	await snapshot(scene, "reward")
 	await gesture(scene, scene.panel.offset + Vector2(230, 526))
 	await gesture(scene, scene.panel.offset + Vector2(190, 599))
@@ -237,4 +244,11 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(134, 575))
 	await gesture(scene, scene.panel.offset + Vector2(445, 184))
 	await snapshot(scene, "inspect")
-	return scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50
+	var ok_final: bool = (
+		scene.hub.visible
+		and scene.hub.draft == scene.model.p.deck
+		and scene.model.p.xp == 50
+	)
+	if not ok_final:
+		return fail("T28-final")
+	return true

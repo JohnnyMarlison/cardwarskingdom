@@ -231,7 +231,7 @@ func _ready() -> void:
 			print("INPUT_OK")
 			get_tree().quit()
 		else:
-			push_error("Mouse failed at %d, %s" % [lesson, hint.text])
+			push_error("Mouse failed at %d [%s], %s" % [lesson, driver.fail_tag, hint.text])
 			get_tree().quit(1)
 	elif checking:
 		check_duel()
