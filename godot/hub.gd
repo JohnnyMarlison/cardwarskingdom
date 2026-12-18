@@ -1087,6 +1087,25 @@ func _meet_done() -> void:
 	_world()
 
 
+func _confirm_dismiss() -> void:
+	# H11 (чат 18.12): подтверждение — армия и артефакты теряются.
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Увольнение героя"
+	dialog.dialog_text = "Армия и артефакты героя будут потеряны. Уволить?"
+	dialog.ok_button_text = "Уволить"
+	dialog.cancel_button_text = "Отмена"
+	add_child(dialog)
+	dialog.confirmed.connect(_dismiss.bind(dialog))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+
+func _dismiss(dialog: Node) -> void:
+	dialog.queue_free()
+	trip.dismiss(trip.state.hero)
+	_world()
+
+
 func _world() -> void:
 	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
 	if mt >= 0 and mt in trip.state.party:
@@ -1115,7 +1134,7 @@ func _world() -> void:
 	map.changed.connect(compass.queue_redraw)
 	for h in 3:
 		_btn(
-			db.heroes[h] + (" • 300" if h not in s.party else ""),
+			db.heroes[h] + (" • 2500" if h not in s.party else ""),
 			690 + h * 185,
 			25,
 			178,
@@ -1138,6 +1157,7 @@ func _world() -> void:
 	for j in 8:
 		_box(1099 + j * 19, 194, 16, 10, MINT if s.moves > j * 100 else Color("221929"))
 	_label("А %d   З %d   Ч %d   Зн %d" % s.traits, 1098, 217, 160, 14, GOLD)
+	_btn("Уволить", 1098, 233, 158, _confirm_dismiss).disabled = s.party.size() <= 1
 	for i in 5:
 		_box(911 + 69 * i, 267, 65, 65, Color("302132"))
 		if i < s.army.size():
@@ -1273,10 +1293,10 @@ func _town(target: int = -1) -> void:
 		_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = (
 			not local or s.gold < 100
 		)
-	_label("Таверна • 300 золота", 920, 382, 328, 20, GOLD)
+	_label("Таверна • 2500 золота", 920, 382, 328, 20, GOLD)
 	for h in 3:
 		_btn(db.heroes[h], 918, 423 + h * 48, 328, _town_action.bind(trip.select.bind(h))).disabled = (
-			not local or h in s.party or s.gold < 300
+			not local or h in s.party or s.gold < 2500
 		)
 	_box(12, 493, 884, 154, Color("542030"))
 	_icon(Art.find("H%d" % s.hero), 27, 513, 90)

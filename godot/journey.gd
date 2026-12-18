@@ -401,10 +401,11 @@ func select(h: int) -> void:
 	if h == state.hero or pending >= 0:
 		return
 	if h not in state.party:
-		if town() < 0 or state.gold < 300:
-			note = "Таверна: нужен замок и 300 золота."
+		# H11 (чат 18.12): каждый новый герой — фиксированные 2500 золота.
+		if town() < 0 or state.gold < 2500:
+			note = "Таверна: нужен замок и 2500 золота."
 			return
-		state.gold -= 300
+		state.gold -= 2500
 		state.party[h] = {"pos": state.pos, "moves": 800, "army": [], "traits": [0, 0, 0, 0]}
 	state.party[state.hero] = {
 		"pos": state.pos,
@@ -421,6 +422,23 @@ func select(h: int) -> void:
 	state.atk = int(state.party[h].get("atk", 0))
 	state.def = int(state.party[h].get("def", 0))
 	note = "Наймите отряд в замке." if state.army.is_empty() else "Герой выбран."
+	save()
+
+
+func dismiss(h: int) -> void:
+	# H11 (чат 18.12): увольнение в окне героя — армия и артефакты героя
+	# теряются (аналог HoMM3); последнего героя уволить нельзя.
+	if pending >= 0 or h not in state.party or state.party.size() <= 1:
+		return
+	state.party.erase(h)
+	if state.hero == h:
+		var nh: int = int(state.party.keys()[0])
+		state.hero = nh
+		state.merge(state.party[nh], true)
+		state.xp = int(state.party[nh].get("xp", 0))
+		state.atk = int(state.party[nh].get("atk", 0))
+		state.def = int(state.party[nh].get("def", 0))
+	note = "Герой уволен. Армия и артефакты потеряны."
 	save()
 
 

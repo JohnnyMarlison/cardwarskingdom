@@ -649,6 +649,36 @@ func roads(db: Dictionary) -> bool:
 	for i in fog_seen:
 		if i not in fs.seen:
 			return false
+	# H11 (кодекс-H11, чат 18.12): стартовый герой бесплатен; новый — 2500
+	# фиксированно; увольнение теряет армию/артефакты, последнего — нет.
+	t2.start(0)
+	var hs: Dictionary = t2.state
+	if hs.party.size() != 1 or int(hs.gold) != 900:
+		return false
+	hs.gold = 3000
+	t2.select(1)
+	if hs.gold != 500 or 1 not in hs.party or hs.hero != 1:
+		return false
+	hs.gold = 500
+	t2.select(2)
+	if 2 in hs.party or int(hs.gold) != 500:
+		return false
+	hs.gold = 3000
+	t2.select(2)
+	if int(hs.gold) != 500 or 2 not in hs.party:
+		return false
+	hs.party[2]["army"] = ["C01"]
+	t2.dismiss(2)
+	if hs.party.size() != 2 or 2 in hs.party or hs.hero != 0:
+		return false
+	if hs.army.size() != 2:
+		return false
+	t2.dismiss(1)
+	if hs.party.size() != 1 or 1 in hs.party or hs.hero != 0:
+		return false
+	t2.dismiss(0)
+	if hs.party.size() != 1 or 0 not in hs.party:
+		return false
 	return true
 
 
