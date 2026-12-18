@@ -10,11 +10,12 @@ var content: Dictionary = {}
 
 
 func _init() -> void:
-	content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
-	if content == null or not content.has("cards"):
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("cards"):
 		print("JCK_FAIL data")
 		quit(1)
 		return
+	content = parsed
 	_test_energy()
 	_test_summon_costs()
 	_test_damage_formula()
@@ -87,7 +88,7 @@ func _test_summon_costs() -> void:
 	var g = battle(["C01", "C01"], ["S01"])
 	check(g.act("play", 0, 0), "призыв C01")
 	check(g.sides[0].energy == 1, "энергия1 осталась")
-	var hand_before := g.sides[0].hand.size()
+	var hand_before: int = g.sides[0].hand.size()
 	check(not g.act("play", 0, 1), "второй C01 не по карману")
 	check(g.sides[0].hand.size() == hand_before, "O05 рука не изменилась")
 	check(g.sides[0].energy == 1, "O05 энергия не изменилась")
@@ -172,7 +173,7 @@ func _test_no_cap_growth() -> void:
 	g.act("play", 0, 0)
 	g.sides[0].energy = 10
 	var ally = row0(g)[0]
-	var idx := g.sides[0].hand.find("SP11")
+	var idx: int = g.sides[0].hand.find("SP11")
 	check(g.act("play", idx, int(ally.lane)), "SP11 применён")
 	check(int(ally.hp) == int(ally.cap), "F07 без роста максимума — лечение до потолка")
 
@@ -189,11 +190,13 @@ func _test_commit_limit() -> void:
 	check(ok and row0(g).size() == 4, "EN03 четыре позиции заняты")
 	var idx3: int = g.sides[0].hand.find("C03")
 	check(not g.act("play", idx3, 0), "EN03 позиция занята")
-	row0(g)[0].hp = 0
+	var dead1 = row0(g)[0]
+	dead1.hp = 0
 	g._clean()
 	var idx3b: int = g.sides[0].hand.find("C03")
 	check(g.act("play", idx3b, g._first_free_slot()), "K37 3 активных +1 сброшенный < 5")
-	row0(g)[0].hp = 0
+	var dead2 = row0(g)[0]
+	dead2.hp = 0
 	g._clean()
 	var idx6: int = g.sides[0].hand.find("C06")
 	check(not g.act("play", idx6, g._first_free_slot()), "K37 3+2 = 5 → призыв запрещён")
@@ -209,8 +212,8 @@ func _test_taunt() -> void:
 	g.act("play", 0, 1)  # C05 → слот1 (проводка)
 	g.act("end")
 	g.sides[0].energy = 10
-	check(not g.act("attack", 0, 0), "L03 мимо провокации нельзя")
-	check(g.act("attack", 0, 1), "L03 по провокации — можно")
+	check(not g.act("attack", 0, 1), "L03 мимо провокации нельзя (C04)")
+	check(g.act("attack", 0, 0), "L03 по провокации (C05) — можно")
 	g.sides[0].energy = 10
 	var idx_b04: int = g.sides[0].hand.find("B04")
 	check(g.act("play", idx_b04, g._first_free_slot()), "B04 призван")
@@ -218,7 +221,7 @@ func _test_taunt() -> void:
 	for u in row0(g):
 		if u.key == "B04":
 			b04 = u
-	check(b04 != null and g.act("attack", int(b04.lane), 0), "B04 игнорирует провокацию")
+	check(b04 != null and g.act("attack", int(b04.lane), 1), "B04 игнорирует провокацию")
 
 	var g2 = battle(["I03"], ["S01"])
 	g2.sides[0].energy = 10
@@ -369,7 +372,8 @@ func _test_win() -> void:
 	g.act("end")
 	g.act("play", 0, 0)
 	g.act("end")
-	row1(g)[0].hp = 0
+	var dead_foe = row1(g)[0]
+	dead_foe.hp = 0
 	g._clean()
 	check(g.winner == 0, "H38 победа, когда у соперника нет существ")
 	check(not g.act("end"), "после победы ходы запрещены")

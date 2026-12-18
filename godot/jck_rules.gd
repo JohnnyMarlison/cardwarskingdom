@@ -839,7 +839,7 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 		match k:
 			"SP01", "SP05", "SP07", "F01":
 				if not foe.shield:
-					var damage := SPELL_DAMAGE.get(k, 0)
+					var damage: int = int(SPELL_DAMAGE.get(k, 0))
 					score = 100 if damage >= int(foe.hp) else 42 + damage - cost
 			"SP04":
 				for enemy in foes:
