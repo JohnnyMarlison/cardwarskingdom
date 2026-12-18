@@ -233,6 +233,21 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(217, 476))
 	push_error("NAV5 msg=" + scene.hub.message.text)
 	await snapshot(scene, "versus")
+	for b in scene.hub.screen.get_children():
+		if b is Button and String(b.text).begins_with("Начать"):
+			push_error(
+				(
+					"BTN rect=%s disabled=%s visible=%s huboff=%s paneloff=%s pt=%s"
+					% [
+						b.get_global_rect(),
+						b.disabled,
+						b.visible,
+						scene.hub.offset,
+						scene.panel.offset,
+						scene.panel.offset + Vector2(957, 610),
+					]
+				)
+			)
 	await gesture(scene, scene.panel.offset + Vector2(957, 610))
 	push_error("NAV6 msg=" + scene.hub.message.text)
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
