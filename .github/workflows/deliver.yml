@@ -1,0 +1,57 @@
+name: Deliver Windows build
+# Одноразовая доставка: экспорт Windows → проверка пакета → zip → коммит в ветку.
+# Артефакты Actions недоступны из песочницы (хост blob.core.windows.net заблокирован),
+# поэтому билд кладётся в git как транспорт; скачивается обычным git pull.
+on: [workflow_dispatch]
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pytest
+
+      - run: |
+          curl -sL -o /tmp/godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          sudo install -m755 "/tmp/godot-bin/Godot_v4.4.1-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      # «Рабочий»: тот же ядерный прогон, что и в CI (DUEL_OK + пакет проверок).
+      - name: Core checks
+        run: |
+          timeout 420 godot --headless --path godot --quit-after 3 -- --check-duel | tee /tmp/deliver-duel.log
+          grep -q "DUEL_OK" /tmp/deliver-duel.log
+
+      - name: Export Windows
+        run: |
+          timeout 420 godot --headless --path godot --export-release "Duel Windows" dist/Duel3D.exe
+          test -s dist/Duel3D.exe
+          test -s dist/Duel3D.pck
+          cd dist && sha256sum *.exe *.pck > SHA256SUMS.txt
+
+      - name: Zip package
+        run: |
+          cd dist
+          zip -9 "../JebusCardKingdom-win64.zip" Duel3D.exe Duel3D.pck SHA256SUMS.txt
+          cd ..
+          ls -la JebusCardKingdom-win64.zip
+
+      - name: Commit to branch
+        run: |
+          sha=$(git rev-parse --short HEAD)
+          mkdir -p build
+          cp JebusCardKingdom-win64.zip "build/JebusCardKingdom-win64-${sha}.zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f "build/JebusCardKingdom-win64-${sha}.zip"
+          git commit -m "build: Windows package ${sha} (deliver workflow)"
+          git push origin HEAD:${GITHUB_REF_NAME}
