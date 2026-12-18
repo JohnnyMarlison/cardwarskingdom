@@ -329,6 +329,8 @@ func budget(db: Dictionary) -> bool:
 
 
 func roads(db: Dictionary) -> bool:
+	# Флак-контроль: весь прогон детерминирован (диагностика стадий).
+	seed(42)
 	var trip := preload("res://journey.gd").new()
 	trip.file = ""
 	trip.start(0)
