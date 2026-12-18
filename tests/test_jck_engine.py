@@ -270,6 +270,22 @@ def test_r01_every_attack_draws_personal_card():
     assert att2.next_card == 1
 
 
+def test_r01_book_pool_overrides_default():
+    """Личная книга (grimoire.install) приоритетнее POOLS — как battle.gd `_reward`."""
+    b = make(["C01"], ["S01"])
+    b.cards["C01"]["book"] = ["L02", "SP11", "SP01", "SP06", "SP02"]
+    b.summon("C01")
+    b.end_turn()
+    b.summon("S01")
+    b.end_turn()
+    b.sides[0].energy = 10
+    att, tgt = units(b, 0)[0], units(b, 1)[0]
+    tgt.hp = 100
+    b.attack(att.uid, tgt.uid)
+    assert "L02" in b.sides[0].hand        # book[0], а не POOLS["C01"][0]
+    assert "SP03" not in b.sides[0].hand   # общий пул не выдан
+
+
 def test_flop_disabled_in_build():
     """Чат 17.12: флоп-метр и F-карты отключены из билда (заглушка)."""
     b = make(["C01", "SP06", "SP02"], [])

@@ -27,6 +27,9 @@ func _init() -> void:
 	_test_taunt()
 	_test_counter()
 	_test_r01_draw()
+	_test_round_limit()
+	_test_traits()
+	_test_book_pool()
 	_test_flop()
 	_test_flup_disabled()
 	_test_multi_attack()
@@ -299,6 +302,67 @@ func _test_r01_draw() -> void:
 	g.act("attack", int(att2.lane), int(tgt.lane))
 	check(g.sides[0].hand.size() == hand2 + 1, "R01c атака другого существа → его пул")
 	check(int(att2.next_card) == 1, "R02c цикл второго бойца сдвинулся")
+
+
+func _test_round_limit() -> void:
+	# Шаг маршрут: journey ставит встрече round_limit=100; по истечении лимита
+	# побеждает соперник — как в battle.gd `_begin`.
+	var g = battle([], [])
+	g.round_limit = 1
+	check(g.act("end"), "RND первый ход завершается")
+	check(g.act("end"), "RND ход соперника завершается")
+	check(g.winner == 1, "RND лимит раундов исчерпан → победа соперника")
+	check(not g.act("end"), "RND после лимита ходы запрещены")
+
+
+func _test_traits() -> void:
+	# Реликты маршрута (journey state.traits = [сила, hp, магия, энергия]) —
+	# усиливают только игрока, как в battle.gd (power/_spawn/magic/энергия).
+	var g = battle(["C01", "SP01"], ["S01"])
+	g.traits = [2, 1, 1, 1]
+	g.sides[0].energy = 10
+	check(g.act("play", 0, 0), "TRAIT призыв C01")
+	var u = row0(g)[0]
+	check(int(u.hp) == int(g.cards["C01"].hp) + 2, "TRAIT hp +2 (traits[1])")
+	check(int(u.cap) == int(u.hp), "TRAIT cap синхронен с hp")
+	check(
+		int(u.magic) == Rules.magic_for("C01", g.cards["C01"]) + 1,
+		"TRAIT магия +1 (traits[2])"
+	)
+	g.traits = [0, 1, 1, 1]
+	var pow0: int = g.power(u)
+	g.traits = [2, 1, 1, 1]
+	check(g.power(u) - pow0 == 2, "TRAIT сила +2 (traits[0])")
+	# энергия: следующий ход игрока учитывает traits[3]
+	var g2 = battle([], [])
+	g2.traits = [0, 0, 0, 1]
+	check(g2.act("end"), "TRAIT ход завершён")
+	check(g2.act("end"), "TRAIT ход соперника завершён")
+	check(int(g2.sides[0].energy) == 5, "TRAIT энергия 3+1+1=5 (traits[3])")
+
+
+func _test_book_pool() -> void:
+	# grimoire.install (встреча на карте) пишет существам личную книгу book —
+	# пул R01 берётся из неё, а не из общего POOLS (battle.gd `_reward`).
+	var db: Dictionary = content.duplicate(true)
+	db.cards["C01"]["book"] = ["L02", "SP11", "SP01", "SP06", "SP02"]
+	var g = Rules.new(db, 7)
+	g.sides[0].hand = ["C01"]
+	g.sides[1].hand = ["S01"]
+	g.sides[0].support = []
+	g.sides[1].support = []
+	g.sides[0].energy = 10
+	check(g.act("play", 0, 0), "BOOK призыв C01")
+	check(g.act("end"), "BOOK ход завершён")
+	check(g.act("play", 0, 0), "BOOK призыв S01 соперником")
+	check(g.act("end"), "BOOK ход соперника завершён")
+	g.sides[0].energy = 10
+	var att = row0(g)[0]
+	var tgt = row1(g)[0]
+	tgt.hp = 100
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "BOOK атака проходит")
+	check(g.sides[0].hand.has("L02"), "BOOK первая карта — из личной книги (L02)")
+	check(not g.sides[0].hand.has("SP03"), "BOOK общий POOLS[C01][0]=SP03 не выдан")
 
 
 func _test_flop() -> void:

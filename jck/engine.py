@@ -533,7 +533,8 @@ class Battle:
         self._clean()
 
     def _draw_r01(self, u: Unit, src: str = "r01") -> None:
-        pool = POOLS.get(u.key)
+        # Личная книга (grimoire) приоритетнее общего POOLS — как battle.gd `_reward`.
+        pool = (self.cards.get(u.key) or {}).get("book") or POOLS.get(u.key)
         if not pool:
             return
         card = pool[u.next_card % len(pool)]

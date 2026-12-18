@@ -461,7 +461,8 @@ func encounter(db: Dictionary):
 	)
 	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02"])
 	content.stages[level][0] = "Соперник" if pending == state.bot else "Охрана"
-	var game := preload("res://battle.gd").new(
+	# Шаг маршрут: встреча бьётся на общем ядре jck_rules (как дуэль), не на battle.gd.
+	var game := preload("res://jck_rules.gd").new(
 		content, state.day * 31 + pending, level, state.hero, state.army + ["SP02", "SP06", "SP01"]
 	)
 	game.round_limit = 100

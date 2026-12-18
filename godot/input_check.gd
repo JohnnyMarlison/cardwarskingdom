@@ -287,4 +287,47 @@ func run(scene) -> bool:
 	)
 	if not ok_final:
 		return fail("T28-final")
+	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
+	# encounter(), лимит раундов, призыв, победа → trip.resolve().
+	var trip = scene.hub.trip
+	var gate: int = trip.GATE[0]
+	if trip.state.guards.is_empty() or not trip.state.guards.has(gate):
+		print("DIAG T29 setup guards=%s" % [trip.state.guards.keys()])
+		return fail("T29-setup")
+	trip.pending = gate
+	scene.hub.begin(-2, false)
+	await scene.get_tree().process_frame
+	var g = scene.game
+	var script_path: String = String(g.get_script().resource_path)
+	if (
+		script_path != "res://jck_rules.gd"
+		or int(g.round_limit) != 100
+		or String(g.data.opponent) != "Охрана"
+	):
+		print("DIAG T29 script=%s limit=%s opp=%s" % [script_path, g.round_limit, g.data.opponent])
+		return fail("T29-engine")
+	# ход игрока: призвать первое существо из руки
+	g.sides[0].energy = 10
+	var played: bool = false
+	for i in g.sides[0].hand.size():
+		var k: String = String(g.sides[0].hand[i])
+		if int(g.cards.get(k, {}).get("hp", 0)) > 0 and g.act("play", i, 0):
+			played = true
+			break
+	if not played or g.units(0).is_empty():
+		print("DIAG T29 play=%s hand=%s" % [played, g.sides[0].hand])
+		return fail("T29-play")
+	# победа игрока → jck_duel: trip.resolve + _world
+	g.winner = 0
+	scene.refresh()
+	scene.refresh()
+	await scene.get_tree().process_frame
+	if trip.pending != -1 or trip.state.guards.has(gate) or not scene.hub.visible:
+		print(
+			(
+				"DIAG T29 post pending=%s guards_has=%s hub=%s"
+				% [trip.pending, trip.state.guards.has(gate), scene.hub.visible]
+			)
+		)
+		return fail("T29-resolve")
 	return true

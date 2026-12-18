@@ -82,7 +82,7 @@ var hero := 0
 var phase := 1
 var rush := false
 var round_limit := 0      # совместимость: journey.gd (встречи на карте)
-var traits := {}          # совместимость: journey.gd
+var traits := [0, 0, 0, 0]  # реликты маршрута [сила, hp, магия, энергия] — journey.gd
 var rng := RandomNumberGenerator.new()
 var serial := 0
 var last_action := "end"
@@ -243,6 +243,8 @@ func unit_at(p: int, lane: int) -> Variant:
 
 func power(u: Dictionary) -> int:
 	var atk: int = int(u.atk) + int(u.temp)
+	if int(u.side) == 0:
+		atk += int(traits[0])  # реликт маршрута: сила только у игрока (battle.gd)
 	if int(u.land) == 0 and u.suit == "C":
 		atk += 1
 	return maxi(0, atk)
@@ -280,8 +282,16 @@ func living_count(p: int) -> int:
 # --------------------------------------------------------------- ход
 
 func _begin_turn(p: int) -> void:
+	# Лимит раундов встречи на карте (journey: round_limit=100) — как в battle.gd:
+	# по истечении лимита побеждает соперник.
+	if p == 0 and int(round_limit) > 0 and turn >= int(round_limit):
+		winner = 1
+		return
 	var side: Dictionary = sides[p]
-	side.energy = mini(MAX_ENERGY, START_ENERGY + int(side.turns))
+	side.energy = mini(
+		MAX_ENERGY,
+		START_ENERGY + int(side.turns) + (int(traits[3]) if p == 0 else 0)
+	)
 	side.turns = int(side.turns) + 1
 	side.counter = COUNTER_BUDGET
 	side.attacked = false
@@ -452,7 +462,9 @@ func _attack(index: int, lane: int) -> bool:
 func _draw_r01(u: Dictionary) -> void:
 	if not POOLS.has(u.key):
 		return
-	var pool: Array = POOLS[u.key]
+	# Личная книга (grimoire.install, встречи на карте) приоритетнее общего POOLS
+	# — как в battle.gd `_reward`: data.cards[key].get("book", POOLS[key]).
+	var pool: Array = data.cards.get(u.key, {}).get("book", POOLS[u.key])
 	var card: String = pool[int(u.next_card) % pool.size()]
 	sides[int(u.side)].hand.append(card)
 	u.next_card = (int(u.next_card) + 1) % pool.size()
@@ -600,10 +612,10 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"atk": int(c.atk),
 		"base_atk": int(c.atk),
 		"attack_cost": int(c.cost),
-		"magic": magic_for(key, c),
+		"magic": magic_for(key, c) + (int(traits[2]) if p == 0 else 0),
 		"temp": 0,
-		"hp": int(c.hp),
-		"cap": int(c.hp),
+		"hp": int(c.hp) + (2 * int(traits[1]) if p == 0 else 0),
+		"cap": int(c.hp) + (2 * int(traits[1]) if p == 0 else 0),
 		"def": int(c.get("def", 0)),
 		"tired": key not in RUSH,
 		"shield": key in SHIELD_SPAWN,
