@@ -292,6 +292,7 @@ func run(scene) -> bool:
 	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
 	var m_trip = scene.hub.trip
 	var m_gate: int = m_trip.GATE[0]
+	var m_xp0: int = int(m_trip.state.get("xp", 0))
 	if m_trip.state.guards.is_empty() or not m_trip.state.guards.has(m_gate):
 		print("DIAG T29 setup guards=%s" % [m_trip.state.guards.keys()])
 		return fail("T29-setup")
@@ -327,7 +328,7 @@ func run(scene) -> bool:
 		m_trip.pending != -1
 		or m_trip.state.guards.has(m_gate)
 		or not scene.hub.visible
-		or int(scene.model.p.xp) != 100
+		or int(m_trip.state.get("xp", 0)) != m_xp0 + 50
 	):
 		print(
 			(
@@ -336,7 +337,7 @@ func run(scene) -> bool:
 					m_trip.pending,
 					m_trip.state.guards.has(m_gate),
 					scene.hub.visible,
-					scene.model.p.xp,
+					int(m_trip.state.get("xp", 0)),
 				]
 			)
 		)
@@ -391,4 +392,64 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if m_trip.pending != -1:
 		return fail("T30-resolve")
+	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
+	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
+	# библиотека по уровню; статы и опыт живут в матче.
+	var t31 = scene.hub.trip
+	var s31: Dictionary = t31.state
+	var atk0: int = int(s31.get("atk", 0))
+	var def0: int = int(s31.get("def", 0))
+	var oid31: int = 100
+	s31.sites[oid31] = 13
+	s31.taken.erase(oid31)
+	t31.arrive(oid31)
+	scene.hub._world()
+	if int(s31.get("def", 0)) != def0 + 1:
+		return fail("T31-tower")
+	s31.sites[oid31] = 12
+	s31.taken.erase(oid31)
+	s31["arena_pending"] = -1
+	t31.arrive(oid31)
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	var arena_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and String(node.text) == "+2 Атака" and node.visible:
+			arena_btn = node
+	if arena_btn == null:
+		return fail("T31-panel")
+	await gesture(scene, scene.panel.offset + arena_btn.get_global_rect().get_center())
+	if int(s31.get("atk", 0)) != atk0 + 2 or int(s31.get("arena_pending", -1)) != -1:
+		return fail("T31-arena")
+	s31.xp = 0
+	var atk_l: int = int(s31.get("atk", 0))
+	s31.sites[oid31] = 14
+	s31.taken.erase(oid31)
+	t31.arrive(oid31)
+	if oid31 in s31.taken or int(s31.get("atk", 0)) != atk_l:
+		return fail("T31-library-gate")
+	s31.xp = 1100
+	t31.arrive(oid31)
+	if int(s31.get("atk", 0)) != atk_l + 2 or int(s31.get("def", 0)) != def0 + 3:
+		return fail("T31-library")
+	s31.gold = 2000
+	s31.sites[oid31] = 15
+	s31.taken.erase(oid31)
+	t31.arrive(oid31)
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	var ac_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and String(node.text) == "+1 Атака −1 Защита" and node.visible:
+			ac_btn = node
+	if ac_btn == null:
+		return fail("T31-academy-panel")
+	await gesture(scene, scene.panel.offset + ac_btn.get_global_rect().get_center())
+	if int(s31.gold) != 1000 or int(s31.get("atk", 0)) != atk_l + 3:
+		return fail("T31-academy")
+	s31.sites[oid31] = 16
+	s31.taken.erase(oid31)
+	t31.arrive(oid31)
+	if int(s31.get("atk", 0)) != atk_l + 4:
+		return fail("T31-camp")
 	return true

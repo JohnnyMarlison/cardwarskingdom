@@ -83,6 +83,8 @@ var phase := 1
 var rush := false
 var round_limit := 0      # совместимость: journey.gd (встречи на карте)
 var traits := [0, 0, 0, 0]  # реликты маршрута [сила, hp, магия, энергия] — journey.gd
+var hero_atk := 0  # личные атака/защита героя — прямые % (P01, чат 18.12)
+var hero_def := 0
 var rng := RandomNumberGenerator.new()
 var serial := 0
 var last_action := "end"
@@ -344,8 +346,14 @@ func _damage(target: Dictionary, amount: int, kind: String = "physical") -> int:
 		target.shield = false
 		return 0
 	var dealt := amount
+	if int(target.side) == 1:
+		# атакует игрок: урон × (100 + атака героя)/100 (P01, чат 18.12)
+		dealt = dealt * (100 + hero_atk) / 100
 	if kind == "physical":
 		dealt = dealt * (100 - int(target.get("def", 0))) / 100
+	if int(target.side) == 0:
+		# игрок получает: урон × (100 − защита героя)/100 (P01, чат 18.12)
+		dealt = dealt * (100 - hero_def) / 100
 	dealt = maxi(0, dealt)
 	target.hp = int(target.hp) - dealt
 	return dealt

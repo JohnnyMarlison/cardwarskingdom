@@ -19,6 +19,7 @@ func _init() -> void:
 	_test_energy()
 	_test_summon_costs()
 	_test_damage_formula()
+	_test_hero_pct()
 	_test_shield()
 	_test_crit()
 	_test_spell_bypass_def()
@@ -126,6 +127,27 @@ func _test_damage_formula() -> void:
 	g2.act("attack", 0, int(t2.lane))
 	check(int(t2.hp) == hp2, "F09 урон0 при защите100%%")
 	check(g2.last_action == "attack", "F09 попадание засчитано")
+
+
+func _test_hero_pct() -> void:
+	# P01 (чат 18.12): личные атака/защита героя — прямые % на урон.
+	var g = battle(["C01"], ["S01"])
+	g.hero_atk = 10
+	var t = {"shield": false, "def": 0, "hp": 100, "side": 1}
+	var d: int = g._damage(t, 100, "physical")
+	check(d == 110, "P01 атака героя +10%% → урон 110")
+	var p = {"shield": false, "def": 0, "hp": 100, "side": 0}
+	g.hero_def = 20
+	var d2: int = g._damage(p, 100, "physical")
+	check(d2 == 80, "P01 защита героя 20%% → входящий 80")
+	var t3 = {"shield": false, "def": 50, "hp": 100, "side": 1}
+	g.hero_atk = 10
+	g.hero_def = 0
+	var d3: int = g._damage(t3, 100, "physical")
+	check(d3 == 55, "P01+F03: атака10%% доходит до55 после защиты50%%")
+	var t4 = {"shield": false, "def": 0, "hp": 100, "side": 1}
+	var d4: int = g._damage(t4, 100, "magic")
+	check(d4 == 110, "P01 магия игрока тоже ×1.10 (интерпретация §8)")
 
 
 func _test_shield() -> void:

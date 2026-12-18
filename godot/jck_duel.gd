@@ -469,13 +469,13 @@ func refresh() -> void:
 			var won: bool = game.winner == 0
 			hub.trip.resolve(won, game.sides[0].discard, game.sides[1].discard)
 			if won:
-				# §7/§9 «после победы — опыт герою»: +50 (чат 18.12),
-				# границы эха — как в campaign.finish.
-				var old_xp: int = int(model.p.xp)
-				if old_xp % 100 + 50 >= 100:
-					model.p.echo += 10
-				model.p.xp = old_xp + 50
-				model.save()
+				# §7/§9 «после победы — опыт герою»: +50 (чат 18.12) —
+				# опыт живёт в матче (§1, чат 18.12); эхо — в профиле,
+				# граница — как в campaign.finish.
+				var echo_gain: int = hub.trip.grant_xp(50)
+				if echo_gain > 0:
+					model.p.echo += echo_gain
+					model.save()
 			hub._world()
 			if won:
 				hub.message.text = "Победа! Опыт героя +50."

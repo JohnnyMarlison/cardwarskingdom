@@ -135,7 +135,14 @@ func reset(title: String, back: Callable = Callable()) -> void:
 		var icons := preload("res://wallet.gd").new()
 		icons.position = Vector2(815, 36)
 		screen.add_child(icons)
-		var amounts := [1 + int(p.xp / 100), p.gold, p.mat, p.echo]
+		# Уровень — из матча (§1, чат 18.12); без матча — профиль (легаси).
+		var mxp: int = int(trip.state.get("xp", 0)) if not trip.state.is_empty() else -1
+		var amounts := [
+			(1 + mxp / 100) if mxp >= 0 else 1 + int(p.xp / 100),
+			p.gold,
+			p.mat,
+			p.echo
+		]
 		for i in 4:
 			var x := 849 + 107 * i
 			_label(["Уровень", "Золото", "Материал", "Эхо"][i], x, 23, 78, 14, GOLD)
@@ -1017,6 +1024,16 @@ func _cancel_encounter() -> void:
 	_world()
 
 
+func _arena(stat: int) -> void:
+	trip.apply_arena(stat)
+	_world()
+
+
+func _academy(dir: int) -> void:
+	trip.apply_academy(dir)
+	_world()
+
+
 func _world() -> void:
 	reset("Четыре дороги", home)
 	_btn("Воины фракций", 480, 25, 190, _catalog.bind(0 if trip.state.home != 3 else 5))
@@ -1053,6 +1070,14 @@ func _world() -> void:
 	_icon(Art.find("H%d" % s.hero), 1098, 130, 54)
 	_label(db.heroes[s.hero], 1158, 134, 98, 16)
 	_label("Ход: %d" % s.moves, 1158, 158, 99, 15, MINT)
+	_label(
+		"Ат %d   За %d" % [int(s.get("atk", 0)), int(s.get("def", 0))],
+		1158,
+		176,
+		99,
+		14,
+		GOLD
+	)
 	for j in 8:
 		_box(1099 + j * 19, 194, 16, 10, MINT if s.moves > j * 100 else Color("221929"))
 	_label("А %d   З %d   Ч %d   Зн %d" % s.traits, 1098, 217, 160, 14, GOLD)
@@ -1109,6 +1134,19 @@ func _world() -> void:
 		intel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_btn("В бой!", 80, 574, 240, begin.bind(-2, false))
 		_btn("Отменить", 340, 574, 240, _cancel_encounter)
+
+	# Объекты §14.22 (чат 18.12): арена/академия — выбор награды плашкой.
+	if int(s.get("arena_pending", -1)) >= 0:
+		_box(60, 286, 780, 170, Color("1c354de6"))
+		_label("Арена — выберите награду (навсегда):", 80, 300, 740, 20, GOLD)
+		_btn("+2 Атака", 80, 374, 240, _arena.bind(0))
+		_btn("+2 Защита", 340, 374, 240, _arena.bind(1))
+	if int(s.get("academy_pending", -1)) >= 0:
+		var ay: int = 106 if int(s.get("arena_pending", -1)) >= 0 else 286
+		_box(60, ay, 780, 170, Color("1c354de6"))
+		_label("Военная академия — 1000 золота:", 80, ay + 14, 740, 20, GOLD)
+		_btn("+1 Атака −1 Защита", 80, ay + 88, 240, _academy.bind(0))
+		_btn("+1 Защита −1 Атака", 340, ay + 88, 240, _academy.bind(1))
 
 	_btn("Завершить день", 914, 561, 337, _travel.bind(trip.rest), true)
 	_btn("Новое путешествие", 914, 610, 337, _choose_realm)

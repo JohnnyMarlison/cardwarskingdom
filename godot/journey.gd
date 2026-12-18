@@ -25,7 +25,12 @@ const SITES = [
 	"Сера",
 	"Кристаллы",
 	"Самоцветы",
-	"Золотая шахта"
+	"Золотая шахта",
+	"Арена",
+	"Башня Малрина",
+	"Библиотека",
+	"Военная академия",
+	"Лагерь наёмников"
 ]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
 const ARMY = [
@@ -93,7 +98,10 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"loot": {},
 		"hero": hero,
 		"party": {hero: {}},
-		"pending": -1
+		"pending": -1,
+		"xp": 0,
+		"atk": 0,
+		"def": 0
 	}
 	if gift == 0:
 		state.gold += 500
@@ -139,6 +147,9 @@ func _populate(q: int, pool: Array) -> void:
 	var center := q == 4
 	var objects: Array = [11, 11, 11, 11] if center else MINES.duplicate()
 	objects.append_array([0, 0, 3])
+	if not center:
+		# Объекты первой версии (§2/MQ01, §14.22): по одному в каждой зоне.
+		objects.append_array([12, 13, 14, 15, 16])
 	for kind in objects:
 		var id: int = pool.pop_back()
 		state.sites[id] = kind
@@ -199,6 +210,10 @@ func load_game() -> void:
 		state = config.get_value("world", "cross", {})
 		if not state.is_empty() and not state.has("rare"):
 			state.rare = [0, 0, 0, 0]
+		if not state.is_empty() and not state.has("xp"):
+			state.xp = 0
+			state.atk = 0
+			state.def = 0
 		pending = state.get("pending", -1)
 		if not state.is_empty():
 			_prepare_grid()
@@ -314,9 +329,35 @@ func week() -> int:
 	return 1 + floori((state.day - 1) / 7.0)
 
 
+func hero_level() -> int:
+	# §3 P01: уровень = 1 + xp/100; xp/атака/защита живут в матче (чат 18.12).
+	return 1 + int(state.get("xp", 0)) / 100
+
+
+func grant_xp(n: int) -> int:
+	# Опыт героя — только внутри матча (§1, чат 18.12). За уровень — +1 в
+	# одно из двух: атака или защита (P01, чат 18.12; выбор игрока придёт
+	# с экраном навыков P02, §14). Возвращает прибавку эха (профиль).
+	var old: int = int(state.get("xp", 0))
+	var fresh: int = old + n
+	state.xp = fresh
+	for i in fresh / 100 - old / 100:
+		if randi() % 2 == 0:
+			state["atk"] = int(state.get("atk", 0)) + 1
+			note = "Новый уровень! Атака +1."
+		else:
+			state["def"] = int(state.get("def", 0)) + 1
+			note = "Новый уровень! Защита +1."
+	var echo := 10 if old % 100 + n >= 100 else 0
+	save()
+	return echo
+
+
 func recruit_status(q: int, i: int) -> String:
 	if not owns(q) or pending >= 0 or i < 0 or i > 4:
 		return "Недоступно"
+	if state.day < int(state.get("hire_from", {}).get(state.towns[q], 0)):
+		return "Найм со следующего дня"
 	if i >= 2 + state.levels[q]:
 		return "Нужно построить жилище"
 	var k: String = ARMY[faction(q)][i]
@@ -365,10 +406,19 @@ func select(h: int) -> void:
 		state.gold -= 300
 		state.party[h] = {"pos": state.pos, "moves": 800, "army": [], "traits": [0, 0, 0, 0]}
 	state.party[state.hero] = {
-		"pos": state.pos, "moves": state.moves, "army": state.army, "traits": state.traits
+		"pos": state.pos,
+		"moves": state.moves,
+		"army": state.army,
+		"traits": state.traits,
+		"xp": int(state.get("xp", 0)),
+		"atk": int(state.get("atk", 0)),
+		"def": int(state.get("def", 0))
 	}
 	state.hero = h
 	state.merge(state.party[h], true)
+	state.xp = int(state.party[h].get("xp", 0))
+	state.atk = int(state.party[h].get("atk", 0))
+	state.def = int(state.party[h].get("def", 0))
 	note = "Наймите отряд в замке." if state.army.is_empty() else "Герой выбран."
 	save()
 
@@ -379,6 +429,9 @@ func move(id: int) -> void:
 	note = ""
 	for step in route(state.pos, id):
 		var cost := 141 if cell(step).distance_squared_to(cell(state.pos)) == 2 else 100
+		if step in state.roads:
+			# H08/MQ05 «цена зависит от дороги»: по дороге вдвое дешевле.
+			cost = cost / 2
 		if state.moves < cost:
 			note = "Завершите день для продолжения пути."
 			break
@@ -412,7 +465,11 @@ func arrive(id: int) -> void:
 	var n: int = state.loot.get(id, 0)
 	match state.sites[id]:
 		0:
-			note = "Замок захвачен."
+			# MQ03 (опрос): здания/запасы переходят, найм — со следующего дня.
+			if not state.has("hire_from"):
+				state.hire_from = {}
+			state.hire_from[id] = state.day + 1
+			note = "Замок захвачен. Найм — со следующего дня."
 		1:
 			state.wood += 3
 			note = "Лесопилка: +3 дерева."
@@ -432,6 +489,27 @@ func arrive(id: int) -> void:
 			var amount: int = maxi(25, roundi(state.get("values", {}).get(id, 5000) / 50.0))
 			state.gold += amount
 			note = "Золото +%d" % amount
+		12:
+			# Арена (§2/MQ01): +2 Атака ИЛИ +2 Защита — выбор на плашке.
+			state["arena_pending"] = id
+			note = "Арена: выберите атаку или защиту."
+		13:
+			state["def"] = int(state.get("def", 0)) + 1
+			note = "Башня Малрина: Защита +1."
+		14:
+			if hero_level() > 10:
+				state["atk"] = int(state.get("atk", 0)) + 2
+				state["def"] = int(state.get("def", 0)) + 2
+				note = "Библиотека: Атака +2, Защита +2."
+			else:
+				state.taken.erase(id)
+				note = "Библиотека: нужен уровень выше 10."
+		15:
+			state["academy_pending"] = id
+			note = "Военная академия: +1 атака и −1 защита (или наоборот) за 1000."
+		16:
+			state["atk"] = int(state.get("atk", 0)) + 1
+			note = "Лагерь наёмников: Атака +1."
 
 
 func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
@@ -474,6 +552,38 @@ func cancel() -> void:
 	save()
 
 
+func apply_arena(stat: int) -> void:
+	# Арена (§2/MQ01): +2 Атака ИЛИ +2 Защита — выбор игрока, навсегда.
+	if int(state.get("arena_pending", -1)) < 0:
+		return
+	state["atk"] = int(state.get("atk", 0)) + (2 if stat == 0 else 0)
+	state["def"] = int(state.get("def", 0)) + (2 if stat == 1 else 0)
+	state["arena_pending"] = -1
+	note = "Арена: Атака +2." if stat == 0 else "Арена: Защита +2."
+	save()
+
+
+func apply_academy(dir: int) -> void:
+	# Военная академия (§2/MQ01): +1/−1 за 1000 золота; направление
+	# выбирает игрок (интерпретация «+1/−1», §14).
+	if int(state.get("academy_pending", -1)) < 0:
+		return
+	if state.gold < 1000:
+		note = "Военной академии: нужно 1000 золота."
+		return
+	state.gold -= 1000
+	if dir == 0:
+		state["atk"] = int(state.get("atk", 0)) + 1
+		state["def"] = maxi(0, int(state.get("def", 0)) - 1)
+		note = "Академия: Атака +1, Защита −1."
+	else:
+		state["def"] = int(state.get("def", 0)) + 1
+		state["atk"] = maxi(0, int(state.get("atk", 0)) - 1)
+		note = "Академия: Защита +1, Атака −1."
+	state["academy_pending"] = -1
+	save()
+
+
 func encounter(db: Dictionary):
 	var level := 7 if pending == state.bot else 1 + mini(3, zone(pending))
 	var content := db.duplicate(true)
@@ -489,6 +599,8 @@ func encounter(db: Dictionary):
 	)
 	game.round_limit = 100
 	game.traits = state.traits.duplicate()
+	game.hero_atk = int(state.get("atk", 0))
+	game.hero_def = int(state.get("def", 0))
 	return game
 
 

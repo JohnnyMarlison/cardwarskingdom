@@ -419,6 +419,114 @@ func roads(db: Dictionary) -> bool:
 		trip.select((q + 1) % 3)
 		if s.army.size() != 3:
 			return false
+	# Шаг «стратегия» (чат 18.12): дорога, объекты §14.22, опыт P01, MQ03.
+	var t2 := trip  # тот же файл, повторный preload запрещён gdlint
+	t2.file = ""
+	t2.start(0)
+	var st: Dictionary = t2.state
+	var a: int = st.pos
+	var b: int = -1
+	for cand in [a + 1, a - 1, a + t2.W, a - t2.W]:
+		if (
+			cand >= 0
+			and cand < t2.W * t2.W
+			and cand not in st.guards
+			and cand != st.bot
+			and t2.route(a, cand).size() == 1
+		):
+			b = cand
+			break
+	if b < 0:
+		return false
+	# дорога: шаг вдвое дешевле (H08/MQ05); контроль — полная цена
+	st.seen[b] = true
+	st.roads[b] = true
+	st.moves = 1000
+	var half: int = (141 if t2.cell(b).distance_squared_to(t2.cell(a)) == 2 else 100) / 2
+	t2.move(b)
+	if st.moves != 1000 - half or st.pos != b:
+		return false
+	st.roads.erase(b)
+	st.roads.erase(a)
+	st.moves = 1000
+	var full: int = 141 if t2.cell(a).distance_squared_to(t2.cell(b)) == 2 else 100
+	t2.move(a)
+	if st.moves != 1000 - full or st.pos != a:
+		return false
+	# объекты §14.22: башня/лагерь авто, арена — выбор, библиотека — уровень
+	var oid: int = 100
+	var base_atk: int = int(st.get("atk", 0))
+	var base_def: int = int(st.get("def", 0))
+	st.sites[oid] = 13
+	st.taken.erase(oid)
+	t2.arrive(oid)
+	if int(st.get("def", 0)) != base_def + 1 or oid not in st.taken:
+		return false
+	st.sites[oid] = 12
+	st.taken.erase(oid)
+	st["arena_pending"] = -1
+	t2.arrive(oid)
+	if int(st.get("arena_pending", -1)) != oid:
+		return false
+	t2.apply_arena(0)
+	if int(st.get("atk", 0)) != base_atk + 2 or int(st.get("arena_pending", -1)) != -1:
+		return false
+	st.xp = 0
+	st.sites[oid] = 14
+	st.taken.erase(oid)
+	t2.arrive(oid)
+	if oid in st.taken or int(st.get("atk", 0)) != base_atk + 2:
+		return false
+	st.xp = 1100
+	t2.arrive(oid)
+	if int(st.get("atk", 0)) != base_atk + 4 or int(st.get("def", 0)) != base_def + 3:
+		return false
+	st.sites[oid] = 16
+	st.taken.erase(oid)
+	t2.arrive(oid)
+	if int(st.get("atk", 0)) != base_atk + 5:
+		return false
+	st.sites[oid] = 15
+	st.taken.erase(oid)
+	st.gold = 2000
+	t2.arrive(oid)
+	t2.apply_academy(0)
+	if (
+		int(st.gold) != 1000
+		or int(st.get("atk", 0)) != base_atk + 6
+		or int(st.get("def", 0)) != base_def + 2
+	):
+		return false
+	st.sites[oid] = 15
+	st.taken.erase(oid)
+	st.gold = 0
+	t2.arrive(oid)
+	t2.apply_academy(1)
+	if int(st.get("academy_pending", -1)) != oid or int(st.gold) != 0:
+		return false
+	# MQ03: после захвата замка найм со следующего дня
+	var tid: int = st.towns[1]
+	st.taken.erase(tid)
+	st.pos = tid
+	t2.arrive(tid)
+	if int(st.get("hire_from", {}).get(tid, 0)) != st.day + 1:
+		return false
+	var q1: int = st.towns.find(tid)
+	if t2.recruit_status(q1, 0) != "Найм со следующего дня":
+		return false
+	st.bot = -1
+	st.gold = 500
+	t2.rest()
+	if t2.recruit_status(q1, 0) == "Найм со следующего дня":
+		return false
+	# P01: опыт в матче, уровень 1+xp/100, за уровень +1 в одно из двух
+	st.xp = 0
+	st.atk = 0
+	st.def = 0
+	if t2.grant_xp(50) != 0 or int(st.xp) != 50 or int(st.atk) + int(st.def) != 0:
+		return false
+	if t2.grant_xp(50) != 10 or int(st.xp) != 100 or int(st.atk) + int(st.def) != 1:
+		return false
 	return true
 
 
@@ -434,6 +542,9 @@ func valid_cross(trip) -> bool:
 		for kind in trip.MINES:
 			var expected: int = trip.MINES.count(kind) if q != 4 else (4 if kind == 11 else 0)
 			if kinds.count(kind) != expected:
+				return false
+		for kind in [12, 13, 14, 15, 16]:
+			if kinds.count(kind) != (0 if q == 4 else 1):
 				return false
 	for id in s.values:
 		if id in trip.GATE:
