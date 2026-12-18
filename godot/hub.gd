@@ -319,6 +319,7 @@ func campaign(page: int = -1) -> void:
 
 
 func begin(i: int, practice: bool) -> void:
+	push_error("HUB_BEGIN %d practice=%s" % [i, practice])
 	hide()
 	launch.emit(i, practice)
 
