@@ -424,15 +424,48 @@ func select(h: int) -> void:
 	save()
 
 
+func native_zone(key: String) -> int:
+	# Фракционная земля бойца: C→0, S→1, B→2, I→3; центр (4) чуж всем.
+	if key.is_empty():
+		return -1
+	match key[0]:
+		"C":
+			return 0
+		"S":
+			return 1
+		"B":
+			return 2
+		"I":
+			return 3
+	return -1
+
+
+func step_cost(step: int, prev: int) -> int:
+	# H08/H09/MQ05 (чат 18.12): направление (диагональ ×1.41), дорога −50%;
+	# чужая зона — трудный грунт: база × (1 + 0.5 × доля чужих бойцов).
+	# Навык поиска пути меняет затраты — с пулом навыков (§14.9).
+	var base: int = 141 if cell(step).distance_squared_to(cell(prev)) == 2 else 100
+	if step in state.roads:
+		return base / 2
+	var total: int = state.army.size()
+	if total == 0:
+		return base
+	var z: int = zone(step)
+	var foreign := 0
+	for key in state.army:
+		if native_zone(String(key)) != z:
+			foreign += 1
+	if foreign == 0:
+		return base
+	return base * (2 * total + foreign) / (2 * total)
+
+
 func move(id: int) -> void:
 	if pending >= 0 or id not in state.seen:
 		return
 	note = ""
 	for step in route(state.pos, id):
-		var cost := 141 if cell(step).distance_squared_to(cell(state.pos)) == 2 else 100
-		if step in state.roads:
-			# H08/MQ05 «цена зависит от дороги»: по дороге вдвое дешевле.
-			cost = cost / 2
+		var cost := step_cost(step, state.pos)
 		if state.moves < cost:
 			note = "Завершите день для продолжения пути."
 			break

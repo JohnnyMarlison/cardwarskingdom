@@ -561,6 +561,69 @@ func roads(db: Dictionary) -> bool:
 	t2.meet_done()
 	if int(sh.get("meet", -1)) != -1:
 		return false
+	# H09 (чат 18.12): чужая зона — трудный грунт, наценка ×(1+0.5×доля
+	# чужих); родная армия — база; дорога — всегда −50%.
+	t2.file = ""
+	t2.start(0)
+	var gt: Dictionary = t2.state
+	var z0_cell: int = -1
+	var z1_cell: int = -1
+	var road_cell: int = -1
+	for i in t2.W * t2.W:
+		if z0_cell < 0 and t2.zone(i) == 0 and i not in gt.roads:
+			z0_cell = i
+		if z1_cell < 0 and t2.zone(i) == 1 and i not in gt.roads:
+			z1_cell = i
+		if road_cell < 0 and i in gt.roads:
+			road_cell = i
+	if z0_cell < 0 or z1_cell < 0 or road_cell < 0:
+		return false
+	gt.army = ["C01", "C02"]  # родные зоне0
+	if t2.step_cost(z0_cell, z0_cell + 1) != 100:
+		return false
+	if t2.step_cost(z1_cell, z1_cell + 1) != 150:
+		return false
+	gt.army = ["C01", "S01"]  # в зоне1: C чужой, S родной → ×1.25
+	if t2.step_cost(z1_cell, z1_cell + 1) != 125:
+		return false
+	if t2.step_cost(road_cell, road_cell + 1) != 50:
+		return false
+	# move() на практике: шаг100→150 в чужой зоне без дороги
+	gt.army = ["C01", "C02"]
+	var ta: int = -1
+	var tb: int = -1
+	for i in t2.W * t2.W:
+		if ta >= 0:
+			break
+		if t2.zone(i) != 1 or i in gt.roads:
+			continue
+		for nb in [i + 1, i - 1, i + t2.W, i - t2.W]:
+			if (
+				nb >= 0
+				and nb < t2.W * t2.W
+				and t2.zone(nb) == 1
+				and nb not in gt.roads
+				and nb not in gt.guards
+				and nb != gt.bot
+				and t2.route(i, nb).size() == 1
+			):
+				ta = i
+				tb = nb
+				break
+	if ta < 0:
+		return false
+	gt.pos = ta
+	gt.seen[ta] = true
+	gt.seen[tb] = true
+	gt.moves = 1000
+	t2.move(tb)
+	if gt.moves != 850 or gt.pos != tb:
+		return false
+	gt.army = ["S01"]  # родная зоне1 — база100
+	gt.moves = 1000
+	t2.move(ta)
+	if gt.moves != 900 or gt.pos != ta:
+		return false
 	return true
 
 

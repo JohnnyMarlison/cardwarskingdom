@@ -214,12 +214,7 @@ func _draw() -> void:
 	var budget: int = s.moves
 	var prev: int = s.pos
 	for i in path:
-		var step_cost: int = (
-			141 if trip.cell(prev).distance_squared_to(trip.cell(i)) == 2 else 100
-		)
-		if i in s.roads:
-			step_cost /= 2  # как в journey.move — по дороге вдвое дешевле
-		budget -= step_cost
+		budget -= trip.step_cost(i, prev)  # H08/H09: та же цена, что в move()
 		prev = i
 		var p: Vector2 = (Vector2(trip.cell(i)) + Vector2.ONE * .5 - start) * scale_px
 		draw_circle(p, 5, INK)
