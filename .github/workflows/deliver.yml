@@ -1,7 +1,9 @@
 name: Deliver Windows build
-# Одноразовая доставка: экспорт Windows → проверка пакета → zip → коммит в ветку.
+# Доставка билда: экспорт Windows → проверка пакета → zip → коммит в ветку.
 # Артефакты Actions недоступны из песочницы (хост blob.core.windows.net заблокирован),
 # поэтому билд кладётся в git как транспорт; скачивается обычным git pull.
+# Триггер: пуш файла BUILD-DELIVER (маркера запроса) — dispatch требует файл на
+# дефолтной ветке, а пушить в неё нельзя.
 on:
   workflow_dispatch:
   push:
@@ -16,34 +18,39 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: pip install pytest
+      # Тот же установщик, что в godot.yml (проверка SHA512, шаблоны оттуда же).
+      - name: Install Godot 4.4.1
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" "$RUNNER_TEMP/godot"
 
-      - run: |
-          curl -sL -o /tmp/godot.zip \
-            https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot-bin
-          sudo install -m755 "/tmp/godot-bin/Godot_v4.4.1-stable_linux.x86_64" /usr/local/bin/godot
-          godot --version
-
-      # «Рабочий»: тот же ядерный прогон, что и в CI (DUEL_OK + пакет проверок).
+      # «Рабочий»: ядерный прогон (DUEL_OK), как в jck.yml.
       - name: Core checks
         run: |
-          timeout 420 godot --headless --path godot --quit-after 3 -- --check-duel | tee /tmp/deliver-duel.log
-          grep -q "DUEL_OK" /tmp/deliver-duel.log
+          timeout 420 "$RUNNER_TEMP/godot" --headless --path godot --quit-after 3 -- --check-duel > core.log 2>&1 || { cat core.log; exit 1; }
+          cat core.log
+          grep -q DUEL_OK core.log
 
-      - name: Export Windows
+      - name: Export Windows campaign
         run: |
-          timeout 420 godot --headless --path godot --export-release "Duel Windows" dist/Duel3D.exe
-          test -s dist/Duel3D.exe
-          test -s dist/Duel3D.pck
-          cd dist && sha256sum *.exe *.pck > SHA256SUMS.txt
+          mkdir -p dist "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o "$RUNNER_TEMP/templates.zip"
+          awk '/Godot_v4[.]4[.]1-stable_export_templates[.]tpz$/ {print $1 "  templates.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -j "$RUNNER_TEMP/templates.zip" 'templates/windows_release_x86_64.exe' -d "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          "$RUNNER_TEMP/godot" --headless --path godot --import
+          "$RUNNER_TEMP/godot" --headless --path godot --export-release 'Duel Windows' "$PWD/dist/Duel3D.exe"
+          test -s dist/Duel3D.exe && test -s dist/Duel3D.pck
+          timeout 60 "$RUNNER_TEMP/godot" --headless --main-pack dist/Duel3D.pck --quit-after 3 -- --check-duel > pack.log 2>&1
+          grep -q DUEL_OK pack.log
+          ! grep -q 'ERROR:' pack.log
 
       - name: Zip package
         run: |
           cd dist
+          sha256sum Duel3D.exe Duel3D.pck > SHA256SUMS.txt
           zip -9 "../JebusCardKingdom-win64.zip" Duel3D.exe Duel3D.pck SHA256SUMS.txt
           cd ..
           ls -la JebusCardKingdom-win64.zip
@@ -58,4 +65,4 @@ jobs:
           git add -f "build/JebusCardKingdom-win64-${sha}.zip"
           git rm --cached -q BUILD-DELIVER 2>/dev/null || true
           git commit -m "build: Windows package ${sha} [skip ci]"
-          git push origin HEAD:${GITHUB_REF_NAME}
+          git push origin "HEAD:${GITHUB_REF_NAME}"
