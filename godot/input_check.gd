@@ -289,12 +289,13 @@ func run(scene) -> bool:
 		return fail("T28-final")
 	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
 	# encounter(), лимит раундов, призыв, победа → trip.resolve().
-	var trip = scene.hub.trip
-	var gate: int = trip.GATE[0]
-	if trip.state.guards.is_empty() or not trip.state.guards.has(gate):
-		print("DIAG T29 setup guards=%s" % [trip.state.guards.keys()])
+	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
+	var m_trip = scene.hub.trip
+	var m_gate: int = m_trip.GATE[0]
+	if m_trip.state.guards.is_empty() or not m_trip.state.guards.has(m_gate):
+		print("DIAG T29 setup guards=%s" % [m_trip.state.guards.keys()])
 		return fail("T29-setup")
-	trip.pending = gate
+	m_trip.pending = m_gate
 	scene.hub.begin(-2, false)
 	await scene.get_tree().process_frame
 	var g = scene.game
@@ -322,11 +323,11 @@ func run(scene) -> bool:
 	scene.refresh()
 	scene.refresh()
 	await scene.get_tree().process_frame
-	if trip.pending != -1 or trip.state.guards.has(gate) or not scene.hub.visible:
+	if m_trip.pending != -1 or m_trip.state.guards.has(m_gate) or not scene.hub.visible:
 		print(
 			(
 				"DIAG T29 post pending=%s guards_has=%s hub=%s"
-				% [trip.pending, trip.state.guards.has(gate), scene.hub.visible]
+				% [m_trip.pending, m_trip.state.guards.has(m_gate), scene.hub.visible]
 			)
 		)
 		return fail("T29-resolve")
