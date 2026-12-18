@@ -462,6 +462,7 @@ func run(scene) -> bool:
 	s32.pos = s32.towns[0]
 	if 1 not in s32.party:
 		t32.select(1)
+	print("DIAG T32a hero=%s party=%s gold=%s" % [s32.get("hero"), s32.party.keys(), s32.get("gold")])
 	s32.party[0]["pos"] = 101
 	s32.army = ["C01", "C02"]
 	s32.party[0]["army"] = ["S01"]
@@ -470,7 +471,9 @@ func run(scene) -> bool:
 	var moves32: int = int(s32.moves)
 	s32.seen[101] = true
 	t32.arrive(101)
+	print("DIAG T32b meet=%s" % [s32.get("meet")])
 	scene.hub._world()
+	print("DIAG T32c after-world")
 	await scene.get_tree().process_frame
 	if int(s32.get("meet", -1)) != 0 or not scene.hub.visible:
 		print("DIAG T32 meet=%s hero=%s" % [s32.get("meet", -1), s32.get("hero", -1)])
