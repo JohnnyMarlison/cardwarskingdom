@@ -34,6 +34,13 @@ const SITES = [
 	"Банк существ"
 ]
 const RELICS = ["Перстень силы", "Каменная печать", "Звезда чар", "Книга ветров"]
+# P02/H38 (чат 18.12): дефолтный пул навыков (фл.36); финальный — контент-этап.
+const SKILLS = {
+	"path": ["Поиск пути", "шаг без дороги −25%"],
+	"endur": ["Выносливость", "+100 очков движения в день"],
+	"vision": ["Зоркость", "радиус разведки +1"],
+	"trade": ["Торговля", "+50 золота в день"]
+}
 const ARMY = [
 	["C02", "C01", "C04", "C03", "C06"],
 	["S03", "S01", "S02", "S04", "S05"],
@@ -103,8 +110,11 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"xp": 0,
 		"atk": 0,
 		"def": 0,
+		"skills": _roll_skills(2),
 		"meet": -1
 	}
+	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
+	state.moves = 900 if knows("endur") else 800
 	if gift == 0:
 		state.gold += 500
 	elif gift == 1:
@@ -222,6 +232,8 @@ func load_game() -> void:
 			state.xp = 0
 			state.atk = 0
 			state.def = 0
+		if not state.is_empty() and not state.has("skills"):
+			state.skills = _roll_skills(2)
 		if not state.is_empty() and not state.has("reserve"):
 			state.reserve = {}
 		pending = state.get("pending", -1)
@@ -258,7 +270,8 @@ func rest() -> void:
 		return
 	var before: int = week()
 	state.day += 1
-	state.moves = 800
+	# Выносливость (пул P02): +100 движения в день — активному герою (фл.39).
+	state.moves = 900 if knows("endur") else 800
 	for h in state.party:
 		if h != state.hero:
 			state.party[h].moves = 800
@@ -297,7 +310,8 @@ func district(q: int) -> int:
 
 
 func income(q: int) -> int:
-	return [150, 250, 400, 650][district(q)]
+	# Торговля (пул P02): +50 золота в день.
+	return [150, 250, 400, 650][district(q)] + (50 if knows("trade") else 0)
 
 
 func price(q: int, economy: bool) -> Array:
@@ -376,16 +390,65 @@ func grant_xp(n: int) -> int:
 	var old: int = int(state.get("xp", 0))
 	var fresh: int = old + n
 	state.xp = fresh
-	for i in fresh / 100 - old / 100:
+	var ups: int = fresh / 100 - old / 100
+	for i in ups:
 		if randi() % 2 == 0:
 			state["atk"] = int(state.get("atk", 0)) + 1
 			note = "Новый уровень! Атака +1."
 		else:
 			state["def"] = int(state.get("def", 0)) + 1
 			note = "Новый уровень! Защита +1."
+	if ups > 0:
+		# P02/H38 (чат 18.12): за уровень — выбор одного из двух навыков.
+		state.pending_levels = int(state.get("pending_levels", 0)) + ups
+		_fill_offer()
 	var echo := 10 if old % 100 + n >= 100 else 0
 	save()
 	return echo
+
+
+func knows(id: String) -> bool:
+	# Навык есть у активного героя (сброса нет — кодекс-H06).
+	return id in state.get("skills", [])
+
+
+func _roll_skills(count: int) -> Array:
+	# P02: стартовые навыки — случайные и разные (ответы-P02).
+	var pool: Array = SKILLS.keys()
+	pool.shuffle()
+	return pool.slice(0, count)
+
+
+func _fill_offer() -> void:
+	# Два случайных навыка из пула, которых ещё нет; пул исчерпан —
+	# уровень проходит без навыка (фл.38).
+	if int(state.get("pending_levels", 0)) <= 0:
+		return
+	var avail: Array = []
+	for id in SKILLS:
+		if id not in state.get("skills", []):
+			avail.append(id)
+	if avail.is_empty():
+		state.pending_levels = 0
+		state.level_offer = []
+		return
+	avail.shuffle()
+	state.level_offer = avail.slice(0, mini(2, avail.size()))
+
+
+func pick_skill(id: String) -> bool:
+	# H38: выбор одного из двух предложенных навыков; сброса нет (H06).
+	if id not in state.get("level_offer", []):
+		return false
+	var owned: Array = state.get("skills", [])
+	owned.append(id)
+	state.skills = owned
+	state.pending_levels = int(state.get("pending_levels", 0)) - 1
+	state.level_offer = []
+	_fill_offer()
+	note = "Новый навык: %s." % String(SKILLS.get(id, [id])[0])
+	save()
+	return true
 
 
 func recruit_status(q: int, i: int) -> String:
@@ -442,7 +505,10 @@ func select(h: int) -> void:
 			note = "Таверна: нужен замок и 2500 золота."
 			return
 		state.gold -= 2500
-		state.party[h] = {"pos": state.pos, "moves": 800, "army": [], "traits": [0, 0, 0, 0]}
+		state.party[h] = {
+			"pos": state.pos, "moves": 800, "army": [], "traits": [0, 0, 0, 0],
+			"skills": _roll_skills(2)
+		}
 	state.party[state.hero] = {
 		"pos": state.pos,
 		"moves": state.moves,
@@ -450,13 +516,15 @@ func select(h: int) -> void:
 		"traits": state.traits,
 		"xp": int(state.get("xp", 0)),
 		"atk": int(state.get("atk", 0)),
-		"def": int(state.get("def", 0))
+		"def": int(state.get("def", 0)),
+		"skills": state.get("skills", [])
 	}
 	state.hero = h
 	state.merge(state.party[h], true)
 	state.xp = int(state.party[h].get("xp", 0))
 	state.atk = int(state.party[h].get("atk", 0))
 	state.def = int(state.party[h].get("def", 0))
+	state.skills = state.party[h].get("skills", [])
 	note = "Наймите отряд в замке." if state.army.is_empty() else "Герой выбран."
 	save()
 
@@ -474,6 +542,7 @@ func dismiss(h: int) -> void:
 		state.xp = int(state.party[nh].get("xp", 0))
 		state.atk = int(state.party[nh].get("atk", 0))
 		state.def = int(state.party[nh].get("def", 0))
+		state.skills = state.party[nh].get("skills", [])
 	note = "Герой уволен. Армия и артефакты потеряны."
 	save()
 
@@ -497,21 +566,23 @@ func native_zone(key: String) -> int:
 func step_cost(step: int, prev: int) -> int:
 	# H08/H09/MQ05 (чат 18.12): направление (диагональ ×1.41), дорога −50%;
 	# чужая зона — трудный грунт: база × (1 + 0.5 × доля чужих бойцов).
-	# Навык поиска пути меняет затраты — с пулом навыков (§14.9).
+	# Навык «Поиск пути» (пул P02, §14.9): шаг без дороги −25% (фл.37).
 	var base: int = 141 if cell(step).distance_squared_to(cell(prev)) == 2 else 100
 	if step in state.roads:
 		return base / 2
+	var cost: int = base
 	var total: int = state.army.size()
-	if total == 0:
-		return base
-	var z: int = zone(step)
-	var foreign := 0
-	for key in state.army:
-		if native_zone(String(key)) != z:
-			foreign += 1
-	if foreign == 0:
-		return base
-	return base * (2 * total + foreign) / (2 * total)
+	if total > 0:
+		var z: int = zone(step)
+		var foreign := 0
+		for key in state.army:
+			if native_zone(String(key)) != z:
+				foreign += 1
+		if foreign > 0:
+			cost = base * (2 * total + foreign) / (2 * total)
+	if knows("path"):
+		cost = cost * 3 / 4
+	return cost
 
 
 func move(id: int) -> void:
@@ -537,10 +608,12 @@ func move(id: int) -> void:
 
 
 func reveal(id: int) -> void:
+	# Зоркость (пул P02): радиус разведки 3 → 4 (граница r²+1).
+	var rad: int = 4 if knows("vision") else 3
 	var c := cell(id)
-	for x in range(maxi(0, c.x - 3), mini(W, c.x + 4)):
-		for y in range(maxi(0, c.y - 3), mini(W, c.y + 4)):
-			if c.distance_squared_to(Vector2i(x, y)) <= 10:
+	for x in range(maxi(0, c.x - rad), mini(W, c.x + rad + 1)):
+		for y in range(maxi(0, c.y - rad), mini(W, c.y + rad + 1)):
+			if c.distance_squared_to(Vector2i(x, y)) <= rad * rad + 1:
 				state.seen[x + y * W] = true
 
 

@@ -476,7 +476,11 @@ func refresh() -> void:
 				if echo_gain > 0:
 					model.p.echo += echo_gain
 					model.save()
-			hub._world()
+			# P02/H38: после победы с уровнем — сразу экран выбора навыка.
+			if won and int(hub.trip.state.get("pending_levels", 0)) > 0:
+				hub._level_screen()
+			else:
+				hub._world()
 			if won:
 				hub.message.text = "Победа! Опыт героя +50."
 			return

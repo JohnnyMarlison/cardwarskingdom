@@ -332,6 +332,7 @@ func roads(db: Dictionary) -> bool:
 	var trip := preload("res://journey.gd").new()
 	trip.file = ""
 	trip.start(0)
+	trip.state.skills = []  # checks: без стартовых навыков
 	trip.state.pos = trip.MID
 	trip.state.wood = 10
 	trip.build(0, true)
@@ -353,6 +354,7 @@ func roads(db: Dictionary) -> bool:
 		return false
 	for q in 4:
 		trip.start(q, (q + 1) % 3, 7)
+		trip.state.skills = []  # checks: без стартовых навыков
 		var s := trip.state
 		if s.seen.size() != 37 or trip.GATE[q] in s.seen:
 			return false
@@ -425,6 +427,7 @@ func roads(db: Dictionary) -> bool:
 	var t2 := trip  # тот же файл, повторный preload запрещён gdlint
 	t2.file = ""
 	t2.start(0)
+	t2.state.skills = []  # checks: без стартовых навыков
 	var st: Dictionary = t2.state
 	var a: int = st.pos
 	var b: int = -1
@@ -568,6 +571,7 @@ func roads(db: Dictionary) -> bool:
 	# чужих); родная армия — база; дорога — всегда −50%.
 	t2.file = ""
 	t2.start(0)
+	t2.state.skills = []  # checks: без стартовых навыков
 	var gt: Dictionary = t2.state
 	var z0_cell: int = -1
 	var z1_cell: int = -1
@@ -631,6 +635,7 @@ func roads(db: Dictionary) -> bool:
 	# разведанное не забывается, движение только по разведанному; оценка
 	# охраны на любой разведанной клетке («any_seen», E2E T03/T04).
 	t2.start(0)
+	t2.state.skills = []  # checks: без стартовых навыков
 	var fs: Dictionary = t2.state
 	if fs.seen.size() != 37:
 		return false
@@ -738,6 +743,63 @@ func roads(db: Dictionary) -> bool:
 	if bank2 not in bw.taken:
 		return false
 	if bw.garrison.get(int(bw.home), []).size() != 2:
+		return false
+	# P02/H38 (ответы-P02, кодекс-H38, чат 18.12): старт — два случайных
+	# навыка из дефолтного пула, за уровень — выбор 1 из 2; эффекты навыков
+	# проверяются на существующих механиках карты.
+	seed(42)
+	t2.file = ""
+	t2.start(0)
+	var sk: Dictionary = t2.state
+	if sk.skills.size() != 2 or sk.skills[0] == sk.skills[1]:
+		return false
+	for id in sk.skills:
+		if id not in t2.SKILLS:
+			return false
+	if int(sk.get("pending_levels", 0)) != 0 or not sk.get("level_offer", []).is_empty():
+		return false
+	if t2.grant_xp(100) != 10:
+		return false
+	if int(sk.get("pending_levels", 0)) != 1:
+		return false
+	var off: Array = sk.level_offer
+	if off.size() != 2 or off[0] == off[1]:
+		return false
+	for id in off:
+		if id not in t2.SKILLS or id in sk.skills:
+			return false
+	if not t2.pick_skill(off[0]):
+		return false
+	if sk.skills.size() != 3 or int(sk.get("pending_levels", 0)) != 0:
+		return false
+	# эффекты пула: торговля +50, поиск пути −25% без дороги (дорога — как
+	# была), выносливость +100, зоркость радиус4 → 57 клеток из центра.
+	sk.skills = ["trade"]
+	if t2.income(0) != 200:
+		return false
+	sk.skills = ["path"]
+	var pc0: int = -1
+	var pr0: int = -1
+	for i in t2.W * t2.W:
+		if pc0 < 0 and t2.zone(i) == 0 and i not in sk.roads:
+			pc0 = i
+		if pr0 < 0 and i in sk.roads:
+			pr0 = i
+	if pc0 < 0 or pr0 < 0:
+		return false
+	if t2.step_cost(pc0, pc0 + 1) != 75:
+		return false
+	if t2.step_cost(pr0, pr0 + 1) != 50:
+		return false
+	sk.skills = ["endur"]
+	sk.bot = -1
+	t2.rest()
+	if int(sk.moves) != 900:
+		return false
+	sk.skills = ["vision"]
+	sk.seen = {}
+	t2.reveal(t2.MID)
+	if sk.seen.size() != 57:
 		return false
 	return true
 

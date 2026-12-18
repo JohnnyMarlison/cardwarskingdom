@@ -1087,6 +1087,37 @@ func _meet_done() -> void:
 	_world()
 
 
+func _level_screen() -> void:
+	# P02/H38 (чат 18.12, ответы-P02): после уровня — выбор одного из двух
+	# навыков; экран по образцу обмена (H12), дефолтный пул (фл.36).
+	var s := trip.state
+	if int(s.get("pending_levels", 0)) <= 0 or s.get("level_offer", []).is_empty():
+		_world()
+		return
+	reset("Новый уровень")
+	_label(
+		"Уровень %d • опыт %d" % [trip.hero_level(), int(s.get("xp", 0))],
+		52, 96, 1180, 22, GOLD
+	)
+	_label("Выберите один из двух навыков — навыки не сбрасываются (H06):", 52, 150, 1180, 18)
+	var offer: Array = s.level_offer
+	for i in offer.size():
+		var id: String = String(offer[i])
+		var meta: Array = trip.SKILLS.get(id, [id, ""])
+		_btn("%s — %s" % [meta[0], meta[1]], 140, 230 + 96 * i, 1000, _level_pick.bind(id), true)
+	var known := ""
+	for id in s.get("skills", []):
+		if not known.is_empty():
+			known += ", "
+		known += String(trip.SKILLS.get(id, [id])[0])
+	_label("Известно: " + (known if not known.is_empty() else "нет"), 52, 470, 1180, 18, GOLD)
+
+
+func _level_pick(id: String) -> void:
+	trip.pick_skill(id)
+	_level_screen()  # остались уровни — снова выбор; иначе уйдёт в _world
+
+
 func _confirm_dismiss() -> void:
 	# H11 (чат 18.12): подтверждение — армия и артефакты теряются.
 	var dialog := ConfirmationDialog.new()
@@ -1107,6 +1138,14 @@ func _dismiss(dialog: Node) -> void:
 
 
 func _world() -> void:
+	# P02/H38: неотложенный выбор навыка перехватывает вход на карту.
+	if (
+		not trip.state.is_empty()
+		and int(trip.state.get("pending_levels", 0)) > 0
+		and not trip.state.get("level_offer", []).is_empty()
+	):
+		_level_screen()
+		return
 	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
 	if mt >= 0 and mt in trip.state.party:
 		_exchange()  # H12: встреча героев — сразу экран обмена
