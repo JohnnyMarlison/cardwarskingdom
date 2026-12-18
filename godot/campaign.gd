@@ -190,7 +190,7 @@ func pack() -> String:
 func craft(index: int) -> String:
 	var recipe: Array = db.recipes[index]
 	if index == 0 and p.stage < 7:
-		return "Рецепт открывается после 7-й победы кампании"
+		return "Рецепт открывается после 7-й победы в матчах"
 	if p.gold < recipe[3] or p.mat < recipe[2]:
 		return "Недостаточно ресурсов"
 	var stock: Dictionary = p.owned.duplicate()

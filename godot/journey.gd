@@ -329,7 +329,7 @@ func recruit_status(q: int, i: int) -> String:
 		return "Будет доступен на следующей неделе"
 	if state.gold < 150:
 		return "Недостаточно золота"
-	if (q != town() or state.army.size() >= 5) and reserve.size() >= 5:
+	if (q != town() or state.army.size() >= 7) and reserve.size() >= 7:
 		return "Гарнизон заполнен"
 	return ""
 
@@ -341,7 +341,7 @@ func hire(i: int, target: int = -1) -> void:
 		return
 	var k: String = ARMY[faction(q)][i]
 	state.stock[k] = week()
-	if q == town() and state.army.size() < 5:
+	if q == town() and state.army.size() < 7:
 		state.army.append(k)
 		note = "Боец принят в отряд."
 	else:
@@ -487,10 +487,10 @@ func station(key: String) -> void:
 	if not state.garrison.has(q):
 		state.garrison[q] = []
 	var reserve: Array = state.garrison[q]
-	if key in state.army and key not in reserve and reserve.size() < 5:
+	if key in state.army and key not in reserve and reserve.size() < 7:
 		state.army.erase(key)
 		reserve.append(key)
-	elif key in reserve and key not in state.army and state.army.size() < 5:
+	elif key in reserve and key not in state.army and state.army.size() < 7:
 		reserve.erase(key)
 		state.army.append(key)
 	save()

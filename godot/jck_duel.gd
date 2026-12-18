@@ -431,15 +431,7 @@ func refresh() -> void:
 			portraits[side].create_tween().tween_property(
 				portraits[side], "scale", Vector2.ONE, 0.23
 			)
-		names[side].text = (
-			"%s • %d/5"
-			% [
-				game.data.opponent if side else board_content.heroes[game.hero],
-				snapshot.meter[side]
-			]
-		)
-		if not side:
-			names[side].text = board_content.heroes[game.hero]
+		names[side].text = game.data.opponent if side else board_content.heroes[game.hero]
 		var total := 0
 		for id in game.sides[side].hand:
 			if not game.data.cards[id].hp:
@@ -456,7 +448,7 @@ func refresh() -> void:
 	for btn in controls:
 		btn.disabled = locked() or game.turn == 0
 	refresh_hand()
-	hint.text = "Боец → враг: атака. Удар даёт карту. F — приём. СКМ — осмотр / вращение."
+	hint.text = "Боец → враг: атака. Удар даёт карту. СКМ — осмотр / вращение."
 	if game.turn == 0:
 		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Призыв стоит как удар."
 	if game.active == 1:
@@ -527,7 +519,7 @@ func command(kind: String, i: int, j: int) -> void:
 			game.act("end")
 		if lesson >= LESSON.size():
 			leave()
-			hub.message.text = "Тренировка завершена. Теперь можно начать кампанию!"
+			hub.message.text = "Тренировка завершена. Теперь можно начать матч!"
 			return
 	if kind == "play" and game.sides[0].meter < previous_meter:
 		var reward: String = game.sides[0].hand.back()
@@ -690,8 +682,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_ESCAPE:
 		leave()
-	if event.keycode == KEY_F:
-		select_mode("flip")
 	if event.keycode == KEY_R:
 		restart()
 
