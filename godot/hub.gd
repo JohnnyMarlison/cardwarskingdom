@@ -1374,7 +1374,10 @@ func _recruit(j: int) -> void:
 			"Нанять • 150" if status == "" else "Недоступно", x + 12, 466, 208, action, status == ""
 		)
 		btn.disabled = status != ""
-		_label(status if status != "" else "Доступен", x + 12, 410, 211, 13, MINT).autowrap_mode = (
+		var shown := status
+		if shown == "":
+			shown = "Доступен • запас %d" % int(trip.state.get("reserve", {}).get(k, 0))
+		_label(shown, x + 12, 410, 211, 13, MINT).autowrap_mode = (
 			TextServer.AUTOWRAP_WORD_SMART
 		)
 	_label(

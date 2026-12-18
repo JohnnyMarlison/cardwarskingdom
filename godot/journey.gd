@@ -92,7 +92,7 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"traits": [0, 0, 0, 0],
 		"taken": [BASE[f]],
 		"built": {},
-		"stock": {},
+		"reserve": {},
 		"sites": {},
 		"guards": {},
 		"loot": {},
@@ -138,6 +138,7 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		pool.shuffle()
 		_populate(q, pool)
 	_prepare_grid()
+	grow()
 	reveal(state.pos)
 	pending = -1
 	note = "Выберите клетку. Победите вражеского героя."
@@ -215,6 +216,8 @@ func load_game() -> void:
 			state.xp = 0
 			state.atk = 0
 			state.def = 0
+		if not state.is_empty() and not state.has("reserve"):
+			state.reserve = {}
 		pending = state.get("pending", -1)
 		if not state.is_empty():
 			_prepare_grid()
@@ -247,6 +250,7 @@ func route(a: int, b: int) -> Array:
 func rest() -> void:
 	if pending >= 0:
 		return
+	var before: int = week()
 	state.day += 1
 	state.moves = 800
 	for h in state.party:
@@ -264,7 +268,11 @@ func rest() -> void:
 				state.rare[state.sites[id] - 7] += 1
 			11:
 				state.gold += 100
-	note = "Новый день. Доход получен."
+	if week() > before:
+		grow()
+		note = "Новая неделя. Запасы пополнены."
+	else:
+		note = "Новый день. Доход получен."
 	if state.bot >= 0 and not state.army.is_empty():
 		for id in route(state.bot, state.pos).slice(0, 3):
 			if id == state.pos:
@@ -321,13 +329,33 @@ func build(target: int = -1, economy := false) -> void:
 	else:
 		if cost[0] == 100:
 			state.rare[faction(q)] -= 1
+		var slot: int = 2 + state.levels[q]
 		state.levels[q] += 1
+		# H19: новое жилище сразу даёт прирост (+1 в запас).
+		if not state.has("reserve"):
+			state.reserve = {}
+		var rk: String = ARMY[faction(q)][slot]
+		state.reserve[rk] = int(state.reserve.get(rk, 0)) + 1
 		note = "Открыто новое жилище."
 	save()
 
 
 func week() -> int:
 	return 1 + floori((state.day - 1) / 7.0)
+
+
+func grow() -> void:
+	# H19 (кодекс-H19, чат 18.12): недельный прирост пополняет запас —
+	# +1 за каждое жилище каждого своего замка; запас накапливается.
+	if not state.has("reserve"):
+		state.reserve = {}
+	for q in state.towns.size():
+		if not owns(q):
+			continue
+		var squad: Array = ARMY[faction(q)]
+		for i in 2 + int(state.levels[q]):
+			var k: String = squad[i]
+			state.reserve[k] = int(state.reserve.get(k, 0)) + 1
 
 
 func hero_level() -> int:
@@ -367,8 +395,8 @@ func recruit_status(q: int, i: int) -> String:
 		return "В гарнизоне"
 	if q == town() and k in state.army:
 		return "В отряде"
-	if state.stock.get(k, 0) == week():
-		return "Будет доступен на следующей неделе"
+	if int(state.get("reserve", {}).get(k, 0)) <= 0:
+		return "Нет запаса — пополнение в понедельник"
 	if state.gold < 150:
 		return "Недостаточно золота"
 	if (q != town() or state.army.size() >= 7) and reserve.size() >= 7:
@@ -382,7 +410,9 @@ func hire(i: int, target: int = -1) -> void:
 	if not note.is_empty():
 		return
 	var k: String = ARMY[faction(q)][i]
-	state.stock[k] = week()
+	if not state.has("reserve"):
+		state.reserve = {}
+	state.reserve[k] = int(state.reserve.get(k, 0)) - 1
 	if q == town() and state.army.size() < 7:
 		state.army.append(k)
 		note = "Боец принят в отряд."

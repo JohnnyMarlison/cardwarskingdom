@@ -410,6 +410,7 @@ func roads(db: Dictionary) -> bool:
 		if s.army.size() != 2:
 			return false
 		s.day = 8
+		trip.grow()  # H19: понедельник = прирост запаса (чат 18.12)
 		trip.hire(2)
 		if s.army.size() != 3:
 			return false
@@ -680,6 +681,36 @@ func roads(db: Dictionary) -> bool:
 		return false
 	t2.dismiss(0)
 	if hs.party.size() != 1 or 0 not in hs.party:
+		return false
+	# H19 (кодекс-H19, чат 18.12): прирост пополняет запас (+1 за жилище
+	# в понедельник и сразу при постройке), найм списывает запас за 150,
+	# непотраченный остаток переживает неделю.
+	t2.start(0)
+	var rw: Dictionary = t2.state
+	var ka: String = t2.ARMY[0][0]
+	var kc: String = t2.ARMY[0][2]
+	if int(rw.get("reserve", {}).get(ka, 0)) != 1 or int(rw.reserve.get(kc, 0)) != 0:
+		return false
+	rw.wood = 10
+	t2.build(0)
+	if rw.levels[0] != 1 or int(rw.reserve.get(kc, 0)) != 1:
+		return false
+	var gold0: int = int(rw.gold)
+	t2.hire(2, 0)
+	if int(rw.reserve.get(kc, 0)) != 0 or int(rw.gold) != gold0 - 150:
+		return false
+	rw.army.erase(kc)  # боец погиб — исчерпанный запас виден в палате
+	if t2.recruit_status(0, 2) != "Нет запаса — пополнение в понедельник":
+		return false
+	var before_week: int = t2.week()
+	for i in 7:
+		t2.rest()
+	if t2.week() != before_week + 1:
+		return false
+	if int(rw.reserve.get(ka, 0)) != 2 or int(rw.reserve.get(kc, 0)) != 1:
+		return false
+	t2.hire(2, 0)
+	if int(rw.reserve.get(kc, 0)) != 0 or int(rw.reserve.get(ka, 0)) != 2:
 		return false
 	return true
 
