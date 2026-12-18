@@ -388,6 +388,7 @@ func move(id: int) -> void:
 				break
 			pending = step
 			state.moves -= cost
+			state["pending_cost"] = cost  # возврат при отмене (§9 «может отменить»)
 			break
 		state.moves -= cost
 		arrive(step)
@@ -440,6 +441,7 @@ func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
 		state.army.erase(key)
 	var id := pending
 	pending = -1
+	state["pending_cost"] = 0
 	if won:
 		if id == state.bot:
 			state.bot = -1
@@ -457,6 +459,18 @@ func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
 				state.guards.erase(id)
 		state.pos = BASE[state.home]
 		note = "Отступление. Погибших можно нанять в замке."
+	save()
+
+
+func cancel() -> void:
+	# §9 «может отменить» (чат 18.12, кнопка на мире): подход отменяется,
+	# потраченный шаг возвращается.
+	if pending < 0:
+		return
+	pending = -1
+	state["moves"] = int(state.moves) + int(state.get("pending_cost", 0))
+	state["pending_cost"] = 0
+	note = "Подход отменён."
 	save()
 
 

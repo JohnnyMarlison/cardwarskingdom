@@ -323,12 +323,70 @@ func run(scene) -> bool:
 	scene.refresh()
 	scene.refresh()
 	await scene.get_tree().process_frame
-	if m_trip.pending != -1 or m_trip.state.guards.has(m_gate) or not scene.hub.visible:
+	if (
+		m_trip.pending != -1
+		or m_trip.state.guards.has(m_gate)
+		or not scene.hub.visible
+		or int(scene.model.p.xp) != 100
+	):
 		print(
 			(
-				"DIAG T29 post pending=%s guards_has=%s hub=%s"
-				% [m_trip.pending, m_trip.state.guards.has(m_gate), scene.hub.visible]
+				"DIAG T29 post pending=%s guards_has=%s hub=%s xp=%s"
+				% [
+					m_trip.pending,
+					m_trip.state.guards.has(m_gate),
+					scene.hub.visible,
+					scene.model.p.xp,
+				]
 			)
 		)
 		return fail("T29-resolve")
+	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
+	# «В бой!»; бой стартует только по кнопке.
+	var g2: int = m_trip.GATE[1]
+	if m_trip.state.guards.is_empty() or not m_trip.state.guards.has(g2):
+		print("DIAG T30 setup guards=%s" % [m_trip.state.guards.keys()])
+		return fail("T30-setup")
+	m_trip.pending = g2
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	var cancel_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and String(node.text) == "Отменить":
+			cancel_btn = node
+	if cancel_btn == null:
+		return fail("T30-panel")
+	await gesture(scene, cancel_btn.get_global_rect().get_center())
+	if m_trip.pending != -1 or not scene.hub.visible:
+		print("DIAG T30 cancel pending=%s hub=%s" % [m_trip.pending, scene.hub.visible])
+		return fail("T30-cancel")
+	m_trip.pending = g2
+	scene.hub._world()
+	await scene.get_tree().process_frame
+	var start_btn: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and String(node.text) == "В бой!":
+			start_btn = node
+	if start_btn == null:
+		return fail("T30-panel2")
+	await gesture(scene, start_btn.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if (
+		scene.hub.visible
+		or int(scene.game.round_limit) != 100
+		or String(scene.game.data.opponent) != "Охрана"
+	):
+		print(
+			(
+				"DIAG T30 start hub=%s limit=%s opp=%s"
+				% [scene.hub.visible, scene.game.round_limit, scene.game.data.opponent]
+			)
+		)
+		return fail("T30-start")
+	scene.game.winner = 0
+	scene.refresh()
+	scene.refresh()
+	await scene.get_tree().process_frame
+	if m_trip.pending != -1:
+		return fail("T30-resolve")
 	return true

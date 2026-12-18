@@ -915,7 +915,7 @@ func _expedition() -> void:
 
 func _resume() -> void:
 	if trip.pending >= 0:
-		begin(-2, false)
+		_world()  # плашка «В бой!/Отменить» (§9 — можем отменить)
 	elif trip.state.is_empty():
 		_choose_realm()
 	else:
@@ -1002,20 +1002,19 @@ func _found(i: int, h: int = -1, bonus: int = -1) -> void:
 
 func _travel(action: Callable) -> void:
 	action.call()
-	if trip.pending >= 0:
-		begin(-2, false)
-	else:
-		_world()
+	_world()
 
 
 func _march(id: int) -> void:
 	trip.move(id)
 	if trip.town() >= 0:
 		castle = trip.town()
-	if trip.pending >= 0:
-		begin(-2, false)
-	else:
-		_world()
+	_world()  # при pending — плашка «В бой!/Отменить»; бой не стартует сам
+
+
+func _cancel_encounter() -> void:
+	trip.cancel()
+	_world()
 
 
 func _world() -> void:
@@ -1101,6 +1100,15 @@ func _world() -> void:
 	list.size.y = 49
 	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 914, 508, 345, 16, GOLD)
 	_label("Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare, 914, 534, 345, 14)
+
+	if trip.pending >= 0:
+		# §9 «может отменить» (чат 18.12): сила охраны + вход/отмена боя.
+		_box(60, 466, 780, 170, Color("1c354de6"))
+		_label("Встреча на карте", 80, 480, 740, 20, GOLD)
+		var intel := _label(map.report(trip.pending), 80, 508, 740, 48, MINT)
+		intel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_btn("В бой!", 80, 574, 240, begin.bind(-2, false))
+		_btn("Отменить", 340, 574, 240, _cancel_encounter)
 
 	_btn("Завершить день", 914, 561, 337, _travel.bind(trip.rest), true)
 	_btn("Новое путешествие", 914, 610, 337, _choose_realm)

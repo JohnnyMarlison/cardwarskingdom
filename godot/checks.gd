@@ -399,6 +399,13 @@ func roads(db: Dictionary) -> bool:
 		trip.resolve(false, [], rest)
 		if trip.state.guards.has(trip.GATE[q]):
 			return false
+		# §9 «может отменить» (чат 18.12): отмена снимает pending и возвращает шаг
+		trip.state.moves = 500
+		trip.pending = trip.GATE[q]
+		trip.state["pending_cost"] = 100
+		trip.cancel()
+		if trip.pending != -1 or trip.state.moves != 600 or trip.state.pending_cost != 0:
+			return false
 		trip.hire(2)
 		if s.army.size() != 2:
 			return false
