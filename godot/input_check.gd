@@ -218,14 +218,21 @@ func run(scene) -> bool:
 	# в jck-уроке нет шага flip (GDD: существа не двигаются) — ждём размер LESSON
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return fail("T25")
+	push_error("NAV0 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(191, 302))
+	push_error("NAV1 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(192, 461))
+	push_error("NAV2 msg=" + scene.hub.message.text)
 	await snapshot(scene, "campaign")
 	await gesture(scene, scene.panel.offset + Vector2(1225, 315))
+	push_error("NAV3 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(48, 315))
+	push_error("NAV4 msg=" + scene.hub.message.text)
 	await gesture(scene, scene.panel.offset + Vector2(217, 476))
+	push_error("NAV5 msg=" + scene.hub.message.text)
 	await snapshot(scene, "versus")
 	await gesture(scene, scene.panel.offset + Vector2(957, 610))
+	push_error("NAV6 msg=" + scene.hub.message.text)
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
 		push_error(
 			(
