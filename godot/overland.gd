@@ -180,6 +180,35 @@ func terrain(trip, i: int) -> void:
 	if owner >= 0 and best <= 6:
 		color = color.lerp(Color(OWNER[owner]), 0.34 * (1.0 - best / 7.0))
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
+	# Чат 19.12: объекты на карте — деревья, камни и кусты на открытых
+	# клетках (детерминированно по номеру клетки, без пути/застройки).
+	if (
+		q != 5
+		and i not in s.roads
+		and i not in s.walls
+		and i not in s.sites
+		and i not in trip.GATE
+		and i != s.pos
+		and i != s.bot
+	):
+		var roll: int = (i * 7919 + q * 131) % 23
+		var hx: float = ((i * 37) % 7 - 3) * .1
+		var hz: float = ((i * 53) % 7 - 3) * .11
+		var crown := ["4d7427", "ba386f", "114936", "487784", "9d5b28", "5f6470"][q]
+		if roll == 0 or roll == 9:
+			part(3, BARK, hx, .16, hz, .07, .32, .07)
+			part(1, crown, hx, .42, hz, .3, .36, .3)
+			part(1, crown, hx + .1, .56, hz - .05, .19, .2, .19)
+		elif roll == 1:
+			part(0, "6d6f78", hx, .07, hz, .22, .14, .19)
+			part(0, "878a94", hx + .1, .05, hz + .07, .12, .1, .11)
+		elif roll == 2 or roll == 14:
+			part(2, crown, hx, .07, hz, .24, .14, .22)
+			part(2, crown, hx - .1, .05, hz + .08, .13, .1, .13)
+		elif roll == 3 and owner >= 0:
+			# цветочек хозяина — тематический акцент у замка
+			part(2, OWNER[owner], hx, .06, hz, .08, .12, .08)
+			part(1, "4d7427", hx, .03, hz, .03, .12, .03)
 	if q == 5:
 		_border(p, i in trip.GATE)
 	elif i in s.roads:

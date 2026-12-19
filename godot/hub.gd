@@ -16,6 +16,35 @@ const MINT = Color("bbd69c")
 const SUITS = {
 	"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff", "F": "ffcd61"
 }
+## Чат 19.12: пиктограмма отдельного здания жилища (стиль HoMM3).
+class HouseGlyph extends Control:
+	var faction := 0
+	var built := true
+	var seed := 0
+
+	func _draw() -> void:
+		var roof := Color(["aa3830", "953572", "314d46", "346799"][faction])
+		var body := Color("d9c296") if built else Color("574450")
+		var line := Color("8c744f") if built else Color("3d3040")
+		if not built:
+			roof = Color("463a4a")
+		draw_rect(Rect2(3, 14, 26, 14), body)
+		draw_rect(Rect2(3, 14, 26, 2), line)
+		draw_colored_polygon(
+			PackedVector2Array([Vector2(1, 15), Vector2(31, 15), Vector2(16, 3)]), roof
+		)
+		if seed == 4:
+			# высокий шпиль финального жилища
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(11, 4), Vector2(21, 4), Vector2(16, -4)]), roof
+			)
+		if built:
+			draw_rect(Rect2(13, 20, 6, 8), Color("281e39"))
+			draw_rect(Rect2(6, 18, 4, 4), Color("ffe9b0"))
+		else:
+			draw_rect(Rect2(13, 22, 6, 6), Color("3d3040"))
+
+
 var trip := preload("res://journey.gd").new()
 var model: Save
 var db: Dictionary
@@ -1549,7 +1578,14 @@ func _council() -> void:
 				["Ратуша", "Гильдия купцов", "Казначейство"][i] if economy else homes[i]
 			)
 			_box(x, y, bw, 190, Color("243e39" if built else "46283b"))
-			_label("%d. " % (i + 1) + title, x + 16, y + 9, bw - 30, 21, GOLD)
+			var glyph := HouseGlyph.new()
+			glyph.faction = trip.faction(q)
+			glyph.built = built
+			glyph.seed = i
+			glyph.position = Vector2(x + bw - 41, y + 7)
+			glyph.size = Vector2(34, 34)
+			screen.add_child(glyph)
+			_label("%d. " % (i + 1) + title, x + 16, y + 9, bw - 60, 21, GOLD)
 			var key: String = trip.ARMY[trip.faction(q)][i] if not economy else ""
 			var effect: String = (
 				"Доход: %d золота/день" % [250, 400, 650][i]
