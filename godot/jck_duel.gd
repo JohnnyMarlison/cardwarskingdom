@@ -21,6 +21,7 @@ var checking := false
 var orbit_start := Vector2.ZERO
 var orbit_base := Vector2.ZERO
 var orbiting := false
+var camera_intro: Tween = null
 var rotated := false
 var showcase := false
 # Песочница (чат 19.12): оба ИИ играют сами, скорость/шаг/лог — на панели.
@@ -305,16 +306,27 @@ func start_match(chapter: int, training: bool) -> void:
 	orbiting = false
 	# Переход камеры (60–61): старт с «взгляда со стороны», плавный подлёт
 	# к столу; тильт живёт в диапазоне _process [10, 15].
-	angle = 0.8
-	tilt = 10.0
-	aim()
-	var intro := create_tween().set_parallel(true)
-	intro.tween_property(self, "angle", 0.0, 1.15).set_trans(
-		Tween.TRANS_CUBIC
-	).set_ease(Tween.EASE_OUT)
-	intro.tween_property(self, "tilt", 14.5, 1.15).set_trans(
-		Tween.TRANS_CUBIC
-	).set_ease(Tween.EASE_OUT)
+	# В checking (--check-input/--check-duel) твин не запускаем: он живёт
+	# 1.15 с и в input-прогоне перетирает угол орбиты — T17 (СКМ-драг)
+	# требует |angle| ≥ 1 сразу после жеста.
+	if camera_intro != null and camera_intro.is_valid():
+		camera_intro.kill()
+	camera_intro = null
+	if checking:
+		angle = 0.0
+		tilt = 14.5
+		aim()
+	else:
+		angle = 0.8
+		tilt = 10.0
+		aim()
+		camera_intro = create_tween().set_parallel(true)
+		camera_intro.tween_property(self, "angle", 0.0, 1.15).set_trans(
+			Tween.TRANS_CUBIC
+		).set_ease(Tween.EASE_OUT)
+		camera_intro.tween_property(self, "tilt", 14.5, 1.15).set_trans(
+			Tween.TRANS_CUBIC
+		).set_ease(Tween.EASE_OUT)
 	dealing = true
 	sandbox = chapter == -3
 	sandbox_done = false
@@ -785,6 +797,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
 		if event.pressed:
+			if camera_intro != null and camera_intro.is_valid():
+				camera_intro.kill()
+			camera_intro = null
 			orbiting = not dragging
 			orbit_start = event.position
 			orbit_base = Vector2(angle, tilt)
