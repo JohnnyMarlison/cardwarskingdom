@@ -16,13 +16,18 @@ DECKS = {
 
 
 def report():
+    # Аудит (docs/review.md): одна колода у трёх героев не учитывает, что
+    # Джейку нужна кукуруза — печатаем состав кукурузы и сноску к столу.
     print("Побед из 100:", *heroes)
+    print("Сноска: Джейк тянет к кукурузе — его колонка ниже у колод без неё.")
     for name, keys in DECKS.items():
         deck = keys.split() * 2
         if not valid(deck, Counter(deck)):
             raise ValueError(name)
+        corn = sum(1 for k in deck if k.startswith("C"))
         print(
             name,
+            "(кукуруза: %d)" % corn,
             *[
                 sum(simulate(7, h, i, deck=deck)[1] for i in range(100, 200))
                 for h in range(3)

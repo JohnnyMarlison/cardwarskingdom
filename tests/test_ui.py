@@ -94,7 +94,14 @@ def test_mouse_campaign(tmp_path, monkeypatch):
                 for _ in range(max(0, i - 6)):
                     gesture(1234, 560)
                 gesture(120 + 162 * min(i, 6), 580, (100 + 226 * j, 330))
+            elif kind == "flip":
+                # Аудит: автоигрок теперь флюпит — жест через кнопку «Флюп».
+                gesture(725, 456)
+                gesture(100 + 226 * args[0], 330)
+                gesture(100 + 226 * args[1], 330)
             else:
+                # Режим мог остаться «Флюп» — возвращаем «Атаку» перед ударом.
+                gesture(605, 456)
                 gesture(100 + 226 * args[0], 330, (100 + 226 * args[1], 150))
             assert b.log == plan.log and b.turn == plan.turn
         assert app.scene == "result"

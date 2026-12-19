@@ -58,6 +58,9 @@ var next_ai := 0.0
 # Постановка за столом (docs/godot.md 60–61): первая сдача карты летят
 # из колоды; флаг ставит start_match и снимает refresh_hand.
 var dealing := false
+# Крупный план размышления (docs/godot.md 68–71): камера уходит к стороне
+# ИИ на его ход и возвращается к игроку; в песочнице не используется.
+var was_thinking := false
 var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
@@ -567,6 +570,15 @@ func refresh() -> void:
 		fans[side].sync(total, snapshot.meter[side])
 	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = "%s   •   %02d" % [phase, game.turn]
+	# Крупный план размышления (68–71): мягкий уход камеры к сопернику.
+	if not sandbox:
+		var thinking: bool = bool(game.active) and game.winner == -1
+		if thinking != was_thinking:
+			was_thinking = thinking
+			var cam_tw := camera.create_tween()
+			cam_tw.tween_property(
+				camera, "v_offset", -1.66 if thinking else -1.18, 0.55
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var a: Dictionary = game.sides[0]
 	resources.sync(a, _indices(false).size())
 	if game.rush:
