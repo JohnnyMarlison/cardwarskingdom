@@ -55,10 +55,13 @@ func drag(scene, frm: Vector2, to: Vector2) -> void:
 	press.global_position = frm
 	viewport.push_input(press, true)
 	await scene.get_tree().process_frame
+	var prev33: Vector2 = frm
 	for i in 5:
 		var motion := InputEventMouseMotion.new()
 		motion.position = frm.lerp(to, float(i + 1) / 5.0)
 		motion.global_position = motion.position
+		motion.relative = motion.position - prev33
+		prev33 = motion.position
 		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 		viewport.push_input(motion, true)
 		await scene.get_tree().process_frame
@@ -636,12 +639,24 @@ func run(scene) -> bool:
 	if g_slot.disabled:
 		print("DIAG T33 disabled (remote) town=%s castle=%s" % [t33.town(), scene.hub.castle])
 		return fail("T33-disabled")
-	await drag(
-		scene, off + g_slot.get_global_rect().get_center(), off + s_slot.get_global_rect().get_center()
-	)
+	var frm33: Vector2 = off + g_slot.get_global_rect().get_center()
+	var to33: Vector2 = off + s_slot.get_global_rect().get_center()
+	await drag(scene, frm33, to33)
 	await scene.get_tree().process_frame
 	if "C01" not in s33.army or "C01" in s33.garrison.get(home33, []):
 		print("DIAG T33 drag army=%s garrison=%s" % [s33.army, s33.garrison])
+		print(
+			(
+				"DIAG T33 rects g=%s s=%s frm=%s to=%s vis=%s"
+				% [
+					g_slot.get_global_rect(),
+					s_slot.get_global_rect(),
+					frm33,
+					to33,
+					scene.hub.visible,
+				]
+			)
+		)
 		return fail("T33-drag")
 	# обратно — кликом по слоту отряда (строка 1 → в гарнизон)
 	var s_back: BaseButton = null
