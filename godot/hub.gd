@@ -10,12 +10,17 @@ const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
 const ResIcons = preload("res://res_icons.gd")
+const Lot = preload("res://lot.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
 const MINT = Color("bbd69c")
 const SUITS = {
 	"C": "ffbd43", "S": "ff83ad", "B": "79db88", "I": "77d7ff", "N": "c5a2ff", "F": "ffcd61"
 }
+## Чат батча-10: страницы бестиария — [метка, префикс фракции].
+const BESTIARY := [
+	["Кукуруза", "C"], ["Сахар", "S"], ["Бобы", "B"], ["Лёд", "I"], ["Нейтрал", "N"]
+]
 ## Чат 19.12: пиктограмма отдельного здания жилища (стиль HoMM3).
 class HouseGlyph extends Control:
 	var faction := 0
@@ -64,6 +69,10 @@ var castle := -1
 var realm := 0
 var leader := 0
 var gift := 0
+# Чат батча-10: выбор соперника на экране старта (−1 = «Случайно»).
+var foe_f := -1
+var foe_h := -1
+var foe_g := -1
 
 
 func setup(profile: Save) -> void:
@@ -154,16 +163,15 @@ func reset(title: String, back: Callable = Callable()) -> void:
 		_box(0, 0, 1280, 90, Color("161725e3"))
 		_box(0, 648, 1280, 72, Color("161725ed"))
 	else:
-		_box(0, 0, 1280, 720, Color("21151bdc"))
+		# Чат батча-10: фон окон непрозрачный — панель дуэли («ВАШ ХОД»,
+		# хинты) не должна просвечивать сквозь «Боец на поле» и другие окна.
+		_box(0, 0, 1280, 720, Color("21151b"))
 	if back.is_valid():
 		_btn("‹ Назад", 44, 31, 124, back)
 	_label(title, 190 if back.is_valid() else 52, 26, 600, 32, GOLD)
 	message = _label("", 48, 664, 1185, 17, MINT)
-	var p := model.p
-	if not p.is_empty() and title not in ["Четыре дороги", "Совет замка", "Jebus Cross"]:
-		# Чат 19.12: верхняя панель «Уровень/Золото/Материал/Эхо» убрана как
-		# «непонятные показатели и иконки сверху» — остаётся только имя героя.
-		_label(db.heroes[p.hero], 706, 36, 106, 18)
+	# Чат батча-10: подпись героя («Джейк») поверх окон убрана совсем —
+	# она налезала на панель дуэли и хинты под полупрозрачным фоном.
 	if model.dirty:
 		_btn("Запись не удалась • повторить", 915, 656, 320, _retry, true)
 
@@ -177,16 +185,32 @@ func home() -> void:
 	reset("ДОЛИНА ЧЕТЫРЁХ ТРОП")
 	_box(51, 137, 460, 476, Color("1c354de6"))
 	_label("МАТЧИ   /   2.0 • PC Preview 3", 84, 162, 402, 21, MINT)
-	_btn("Продолжить", 85, 227, 390, campaign, true).disabled = model.p.is_empty()
-	_btn("Новая игра", 85, 285, 390, heroes)
-	_btn("Тренировка • 4 действия", 85, 343, 390, begin.bind(0, true))
-	_btn("Настройки и правила", 85, 401, 390, options)
-	_btn("Импорт профиля Alpha v2", 85, 459, 390, _confirm_import)
-	_btn("Выйти", 85, 517, 390, _quit_game)
+	# Чат батча-10: меню только из шести пунктов владельца. «Продолжить»
+	# появляется лишь при незавершённом матче Путешествия; остальные режимы
+	# (Путь к чемпиону, Пробный бой, Полевой альбом, Импорт) вырезаны.
+	var rows := [
+		["Продолжить", _resume, not trip.state.is_empty()],
+		["Новая игра", _expedition, true],
+		["Тренировка • 4 действия", begin.bind(0, true), true],
+		["Бестиарий", _bestiary.bind(0), true],
+		["Настройки и правила", options, true],
+		["Выход из игры", _quit_game, true],
+	]
+	var y := 227
+	for row in rows:
+		if not row[2]:
+			continue
+		_btn(row[0], 85, y, 390, row[1], row[0] == "Новая игра")
+		y += 58
+	_box(636, 137, 483, 476, Color("1c354de6"))
+	_label("ПУТЕШЕСТВИЕ   /   ЧЕТЫРЕ ДОРОГИ", 668, 162, 430, 21, MINT)
+	_label("Карта 55 × 55", 668, 214, 400, 18, GOLD)
+	_label("Цель: пройдите перевал и", 668, 258, 430, 17, PALE)
+	_label("победите героя врага.", 668, 284, 430, 17, PALE)
+	_label("Соперник — случайный или выбранный", 668, 334, 430, 16, MINT)
+	_label("вручную: город, герой, стартовый дар.", 668, 360, 430, 16, MINT)
+	_label("Вход в матч — кнопка «Новая игра».", 668, 410, 430, 16, GOLD)
 	message.text = "Начните с тренировки: она не влияет на профиль."
-	_btn("Путешествие   •   Четыре дороги", 636, 445, 483, _expedition, true)
-	_btn("Пробный бой   •   Кукурузная долина", 636, 503, 483, begin.bind(-1, false), true)
-	_btn("Полевой альбом   /   5 иллюстраций", 636, 561, 483, _gallery.bind(0))
 	if model.recovered:
 		message.text = "Загружена резервная копия профиля."
 	elif model.p.is_empty() and FileAccess.file_exists(model.path):
@@ -598,40 +622,135 @@ func _credits() -> void:
 	_btn("Вернуться в долину", 321, 490, 395, campaign, true)
 
 
-func _gallery(slot: int) -> void:
-	reset("Полевой альбом", home)
-	var keys := ["C02", "S03", "I04", "SP03", "SP02"]
-	var k: String = keys[slot]
-	var c: Dictionary = db.cards[k]
-	_box(58, 104, 513, 509, Color("342639"))
-	var portrait := TextureRect.new()
-	portrait.texture = Art.card_face(k, c)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.size = Vector2(454, 454)
-	portrait.position = Vector2(88, 131)
-	portrait.pivot_offset = portrait.size / 2
-	portrait.scale = Vector2.ONE * 0.76
-	screen.add_child(portrait)
-	(
-		portrait
-		. create_tween()
-		. tween_property(portrait, "scale", Vector2.ONE, 0.31)
-		. set_trans(Tween.TRANS_BACK)
-		. set_ease(Tween.EASE_OUT)
+func _bestiary(page: int = 0) -> void:
+	reset("Бестиарий", home)
+	var prefix: String = BESTIARY[page][1]
+	var keys := []
+	for k in db.cards:
+		if k.begins_with(prefix) and int(db.cards[k].get("hp", 0)) > 0:
+			keys.append(k)
+	keys.sort()
+	for t in BESTIARY.size():
+		_btn(BESTIARY[t][0], 48 + t * 160, 88, 150, _bestiary.bind(t), t == page)
+	_label(
+		"Клик по существу — карта, характеристики, модель и личная книга.",
+		48,
+		144,
+		1180,
+		16,
+		MINT
 	)
-	var breathe := portrait.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	breathe.tween_property(portrait, "position:y", 121, 1.25)
-	breathe.tween_property(portrait, "position:y", 131, 1.25)
-	_label("ЭТЮД   %02d / 05" % (slot + 1), 635, 145, 480, 18, MINT)
-	_label(c.name, 635, 188, 610, 36, GOLD)
-	_label("Энергия %d   •   %s" % [c.cost, c.rarity], 635, 256, 570, 21)
-	var note := _label(c.text, 635, 313, 570, 20)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.size.y = 100
-	_miniature(k, Vector2(639, 421), 1.16)
-	_btn("‹", 920, 442, 86, _gallery.bind(posmod(slot - 1, 5)))
-	_btn("›", 1023, 442, 86, _gallery.bind((slot + 1) % 5))
-	_btn("Пробный бой", 920, 515, 189, begin.bind(-1, false), true)
+	for i in keys.size():
+		var k: String = keys[i]
+		var c: Dictionary = db.cards[k]
+		var x := 48 + i * 202
+		var y := 196
+		_box(x, y, 190, 240, Color("273047"))
+		_icon(Art.card_face(k, c), x + 35, y + 12, 120)
+		_label(c.name, x + 8, y + 144, 174, 15, GOLD)
+		_label(
+			"HP %d   АТК %d   •   %d энерг." % [c.hp, c.atk, c.cost],
+			x + 8,
+			y + 172,
+			174,
+			13,
+			MINT
+		)
+		var pick := Button.new()
+		pick.flat = true
+		pick.position = Vector2(x, y)
+		pick.size = Vector2(190, 240)
+		pick.tooltip_text = c.text
+		pick.pressed.connect(_beast.bind(k, _bestiary.bind(page), "Бестиарий"))
+		screen.add_child(pick)
+	message.text = "Фракция «%s» — %d существ. Всего в бестиарии — существа всех фракций." % [
+		BESTIARY[page][0], keys.size()
+	]
+
+
+func _beast(key: String, back: Callable, label: String) -> void:
+	var content := db.duplicate(true)
+	Rules.Book.install(content)
+	var demo := Rules.new(content, 1)
+	demo._spawn(0, key, 0)
+	examine(get_parent(), demo.sides[0].row[0], demo, back, label)
+
+
+## Чат батча-10 (референс HoMM3, окно героя): портрет, уровень и опыт,
+## атака/защита, навыки, реликвии и ряд армии с характеристиками.
+func _hero() -> void:
+	var s := trip.state
+	reset("Герой", _world)
+	_box(44, 96, 392, 500, Color("2c2333"))
+	_icon(Art.find("H%d" % s.hero), 84, 124, 160)
+	_label(db.heroes[s.hero], 64, 300, 352, 26, GOLD)
+	_label(
+		"Уровень %d   •   опыт %d/100" % [trip.hero_level(), int(s.get("xp", 0)) % 100],
+		64,
+		344,
+		352,
+		16,
+		MINT
+	)
+	_box(64, 378, 348, 14, Color("221929"))
+	var share := int(s.get("xp", 0)) % 100
+	if share > 0:
+		_box(64, 378, int(348 * share / 100.0), 14, GOLD)
+	_label(
+		"Атака + %d      Защита + %d" % [int(s.get("atk", 0)), int(s.get("def", 0))],
+		64,
+		408,
+		352,
+		18,
+		GOLD
+	)
+	_label("Навыки:   А %d   З %d   Ч %d   Зн %d" % s.traits, 64, 444, 352, 16, MINT)
+	var relics := PackedStringArray()
+	if s.get("start_owner", -1) == s.hero:
+		relics.append(trip.RELICS[s.start_relic])
+	for id in s.taken:
+		if int(s.sites.get(id, 0)) == 5 and trip.RELICS[s.loot[id]] not in relics:
+			relics.append(trip.RELICS[s.loot[id]])
+	var list := _label(
+		"Реликвии:   " + ("  •  ".join(relics) if relics.size() else "нет"),
+		64,
+		486,
+		352,
+		15,
+		GOLD
+	)
+	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.size.y = 90
+	_box(460, 96, 776, 500, Color("192f48"))
+	_label("АРМИЯ ГЕРОЯ", 484, 112, 500, 20, GOLD)
+	_label("Ряд бойцов • клик — карта, характеристики и модель существа.", 484, 144, 720, 15, MINT)
+	var expedition := db.duplicate(true)
+	Rules.Book.install(expedition)
+	for i in 7:
+		var x := 484 + i * 106
+		_box(x, 186, 96, 96, Color("302132"))
+		if i < s.army.size():
+			var k: String = s.army[i]
+			_icon(Art.card_face(k, expedition.cards[k]), x + 6, 192, 84)
+			var pick := Button.new()
+			pick.flat = true
+			pick.position = Vector2(x, 186)
+			pick.size = Vector2(96, 96)
+			pick.tooltip_text = expedition.cards[k].name
+			pick.pressed.connect(_beast.bind(k, _hero, "Боец отряда"))
+			screen.add_child(pick)
+	for i in s.army.size():
+		var k: String = s.army[i]
+		var c: Dictionary = expedition.cards[k]
+		_label(
+			"%d.  %s   —   HP %d   АТК %d   •   %d энерг." % [i + 1, c.name, c.hp, c.atk, c.cost],
+			484,
+			310 + i * 38,
+			720,
+			15,
+			PALE
+		)
+	message.text = "В отряде %d из 7. Найм — в замке, через жилища." % s.army.size()
 
 
 func _catalog(n: int) -> void:
@@ -645,9 +764,12 @@ func _catalog(n: int) -> void:
 	_btn("Следующий", 792, 592, 170, _catalog.bind((n + 1) % keys.size()), true)
 
 
-func examine(board, u: Dictionary, demo = null) -> void:
+func examine(board, u: Dictionary, demo = null, origin: Callable = Callable(), label := "") -> void:
 	var duel = demo if demo else board.game
-	reset("Воины фракций" if demo else "Боец на поле", _world if demo else close_view)
+	reset(
+		label if label != "" else ("Воины фракций" if demo else "Боец на поле"),
+		origin if origin.is_valid() else (_world if demo else close_view)
+	)
 	_box(42, 105, 1196, 389, Color("153444"))
 	_box(567, 120, 651, 211, Color("21485a"))
 	_box(567, 337, 651, 241, Color("1b2d3c"))
@@ -686,7 +808,8 @@ func examine(board, u: Dictionary, demo = null) -> void:
 	_label(
 		"Атака %d    •    Здоровье %d/%d" % [duel.power(u), u.hp, u.cap], 600, 199, 610, 23, MINT
 	)
-	_label("Цена атаки %d   •   Магия %d" % [u.attack_cost, u.magic], 600, 236, 610, 19, GOLD)
+	# Чат батча-10: цена атаки с учётом «Ускорения» (haste −1 ОД).
+	_label("Цена атаки %d   •   Магия %d" % [Rules.price(u), u.magic], 600, 236, 610, 19, GOLD)
 	var ability := _label(duel.data.cards[u.key].text, 600, 276, 574, 20)
 	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ability.size.y = 90
@@ -965,64 +1088,95 @@ func _setup(row: int, index: int) -> void:
 		realm = index
 	elif row == 1:
 		leader = index
-	else:
+	elif row == 2:
 		gift = index
-	reset("Jebus Cross", home)
+	elif row == 3:
+		foe_f = -1 if foe_f >= 3 else foe_f + 1
+	elif row == 4:
+		foe_h = -1 if foe_h >= 2 else foe_h + 1
+	else:
+		foe_g = -1 if foe_g >= 7 else foe_g + 1
+	# Чат батча-10 (референс HoMM3, скрин2): экран нового игры в нашем
+	# стиле — слева участники (город/герой/дар игрока и соперника, у
+	# соперника «Случайно» по умолчанию), справа карта и условия. Старая
+	# строка «Соперник: X» убрана совсем — случайная фракция не светится.
+	reset("Путешествие — четыре дороги", home)
 	if not trip.state.is_empty():
 		var title := "Вернуться в бой" if trip.pending >= 0 else "Продолжить"
 		_btn(title + " • день %d" % trip.state.day, 885, 28, 350, _resume)
-		_label(trip.REALMS[trip.state.home], 552, 34, 320, 18, GOLD)
-	_box(36, 94, 824, 552, Color("192f48"))
-	_box(878, 94, 365, 552, Color("392335"))
-	_label("I   •   Родная земля", 60, 105, 550, 21, GOLD)
+		# Под длинным заголовком окна (а не рядом) — раньше налезал на него.
+		_label(trip.REALMS[trip.state.home], 190, 74, 420, 15, GOLD)
+	_box(36, 94, 640, 552, Color("192f48"))
+	_box(700, 94, 543, 552, Color("392335"))
+	_label("I   •   Игрок", 56, 104, 400, 20, GOLD)
 	for i in 4:
-		var x := 60 + i * 195
-		_box(x, 142, 181, 110, GOLD if realm == i else Color("121f32"))
-		_icon(Art.find("L0%d" % (i + 1)), x + 39, 147, 100)
+		var x := 56 + i * 150
+		_box(x, 130, 140, 112, GOLD if realm == i else Color("121f32"))
+		_icon(Art.find("L0%d" % (i + 1)), x + 31, 136, 78)
+		var tile_name := _label(
+			["Кукуруза", "Сласть", "Трясина", "Пустошь"][i],
+			x,
+			218,
+			140,
+			14,
+			GOLD if realm == i else PALE
+		)
+		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var pick := Button.new()
 		pick.flat = true
-		pick.position = Vector2(x, 142)
-		pick.size = Vector2(181, 110)
+		pick.position = Vector2(x, 130)
+		pick.size = Vector2(140, 112)
 		pick.pressed.connect(_setup.bind(0, i))
 		screen.add_child(pick)
-		_btn(
-			["Кукуруза", "Империя сласти", "Трясина", "Пустошь"][i],
-			x,
-			254,
-			181,
-			_setup.bind(0, i),
-			realm == i
-		)
-	_label("II   •   Герой фракции", 60, 307, 500, 21, GOLD)
+	_label("II   •   Герой", 56, 254, 300, 20, GOLD)
 	for h in 3:
-		_icon(Art.find("H%d" % h), 60 + h * 260, 350, 80)
-		_btn(db.heroes[h], 147 + h * 260, 369, 155, _setup.bind(1, h), leader == h)
-	_label("III   •   Стартовый дар", 60, 445, 500, 21, GOLD)
+		var x := 56 + h * 200
+		_box(x, 280, 190, 74, GOLD if leader == h else Color("121f32"))
+		_icon(Art.find("H%d" % h), x + 6, 286, 62)
+		_label(
+			db.heroes[h], x + 76, 306, 110, 15, GOLD if leader == h else PALE
+		)
+		var pick := Button.new()
+		pick.flat = true
+		pick.position = Vector2(x, 280)
+		pick.size = Vector2(190, 74)
+		pick.pressed.connect(_setup.bind(1, h))
+		screen.add_child(pick)
+	_label("III   •   Стартовый дар", 56, 366, 400, 20, GOLD)
 	for n in 8:
 		_btn(
 			trip.GIFTS[n],
-			60 + n % 4 * 195,
-			492 + floori(n / 4.0) * 59,
-			181,
+			56 + n % 4 * 150,
+			392 + floori(n / 4.0) * 46,
+			140,
 			_setup.bind(2, n),
 			gift == n
 		)
-	_label("Карта 55 × 55   •   Дуэль", 900, 115, 320, 21, GOLD)
-	_label("Ваш замок: " + trip.REALMS[realm], 900, 168, 327, 16)
-	_label(db.heroes[leader] + "   •   " + trip.GIFTS[gift], 900, 207, 320, 18, MINT)
+	_label("IV   •   Соперник", 56, 494, 400, 20, GOLD)
+	var foe_city := "Случайно" if foe_f < 0 else trip.REALMS[foe_f]
+	var foe_hero := "Случайно" if foe_h < 0 else db.heroes[foe_h]
+	var foe_bonus := "Случайно" if foe_g < 0 else trip.GIFTS[foe_g]
+	_btn("Исходный город:   " + foe_city, 56, 516, 580, _setup.bind(3, 0), foe_f >= 0)
+	_btn("Исходный герой:   " + foe_hero, 56, 558, 580, _setup.bind(4, 0), foe_h >= 0)
+	_btn("Стартовый дар:   " + foe_bonus, 56, 600, 580, _setup.bind(5, 0), foe_g >= 0)
+	_label("ПУТЕШЕСТВИЕ — ЧЕТЫРЕ ДОРОГИ", 724, 112, 500, 22, GOLD)
+	_label("Карта 55 × 55   •   четыре фракции", 724, 152, 495, 16, MINT)
 	for j in 2:
-		_icon(Art.find("unit_" + trip.ARMY[realm][j]), 912 + 143 * j, 254, 124)
-	# Чат батча: соперник — случайная фракция из пула (та же, что уйдёт в start).
-	var foe := trip.roll_bot(realm)
-	_label("Соперник: " + trip.REALMS[foe], 900, 386, 330, 16, GOLD)
-	_label("Пройдите перевал.\nПобедите героя врага.", 900, 436, 320, 17).size.y = 105
-	_btn("Новая игра", 901, 560, 318, _found.bind(realm, leader, gift, foe), true)
-	message.text = "Старт заменит прошлую карту. Артефакт: +1 к случайному параметру."
+		_icon(Art.find("unit_" + trip.ARMY[realm][j]), 724 + 143 * j, 186, 124)
+	_label("Ваш замок:   " + trip.REALMS[realm], 724, 330, 495, 17)
+	_label(db.heroes[leader] + "   •   " + trip.GIFTS[gift], 724, 362, 495, 17, MINT)
+	_label("УСЛОВИЯ ПОБЕДЫ", 724, 404, 495, 16, GOLD)
+	_label("Пройдите перевал. Победите героя врага.", 724, 432, 495, 16)
+	_label("УСЛОВИЯ ПОРАЖЕНИЯ", 724, 474, 495, 16, GOLD)
+	_label("Оступление к родному замку.", 724, 502, 495, 16)
+	_btn("НАЧАТЬ", 724, 578, 240, _found, true)
+	_btn("ВЫЙТИ", 986, 578, 230, home)
+	message.text = "Старт заменит прошлую карту. Соперник по умолчанию — случайный."
 
 
-func _found(i: int, h: int = -1, bonus: int = -1, bot: int = -1) -> void:
-	castle = i
-	trip.start(i, h, bonus, bot)
+func _found() -> void:
+	castle = realm
+	trip.start(realm, leader, gift, foe_f, foe_h, foe_g)
 	_world()
 
 
@@ -1199,7 +1353,17 @@ func _world() -> void:
 	_box(1087, 85, 175, 173, Color("392539"))
 	_label("День %d  •  Нед. %d" % [s.day, trip.week()], 1098, 94, 158, 16, GOLD)
 	_icon(Art.find("H%d" % s.hero), 1098, 130, 54)
-	_label(db.heroes[s.hero], 1158, 134, 98, 16)
+	# Чат батча-10: портрет и имя героя открывают окно героя (референс HoMM3).
+	var hero_pick := Button.new()
+	hero_pick.flat = true
+	hero_pick.position = Vector2(1094, 126)
+	hero_pick.size = Vector2(62, 62)
+	hero_pick.tooltip_text = "Окно героя"
+	hero_pick.pressed.connect(_hero)
+	screen.add_child(hero_pick)
+	var hero_name := _btn(db.heroes[s.hero], 1156, 130, 116, _hero)
+	hero_name.size.y = 22
+	hero_name.add_theme_font_size_override("font_size", 14)
 	_label("Ход: %d" % s.moves, 1158, 158, 99, 15, MINT)
 	_label(
 		"Ат %d   За %d" % [int(s.get("atk", 0)), int(s.get("def", 0))],
@@ -1406,13 +1570,23 @@ func _town(target: int = -1) -> void:
 	var town := Town.new()
 	view.add_child(town)
 	town.build(level, f, trip.district(q))
+	# Чат батча-10: каждое жилище открывает СВОЁ окно (раньше непостроенные
+	# дублировали «Зал строительства» — council был у трёх жилищ сразу);
+	# хулл замка (hulls[0]) — кликабельный «Форт • сводка» на панораме.
+	var keep_hit := Lot.new()
+	keep_hit.position = view.position
+	keep_hit.size = Vector2(town.size)
+	keep_hit.hull = town.hulls[0]
+	keep_hit.tooltip_text = "Форт • сводка"
+	keep_hit.chosen.connect(_fort)
+	screen.add_child(keep_hit)
 	for j in [2, 3, 4, 0, 1]:
-		var hit := preload("res://lot.gd").new()
+		var hit := Lot.new()
 		hit.position = view.position
 		hit.size = Vector2(town.size)
-		hit.hull = town.hulls[j]
+		hit.hull = town.hulls[j + 1]
 		hit.tooltip_text = town.HOMES[f][j] + " • " + content.cards[trip.ARMY[f][j]].name
-		hit.chosen.connect(_recruit.bind(j) if j < level + 2 else _council)
+		hit.chosen.connect(_recruit.bind(j))
 		screen.add_child(hit)
 	_box(902, 99, 360, 479, Color("502332"))
 	_label("День %d   •   +%d золота/день" % [s.day, trip.income(q)], 920, 111, 325, 20, GOLD)
@@ -1542,10 +1716,21 @@ func _recruit(j: int) -> void:
 		)
 		var status := trip.recruit_status(q, i)
 		var action := _town_action.bind(trip.hire.bind(i, q))
-		var btn := _btn(
-			"Нанять • 150" if status == "" else "Недоступно", x + 12, 466, 208, action, status == ""
-		)
-		btn.disabled = status != ""
+		var btn: Button
+		if not built:
+			# Чат батча-10: непостроенное жилище — своё окно; переход в Зал
+			# строительства занимает место «Нанять» (кнопка не дублируется).
+			btn = _btn("В Зал строительства", x + 12, 466, 208, _council, true)
+		else:
+			btn = _btn(
+				"Нанять • 150" if status == "" else "Недоступно",
+				x + 12,
+				466,
+				208,
+				action,
+				status == ""
+			)
+			btn.disabled = status != ""
 		var shown := status
 		if shown == "":
 			shown = "Доступен • запас %d" % int(trip.state.get("reserve", {}).get(k, 0))

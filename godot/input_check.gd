@@ -51,13 +51,15 @@ func run(scene) -> bool:
 	scene.hub.trip.state.day = 21
 	scene.hub._expedition()
 	await scene.get_tree().process_frame
-	await gesture(scene, scene.panel.offset + Vector2(310, 190))
+	# Чат батча-10: экран старта в стиле HoMM3 — плитки города (150×112
+	# от x56), плитки героя (190×74 от x56, y280), кнопка НАЧАТЬ (724,578).
+	await gesture(scene, scene.panel.offset + Vector2(276, 186))
 	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
 		return fail("T01")
-	await gesture(scene, scene.panel.offset + Vector2(125, 190))
-	await gesture(scene, scene.panel.offset + Vector2(508, 390))
+	await gesture(scene, scene.panel.offset + Vector2(126, 186))
+	await gesture(scene, scene.panel.offset + Vector2(351, 317))
 	await snapshot(scene, "setup")
-	await gesture(scene, scene.panel.offset + Vector2(1025, 580))
+	await gesture(scene, scene.panel.offset + Vector2(844, 600))
 	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 10500:
 		return fail("T02")
 	await scene.get_tree().process_frame
@@ -128,13 +130,18 @@ func run(scene) -> bool:
 		scene.hub._catalog(n)
 		await scene.get_tree().process_frame
 		await snapshot(scene, "book%d" % n)
+	# Чат батча-10: «Полевой альбом» и «Пробный бой» вырезаны из меню —
+	# бестиарий и окно героя снимаем напрямую, showcase открываем вызовом.
+	scene.hub._bestiary(0)
+	await scene.get_tree().process_frame
+	await snapshot(scene, "bestiary")
+	scene.hub._hero()
+	await scene.get_tree().process_frame
+	await snapshot(scene, "hero")
 	scene.hub.home()
 	await scene.get_tree().process_frame
-	await gesture(scene, scene.panel.offset + Vector2(777, 580))
-	await snapshot(scene, "gallery")
-	for i in 5:
-		await gesture(scene, scene.panel.offset + Vector2(1055, 461))
-	await gesture(scene, scene.panel.offset + Vector2(1000, 530))
+	scene.hub.begin(-1, false)
+	await scene.get_tree().process_frame
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return fail("T09")
 	await snapshot(scene, "showcase")

@@ -599,8 +599,11 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		command(selection, source, lane)
 	elif square.y == 0 and game.sides[0].row[lane]:
 		var unit: Dictionary = game.sides[0].row[lane]
-		if selection != "flip" and game.sides[0].energy < unit.attack_cost:
-			hint.text = "Не хватает стамины: нужно %d" % unit.attack_cost
+		# Чат батча-10: гейт и подсказка считают цену с «Ускорением» (haste
+		# −1 ОД) — иначе атака блокировалась по сырой цене и ОД «не снижались».
+		var cost: int = Battle.price(unit)
+		if selection != "flip" and game.sides[0].energy < cost:
+			hint.text = "Не хватает стамины: нужно %d" % cost
 			return
 		if unit.tired:
 			hint.text = "Этот боец отдыхает до следующего хода."

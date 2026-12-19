@@ -170,6 +170,16 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
             # собачье тело — вертикальное, как в оригинальном рендере
             parts.append(_add_sphere((0, -0.06, 0), (0.26, 0.3, 0.23), m_body))
             parts.append(_add_sphere((0, -0.04, 0.17), (0.17, 0.2, 0.12), m_acc))
+            if key == "C02":
+                # Чат батча-10: ВСАДНИК — всадник на скакуне (торс, голова
+                # с венцом, руки в стороны к седлу), а не пехотинец/вторая собака.
+                parts.append(_add_sphere((0, 0.4, -0.08), (0.17, 0.2, 0.13), m_det))
+                for sx in (1, -1):
+                    parts.append(
+                        _add_sphere((sx * 0.17, 0.42, -0.04), (0.06, 0.13, 0.06), m_det)
+                    )
+                parts.append(_add_sphere((0, 0.63, -0.06), (0.13, 0.13, 0.13), m_body))
+                parts.append(_add_cone((0, 0.76, -0.06), 0.09, 0.17, m_acc, verts=10))
         else:
             # торс + (если нет своих ног) — юбка/макушка в одной части
             parts.append(_add_sphere((0, -0.02, 0), (0.3, 0.32, 0.23), m_body))
@@ -191,8 +201,27 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
         parts.append(_add_sphere((0, 0.02, 0.04), (0.21, 0.21, 0.2), m_body))
         for sx in (1, -1):
             parts.append(_add_sphere((sx * 0.09, 0.08, 0.2), (0.055, 0.055, 0.04), m_ink, seg=12))
+        if key == "C01":
+            # Чат батча-10: Цербер — три головы (боковые шире центральной,
+            # чтобы читались в силуэте и в окне найма, и в бою).
+            for sx in (1, -1):
+                parts.append(_add_sphere((sx * 0.28, -0.03, 0.05), (0.14, 0.14, 0.16), m_body))
+                parts.append(
+                    _add_sphere((sx * 0.33, 0.03, 0.17), (0.045, 0.045, 0.035), m_ink, seg=12)
+                )
+                parts.append(
+                    _add_sphere((sx * 0.22, 0.03, 0.18), (0.045, 0.045, 0.035), m_ink, seg=12)
+                )
+                parts.append(
+                    _add_sphere((sx * 0.28, -0.06, 0.2), (0.07, 0.05, 0.055), m_det, seg=10)
+                )
+                parts.append(
+                    _add_cone((sx * 0.33, 0.11, -0.01), 0.055, 0.16, m_body,
+                              rot=(0, sx * 0.45, 0), verts=8)
+                )
         suit = "G" if key == "C06" else key[0]   # чат 19.12: у стража свой венец
-        if suit == "C":
+        if suit == "C" and key != "C02":
+            # Чат батча-10: у C02 венец на ГОЛОВЕ ВСАДНИКА, не на скакуне.
             parts.append(_add_cone((0, 0.22, 0), 0.16, 0.26, m_acc, verts=12))
             parts.append(_add_sphere((0, 0.3, 0), (0.05, 0.05, 0.05), m_det, seg=10))
         elif suit == "S":

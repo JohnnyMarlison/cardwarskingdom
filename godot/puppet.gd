@@ -122,6 +122,9 @@ func assemble(b, u: Dictionary) -> void:
 		elif gait != "trot":
 			b.orb(arm, Vector3(d * 0.13, -0.20, 0.04), Vector3(0.31, 0.57, 0.34), accent)
 			b.orb(arm, Vector3(d * 0.14, -0.4, 0.13), Vector3.ONE * 0.27, hue)
+			if key == "C04" and d == -1:
+				# Чат батча-10: у стрелка в руке ЛУК (не «мистер картошка»).
+				_bow(b, arm, Vector3(d * 0.14, -0.4, 0.13))
 	for i in 4 if gait == "trot" else 2:
 		var leg := joint(
 			"leg%d" % i,
@@ -139,12 +142,20 @@ func assemble(b, u: Dictionary) -> void:
 	_details(b, chest, head, tail, w, h, z, accent)
 
 
+func _bow(b, arm, at: Vector3) -> void:
+	# Дуга лука в вертикальной плоскости (йц — вперёд) + тетива.
+	for i in 9:
+		var t := -PI * 0.5 + PI * i / 8.0
+		b.orb(arm, at + Vector3(0, sin(t) * 0.3, -0.1 + cos(t) * 0.2), Vector3.ONE * 0.045, "8a5938")
+	b.cube(arm, at + Vector3(0, 0, -0.1), Vector3(0.02, 0.6, 0.02), INK)
+
+
 func _details(b, chest, head, tail, w: float, h: float, z: float, accent: String) -> void:
 	var top := Vector3.UP * h * 0.47
-	if key in ["C04", "C05", "B05", "I05"]:
+	if key in ["C05", "B05", "I05"]:
 		var hat := CylinderMesh.new()
-		hat.top_radius = 0.32 if key == "C04" else 0.0
-		var cloth: String = {"C04": "c07839", "C05": "855138", "B05": "944475", "I05": "494791"}[key]
+		hat.top_radius = 0.0
+		var cloth: String = {"C05": "855138", "B05": "944475", "I05": "494791"}[key]
 		b.orb(chest, top, Vector3(1.76, 0.13, 1.42), cloth)
 		b.shape(chest, hat, top + Vector3.UP * 0.19, Vector3(0.98, 0.29, 0.98), cloth)
 	elif key == "S03":
@@ -193,6 +204,25 @@ func _details(b, chest, head, tail, w: float, h: float, z: float, accent: String
 	if key == "I04":
 		b.orb(chest, Vector3.DOWN * 0.24, Vector3(1.08, 0.18, 1.02), "ff8041")
 		b.orb(tail, Vector3(0, -0.21, -0.22), Vector3(0.27, 0.13, 0.74), "ff8041")
+	if key == "C01":
+		# Чат батча-10: Цербер — три головы (боковые на шее, как в .art),
+		# иначе модель при найме не читалась как цербер.
+		for d in [-1, 1]:
+			var side: Node3D = b.orb(
+				head, Vector3(d * 0.36, 0.06, -0.04), Vector3(0.3, 0.3, 0.34), "ffaf38"
+			)
+			b.orb(side, Vector3(d * 0.1, 0.26, -0.04), Vector3(0.1, 0.18, 0.07), accent).rotation.z = (
+				-d * 0.35
+			)
+			b.orb(side, Vector3(d * 0.24, 0.24, -0.06), Vector3(0.09, 0.16, 0.06), accent).rotation.z = (
+				-d * 0.5
+			)
+			b.orb(side, Vector3(d * 0.16, -0.06, 0.24), Vector3(0.2, 0.16, 0.24), "fff2cf")
+			for e in [0.09, 0.24]:
+				eyes.append(
+					b.orb(side, Vector3(d * e, 0.08, 0.26), Vector3.ONE * 0.055, INK)
+				)
+			b.orb(side, Vector3(d * 0.17, -0.04, 0.44), Vector3.ONE * 0.05, INK)
 
 
 func _physics_process(dt: float) -> void:
@@ -342,9 +372,36 @@ func featured(b) -> void:
 				b.cube(arm, Vector3(0, 0, 0.23), Vector3(0.08, 1.35, 0.08), "613632")
 				taper(b, arm, Vector3(0, 0.64, 0.23), Vector3(0.31, 0.32, 0.3), "f4d25b", 0.19)
 		for d in [-1, 1]:
-			var boot := joint("boot%d" % d, Vector3(d * 0.26, -0.31, 0), 0)
-			b.cube(boot, Vector3.DOWN * 0.34, Vector3(0.19, 0.67, 0.18), "693a33")
-			b.cube(boot, Vector3(0, -0.61, 0.08), Vector3(0.29, 0.22, 0.4), "482b34")
+			var boot := joint("boot%d" % d, Vector3(d * 0.44, -0.2, 0), 0)
+			b.cube(boot, Vector3.DOWN * 0.26, Vector3(0.19, 0.52, 0.18), "693a33")
+			b.cube(boot, Vector3(0, -0.5, 0.08), Vector3(0.29, 0.22, 0.4), "482b34")
+		# Чат батча-10: скакун-собака под рыцарем — «всадник», а не пехотинец.
+		for sx in [-1, 1]:
+			for sz in [1, -1]:
+				b.orb(
+					torso,
+					Vector3(sx * 0.24, -0.87, sz * 0.32),
+					Vector3(0.17, 0.32, 0.17),
+					"ffbf3d"
+				)
+				b.orb(
+					torso,
+					Vector3(sx * 0.24, -1.02, sz * 0.34),
+					Vector3(0.2, 0.09, 0.24),
+					"56333a"
+				)
+		b.orb(torso, Vector3(0, -0.5, -0.42), Vector3(0.66, 0.5, 0.6), "ffbf3d")
+		b.orb(torso, Vector3(0, -0.54, 0.36), Vector3(0.62, 0.52, 0.66), "ffbf3d")
+		b.orb(torso, Vector3(0, -0.34, 0), Vector3(0.7, 0.16, 0.98), "609f43")
+		var mhead: Node3D = b.orb(torso, Vector3(0, -0.3, 0.68), Vector3(0.46, 0.42, 0.46), "ffbf3d")
+		for d in [-1, 1]:
+			b.orb(
+				mhead, Vector3(d * 0.16, 0.3, -0.06), Vector3(0.1, 0.18, 0.08), "ffbf3d"
+			).rotation.z = -d * 0.35
+			eyes.append(b.orb(mhead, Vector3(d * 0.12, 0.06, 0.2), Vector3.ONE * 0.06, INK))
+		b.orb(mhead, Vector3(0, -0.1, 0.36), Vector3(0.22, 0.16, 0.24), "fff2cf")
+		b.orb(mhead, Vector3(0, -0.06, 0.54), Vector3.ONE * 0.06, INK)
+		b.orb(torso, Vector3(0, -0.44, -0.78), Vector3(0.16, 0.16, 0.4), "ffbf3d")
 	elif key == "S03":
 		height = 0.64
 		var coat := Contour.skin(

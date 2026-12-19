@@ -68,13 +68,11 @@ static func dress(
 						-d * .5
 					)
 			"C04", "C05":
+				# Чат батча-10: у C04 только зёрна-кукурузины (без «усов»
+				# и шляпы — модель читается как кукурузный стрелок с луком).
 				for n in 3:
 					b.cube(face, Vector3(d * (.27 + n * .04), -.14, .17), Vector3(.045, .3, .045), gold).rotation.z = (
 						d * (.7 + n * .23)
-					)
-				if key == "C04":
-					b.orb(face, Vector3(.1 * d, -.095, .26), Vector3(.24, .11, .12), cream).rotation.z = (
-						-d * .2
 					)
 			"S01", "S05":
 				for n in 3:

@@ -269,6 +269,12 @@ static func magic_for(key: String, c: Dictionary) -> int:
 	return 4 if key in ["I05", "S04", "B05", "N03", "I01"] else (3 if int(c.cost) >= 2 else 2)
 
 
+static func price(u: Dictionary) -> int:
+	# Чат батча-10: ЕДИНАЯ цена атаки с учётом «Ускорения» (haste −1 ОД) —
+	# её видит игрок (окно/хинты) и планирует бот; сама атака в _attack.
+	return maxi(0, int(u.get("attack_cost", 0)) - (1 if int(u.get("haste", 0)) > 0 else 0))
+
+
 func cheap(key: String) -> bool:
 	return _is_creature(key) and int(cards[key].cost) <= 3
 
@@ -481,7 +487,7 @@ func _attack(index: int, lane: int) -> bool:
 	if tgt not in _valid_targets(att):
 		return false
 	# Чат батча: «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
-	var cost: int = maxi(0, int(att.attack_cost) - (1 if int(att.get("haste", 0)) > 0 else 0))
+	var cost: int = price(att)
 	if cost > int(side.energy):
 		return false
 	side.energy = int(side.energy) - cost
@@ -1027,7 +1033,7 @@ func bot() -> void:
 		var foes := units(1 - active)
 		if not foes.is_empty():
 			foes.sort_custom(func(l, r): return int(l.hp) + int(int(l.shield)) * 4 < int(r.hp) + int(int(r.shield)) * 4)
-			allies.sort_custom(func(l, r): return power(l) * int(r.attack_cost) > power(r) * int(l.attack_cost))
+			allies.sort_custom(func(l, r): return power(l) * price(r) > power(r) * price(l))
 			for u in allies:
 				if (
 					not foes[0].shield
@@ -1136,7 +1142,7 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 				if (
 					ready.suit == "C"
 					and not ready.tired
-					and int(a.energy) >= cost + int(ready.attack_cost)
+					and int(a.energy) >= cost + price(ready)
 					and (k != "L01" or int(ready.land) != 0)
 					and int(ready.atk) < int(cards[ready.key].atk) + (2 if int(ready.attack_cost) == 1 else 4)
 				):

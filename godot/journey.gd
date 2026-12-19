@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods,max-returns
+# gdlint: disable=max-public-methods,max-returns,max-file-lines
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
 const GIFTS = [
@@ -85,7 +85,9 @@ func roll_bot(f: int) -> int:
 	return opts[randi_range(0, opts.size() - 1)]
 
 
-func start(f: int, chosen: int = -1, gift: int = -1, bot: int = -1) -> void:
+func start(
+	f: int, chosen: int = -1, gift: int = -1, bot: int = -1, bot_hero: int = -1, bot_gift: int = -1
+) -> void:
 	var hero := chosen if chosen in range(3) else f % 3
 	var foe: int = bot if bot in range(4) and bot != f else roll_bot(f)
 	state = {
@@ -99,6 +101,11 @@ func start(f: int, chosen: int = -1, gift: int = -1, bot: int = -1) -> void:
 		"rare": [4, 4, 4, 4],
 		"pos": BASE[f],
 		"bot": BASE[foe],
+		# Чат батча-10: конкретный соперник экрана старта — фракция (боевой
+		# отряд), герой (имя в встрече) и дар (+1 бойец в колоде соперника).
+		"bot_f": foe,
+		"bot_hero": bot_hero if bot_hero in range(3) else -1,
+		"bot_gift": bot_gift if bot_gift in range(8) else -1,
 		"day": 1,
 		"moves": 800,
 		"gold": 10000,
@@ -259,6 +266,11 @@ func load_game() -> void:
 			state.xp = 0
 			state.atk = 0
 			state.def = 0
+		if not state.is_empty() and not state.has("bot_f"):
+			# Старые сохранения: фракция соперника выводится из его позиции.
+			state.bot_f = BASE.find(state.bot) if state.bot in BASE else -1
+			state.bot_hero = -1
+			state.bot_gift = -1
 		if not state.is_empty() and not state.has("skills"):
 			state.skills = _roll_skills(2)
 		if not state.is_empty() and not state.has("reserve"):
@@ -925,11 +937,23 @@ func encounter(db: Dictionary):
 	var level := 7 if pending == state.bot else 1 + mini(3, zone(pending))
 	var content := db.duplicate(true)
 	preload("res://grimoire.gd").install(content)
+	# Чат батча-10: отряд соперника — ЕГО фракция (раньше здесь была
+	# фракция «через два от родной», и конкретный выбор на старте не работал).
+	var foe_f: int = int(state.get("bot_f", (state.home + 2) % 4))
 	var troops: Array = (
-		ARMY[(state.home + 2) % 4] if pending == state.bot else state.guards[pending]
+		ARMY[foe_f] if pending == state.bot else state.guards[pending]
 	)
+	if pending == state.bot and int(state.get("bot_gift", -1)) in range(8):
+		# Дар соперника: +1 бойец в начале его колоды.
+		troops = [ARMY[foe_f][2]] + troops
 	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02"])
-	content.stages[level][0] = "Соперник" if pending == state.bot else "Охрана"
+	var rival: String = "Соперник"
+	var bh: int = int(state.get("bot_hero", -1))
+	if pending == state.bot and bh in range(3):
+		var names: Array = db.get("heroes", [])
+		if bh in range(names.size()):
+			rival = String(names[bh])
+	content.stages[level][0] = rival if pending == state.bot else "Охрана"
 	# Шаг маршрут: встреча бьётся на общем ядре jck_rules (как дуэль), не на battle.gd.
 	var game := preload("res://jck_rules.gd").new(
 		content, state.day * 31 + pending, level, state.hero, state.army + ["SP02", "SP06", "SP01"]

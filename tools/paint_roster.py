@@ -27,7 +27,7 @@ def render(key):
     yaw = {
         "C01": 0.08,
         "B04": 0.9,
-        "C02": 0.95,
+        "C02": 1.5,  # чат батча-10: профиль — силуэт «всадник на скакуне»
         "C03": 0.64,
         "C06": -0.16,
         "I01": 0.55,
@@ -40,8 +40,16 @@ def render(key):
     colors = []
     for name, (pts, faces, inks) in parts.items():
         v = (np.asarray(pts) + pivot.get(name, (0, 0, 0))) @ view.T
-        triangles.extend(v[faces])
-        colors.extend([list(bytes.fromhex(inks[i])) for i, _, _ in faces])
+        # Чат батча-10: .art хранит полигоны (квады subsurf) — триангулируем
+        # веером, иначе рендер падал на разупаковке и иконки не обновлялись.
+        tris = []
+        for face in faces:
+            for j in range(1, len(face) - 1):
+                tris.append([face[0], face[j], face[j + 1]])
+        if not tris:
+            continue
+        triangles.extend(v[tris])
+        colors.extend([list(bytes.fromhex(inks[t[0]])) for t in tris])
     tri = np.array(triangles)
     norm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     norm /= np.maximum(np.linalg.norm(norm, axis=1)[:, None], 1e-9)

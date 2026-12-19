@@ -241,7 +241,11 @@ func build(level: int, faction: int = 0, tier: int = 0) -> void:
 	_paths()
 	_quarters(tier)
 	origin = Vector3(-.65, 0, -4.55)
+	# Чат батча-10: хулл главного здания (hulls[0]) — кликабельный «Форт»
+	# на карте города; жилища идут следом (hulls[1..5]).
+	var keep_first: Array = batches.map(func(group): return group.size())
 	_keep(level)
+	_project(keep_first)
 	for j in 5:
 		var p: Vector2 = LOTS[j]
 		origin = Vector3(p.x, 0, p.y)
