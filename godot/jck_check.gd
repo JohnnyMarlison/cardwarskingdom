@@ -427,21 +427,29 @@ func _test_book_status() -> void:
 
 
 func _test_flop() -> void:
-	# Чат 17.12: флоп-метр и F-карты отключены из билда (заглушка).
-	var g = battle(["C01", "SP06", "SP02"], [])
+	# Аудит заглушек: флоп включён — 5 разыгрываний дают F-карту, сама F не
+	# даёт деления (K36); очередь — цикл K34.
+	var g = battle(["C01", "SP06", "SP02", "L01", "L02"], [])
 	g.sides[0].energy = 30
-	g.act("play", 0, 0)  # призыв
-	check(int(g.sides[0].meter) == 0, "флоп отключён: шаг не накапливается")
+	g.sides[0].flop = ["F03"]  # очередь на тест
+	g.act("play", 0, 0)  # призыв — шаг 1
+	check(int(g.sides[0].meter) == 1, "флоп: призыв даёт деление")
 	var idx6: int = g.sides[0].hand.find("SP06")
 	g.act("play", idx6, 0)
 	var idx2: int = g.sides[0].hand.find("SP02")
 	g.act("play", idx2, 0)
-	check(int(g.sides[0].meter) == 0, "счётчик флопа остаётся0")
-	var has_f := false
-	for k in g.sides[0].hand:
-		if String(k).begins_with("F"):
-			has_f = true
-	check(not has_f, "F-карты не выдаются")
+	check(int(g.sides[0].meter) == 3, "флоп: три шага накоплены")
+	var idxl1: int = g.sides[0].hand.find("L01")
+	g.act("play", idxl1, 1)
+	var idxl2: int = g.sides[0].hand.find("L02")
+	g.act("play", idxl2, 2)
+	check(int(g.sides[0].meter) == 0, "флоп: после пяти шагов счётчик сброшен")
+	check("F03" in g.sides[0].hand, "флоп: F-карта выдана из очереди")
+	g.sides[0].energy = 30
+	var idxf: int = g.sides[0].hand.find("F03")
+	g.act("play", idxf, 0)
+	check(int(g.sides[0].meter) == 0, "флоп: F-карта не даёт деления")
+	check(not ("F03" in g.sides[0].hand), "флоп: F-карта сыграна")
 
 
 func _test_flup_enabled() -> void:

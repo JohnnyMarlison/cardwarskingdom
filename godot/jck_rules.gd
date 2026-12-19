@@ -17,7 +17,7 @@ const COUNTER_BUDGET := 1      # H25
 # Чат 19.12: «Флюп»-эффекты существ ВКЛЮЧЕНЫ («карта играет как написана»,
 # §14#1 — включение после билда): срабатывание — первая атака за ход.
 const FLUP_ENABLED := true     # «Флюп»-эффекты существ
-const FLOP_ENABLED := false    # флоп-метр и выдача F-карт
+const FLOP_ENABLED := true     # флоп-метр и выдача F-карт (аудит: включены)
 const SHIELD_SPAWN := ["S02", "C05"]
 const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
 const LAND_KEYS := ["L01", "L02", "L03", "L04"]
@@ -593,7 +593,9 @@ func _flup(att: Dictionary, tgt: Dictionary) -> void:
 					buff = u
 			_buff_atk(buff, 1)
 		"C02":
-			pass  # «рывок в пустую дорожку» — без линий, заглушка (§14#2)
+			# Рывок C02 — не флюп-на-атаку: не устает в ход призыва (RUSH,
+			# jck_rules:744; probe в balance_probe). Здесь корректный noop.
+			pass
 		"C03":
 			if int(tgt.hp) > 0 and tgt.shield:
 				tgt.shield = false

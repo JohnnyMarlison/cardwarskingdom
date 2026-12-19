@@ -288,16 +288,24 @@ def test_r01_book_pool_overrides_default():
     assert "SP03" not in b.sides[0].hand   # общий пул не выдан
 
 
-def test_flop_disabled_in_build():
-    """Чат 17.12: флоп-метр и F-карты отключены из билда (заглушка)."""
-    b = make(["C01", "SP06", "SP02"], [])
+def test_flop_enabled_in_build():
+    """Аудит заглушек: флоп включён — 5 разыгрываний дают F-карту, сама F не даёт деления (K36)."""
+    b = make(["C01", "SP06", "SP02", "L01", "L02"], [])
     b.sides[0].energy = 30
-    b.summon("C01")
-    assert b.sides[0].meter == 0        # шаг не накапливается
-    b.play_card(hand_i(b, "SP06"), target_uid=units(b, 0)[0].uid)
-    b.play_card(hand_i(b, "SP02"), target_uid=units(b, 0)[0].uid)
+    b.sides[0].flop = ["F03"]              # очередь на тест (цикл K34 не здесь)
+    own = b.summon("C01")                  # шаг 1
+    assert b.sides[0].meter == 1
+    b.play_card(hand_i(b, "SP06"), target_uid=own.uid)   # шаг 2
+    b.play_card(hand_i(b, "SP02"), target_uid=own.uid)   # шаг 3
+    assert b.sides[0].meter == 3
+    b.play_card(hand_i(b, "L01"), target_slot=1)         # шаг 4
+    b.play_card(hand_i(b, "L02"), target_slot=2)         # шаг 5 → F-карта
+    assert b.sides[0].meter == 0            # счётчик сброшен
+    assert "F03" in b.sides[0].hand         # выдана из очереди флопа
+    b.sides[0].energy = 30
+    b.play_card(hand_i(b, "F03"), target_uid=own.uid)    # F-карта шаг не добавляет
     assert b.sides[0].meter == 0
-    assert not any(k.startswith("F") for k in b.sides[0].hand)   # F-карты не выдаются
+    assert "F03" not in b.sides[0].hand
 
 
 def test_r06_land_owns_position():
