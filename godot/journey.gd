@@ -545,7 +545,8 @@ func ext_status(id: int) -> String:
 		return "Недостаточно золота"
 	if state.army.size() < 7:
 		return ""
-	if int(state.get("garrison", {}).get(state.home, [])).size() >= 7:
+	var gar: Array = state.get("garrison", {}).get(state.home, [])
+	if gar.size() >= 7:
 		return "Гарнизон заполнен"
 	return ""
 
