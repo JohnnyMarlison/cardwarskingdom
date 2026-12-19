@@ -474,9 +474,10 @@ func _test_poison_owner_end() -> void:
 	var tgt = row1(g)[0]
 	var hp: int = tgt.hp
 	g.act("attack", int(att.lane), int(tgt.lane))
-	check(int(tgt.poison) == 3 and int(tgt.hp) == hp - 4, "яд наложен, тикает не сразу")
+	# Броня1 I03 (чат 19.12): B01 атака4 ×99% → 3
+	check(int(tgt.poison) == 3 and int(tgt.hp) == hp - 3, "яд наложен, тикает не сразу")
 	g.act("end")
-	check(int(tgt.hp) == hp - 5 and int(tgt.poison) == 2, "O02 тик яда в конце хода наложившего")
+	check(int(tgt.hp) == hp - 4 and int(tgt.poison) == 2, "O02 тик яда в конце хода наложившего")
 
 	var g2 = battle(["I03"], ["B01"])
 	g2.sides[0].energy = 10
@@ -492,7 +493,8 @@ func _test_poison_owner_end() -> void:
 	g2.act("attack", int(foe.lane), int(me.lane))
 	check(int(me.poison) == 3, "яд от соперника наложен")
 	g2.act("end")  # конец хода наложившего (сторона1)
-	check(int(me.hp) == hp2 - 5 and int(me.poison) == 2, "O02 чужой яд тикает в конце чужого хода")
+	# −3 атака (Броня1 I03), −1 тик яда
+	check(int(me.hp) == hp2 - 4 and int(me.poison) == 2, "O02 чужой яд тикает в конце чужого хода")
 
 
 func _test_freeze() -> void:

@@ -1298,6 +1298,44 @@ func _world() -> void:
 			+ " • ПКМ — осмотр, тянуть — обзор   •   Колесо — масштаб   •   Таверна — герои вверху"
 		)
 	)
+	# Чат 19.12 (HoMM3): полоса управления внизу — свои замки слева,
+	# герои отряда справа; клик по замку открывает город (удалённое
+	# управление), клик по герою переключает его и центрирует карту.
+	var rail_y := 686
+	var cx := 16
+	for q in s.towns.size():
+		if not trip.owns(q):
+			continue
+		var chip := _btn(
+			"№%d %s" % [q + 1, _realm_short(trip.faction(q))],
+			cx,
+			rail_y,
+			118,
+			_town.bind(q),
+			q == castle
+		)
+		chip.size.y = 26
+		chip.add_theme_font_size_override("font_size", 13)
+		cx += 124
+	var hx := 1264
+	for h in s.party.keys():
+		var hero_id := int(h)
+		hx -= 130
+		var hchip := _btn(
+			db.heroes[hero_id],
+			hx,
+			rail_y,
+			124,
+			_travel.bind(trip.select.bind(hero_id)),
+			hero_id == s.hero
+		)
+		hchip.size.y = 26
+		hchip.add_theme_font_size_override("font_size", 13)
+
+
+func _realm_short(f: int) -> String:
+	# Короткие имена фракций для чипов полосы (REALMS — полные).
+	return ["Кукуруза", "Сласти", "Трясина", "Пустошь"][f]
 
 
 func _town_action(action: Callable) -> void:
@@ -1424,15 +1462,31 @@ func _recruit(j: int) -> void:
 	var q := castle
 	var f := trip.faction(q)
 	reset("Палата найма", _town.bind(q))
+	# Чат 19.12 (HoMM3): тематическое окно фракции — цвет, имя жилища,
+	# статус постройки и недельный рост как в HoMM3.
+	_label(trip.REALMS[f] + " • жилища и найм", 42, 96, 760, 17, Color(Town.LIGHT[f]))
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
+	var homes: Array = Town.HOMES[f]
+	var built_n: int = 2 + int(trip.state.levels[q])
 	for i in 5:
 		var k: String = trip.ARMY[f][i]
 		var c: Dictionary = content.cards[k]
 		var x := 29 + i * 246
+		var built: bool = i < built_n
 		_box(x, 134, 232, 408, Color("593042" if i == j else "282137"))
-		_label(c.name, x + 12, 151, 215, 18, GOLD)
-		_icon(Art.card_face(k, c), x + 27, 191, 179)
+		# Верхняя полоса — имя жилища; не построено — приглушено.
+		_box(x, 134, 232, 30, Color(Town.TILE[f]) if built else Color("2e2a33"))
+		_label(
+			homes[i],
+			x + 12,
+			137,
+			212,
+			16,
+			Color.WHITE if built else Color("8a8494")
+		)
+		_label(c.name, x + 12, 170, 215, 18, GOLD)
+		_icon(Art.card_face(k, c), x + 27, 207, 163)
 		_label(
 			"HP %d   АТК %d   Магия %d" % [c.hp, c.atk, Rules.magic_for(k, c)], x + 13, 379, 211, 15
 		)
@@ -1447,6 +1501,17 @@ func _recruit(j: int) -> void:
 			shown = "Доступен • запас %d" % int(trip.state.get("reserve", {}).get(k, 0))
 		_label(shown, x + 12, 410, 211, 13, MINT).autowrap_mode = (
 			TextServer.AUTOWRAP_WORD_SMART
+		)
+		# HoMM3: недельный рост жилища (понедельник) виден всегда.
+		_label(
+			"Жилище построено • рост в понедельник"
+			if built
+			else "Жилище не построено",
+			x + 12,
+			440,
+			211,
+			12,
+			MINT if built else Color("8a8494")
 		)
 	_label(
 		"Найм в отряд" if trip.town() == q and trip.state.army.size() < 7 else "Найм в гарнизон",
@@ -1469,25 +1534,35 @@ func _council() -> void:
 		var economy := row == 1
 		var tier: int = trip.district(q) if economy else s.levels[q]
 		var y := 138 + row * 251
+		# Чат 19.12 (HoMM3): замок показывает ВСЕ пять жилищ отдельными
+		# зданиями (стартовые два построены всегда); здания по цепочке тиров.
+		var cols := 3 if economy else 5
+		var bw := 365 if economy else 232
+		var gap := 403 if economy else 240
 		_label("Хозяйство" if economy else "Жилища", 48, y - 38, 360, 21, GOLD)
-		for i in 3:
-			var x := 47 + 403 * i
+		for i in cols:
+			var x := 47 + gap * i
+			var limit: int = tier if economy else tier + 2
+			var built: bool = i < limit
+			var is_next: bool = i == limit
 			var title: String = (
-				["Ратуша", "Гильдия купцов", "Казначейство"][i] if economy else homes[i + 2]
+				["Ратуша", "Гильдия купцов", "Казначейство"][i] if economy else homes[i]
 			)
-			_box(x, y, 365, 190, Color("243e39" if i < tier else "46283b"))
-			_label("%d. " % (i + 1) + title, x + 16, y + 9, 335, 21, GOLD)
-			var key: String = trip.ARMY[trip.faction(q)][i + 2]
+			_box(x, y, bw, 190, Color("243e39" if built else "46283b"))
+			_label("%d. " % (i + 1) + title, x + 16, y + 9, bw - 30, 21, GOLD)
+			var key: String = trip.ARMY[trip.faction(q)][i] if not economy else ""
 			var effect: String = (
 				"Доход: %d золота/день" % [250, 400, 650][i]
 				if economy
 				else Rules.Book.NAMES.get(key, Rules.Book.FRONTIER.get(key, ""))
 			)
-			_label(effect, x + 16, y + 46, 334, 17, MINT)
-			var price: Array = trip.price(q, economy) if tier == i else []
-			var reason := "Построено" if i < tier else "Нужен предыдущий уровень"
+			_label(effect, x + 16, y + 46, bw - 31, 17, MINT)
+			var price: Array = trip.price(q, economy) if is_next else []
+			var reason := "Построено" if built else "Нужен предыдущий уровень"
+			if built and not economy and i < 2:
+				reason = "Построено • стартовое"
 			var ready := false
-			if tier == i:
+			if is_next:
 				reason = "%d золота • %d дерева • %d руды" % price
 				if price[0] == 100:
 					reason += " + 1 редк."
@@ -1498,10 +1573,17 @@ func _council() -> void:
 				if s.built.get(q, 0) == s.day:
 					ready = false
 					reason = "Следующая стройка завтра"
-			_label(reason, x + 16, y + 82, 335, 16)
+			_label(reason, x + 16, y + 82, bw - 30, 16)
 			var act := _town_action.bind(trip.build.bind(q, economy))
-			_btn("Построить" if ready else "—", x + 15, y + 124, 335, act, ready).disabled = not ready
-			if i < 2:
+			var btn_label := "Построить" if ready else "—"
+			var on := ready
+			if built and not economy:
+				# HoMM3: клик по построенному жилищу открывает найм существа.
+				act = _recruit.bind(i)
+				btn_label = "Нанять"
+				on = true
+			_btn(btn_label, x + 15, y + 124, bw - 30, act, on).disabled = not on
+			if economy and i < 2:
 				_label("→", x + 371, y + 75, 32, 23, GOLD)
 	_label("Одна постройка в день на замок. Первые два жилища доступны сразу.", 48, 603, 1140, 17)
 	_wallet()
