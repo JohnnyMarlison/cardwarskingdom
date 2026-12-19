@@ -13,3 +13,8 @@ card-wars-*-answers-*.json
 
 # Артефакт sculpt-джоба (сгенерируется в CI)
 Harvest.blend
+
+# Локальные артефакты сессий (не коммитить)
+.local/
+/JebusCardKingdom-*.zip
+/ОТЧЁТ*.md
