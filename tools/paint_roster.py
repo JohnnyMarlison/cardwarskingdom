@@ -4,7 +4,6 @@ import json
 from math import sin, cos
 import numpy as np
 from PIL import Image, ImageFilter
-from companions import KEYS
 from harvest import ROOT
 
 
@@ -98,5 +97,13 @@ def render(key):
 
 
 if __name__ == "__main__":
-    for k in ("C06",) + KEYS:
+    # Чат 19.12: иконки всех существ hp-списка (страницы бестиария), а не
+    # только скульптур KEYS — C05 и нейтральные N01–03 рисуются так же,
+    # как и меши blender_creatures (ключи из duel.json).
+    cards = json.loads((ROOT / "godot" / "duel.json").read_text(encoding="utf-8"))["cards"]
+    for k in sorted(
+        key
+        for key, card in cards.items()
+        if isinstance(card, dict) and int(card.get("hp", 0)) > 0
+    ):
         render(k)

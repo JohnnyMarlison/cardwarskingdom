@@ -22,9 +22,16 @@ static func load_parts(key: String, detail: int) -> Dictionary:
 			colors.append(Color(hue))
 		for face in part[1]:
 			# Blender's outward winding is opposite to Godot's clockwise front faces.
+			# Чат 19.12: LOD1 — квады subsurf; одна фаза (0,2,1) отбрасывала
+			# вторую половину каждой грани — модель рвалась «пунктиром/спиралью»
+			# в окне осмотра и в бою. Квад (a,b,c,d) = (a,c,b) + (a,d,c).
 			indices.append(int(face[0]))
 			indices.append(int(face[2]))
 			indices.append(int(face[1]))
+			if face.size() > 3:
+				indices.append(int(face[0]))
+				indices.append(int(face[3]))
+				indices.append(int(face[2]))
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = points

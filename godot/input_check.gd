@@ -1,6 +1,8 @@
 # gdlint: disable=max-returns
 extends RefCounted
 const Atlas = preload("res://atlas.gd")
+const Rank = preload("res://rank.gd")
+const Lot = preload("res://lot.gd")
 
 var fail_tag := ""
 
@@ -40,6 +42,59 @@ func snapshot(scene, title: String) -> void:
 	var img: Image = scene.get_viewport().get_texture().get_image()
 	if img.save_png("res://" + title + ".png") != OK:
 		push_error("Could not capture " + title)
+
+
+## Чат 19.12: настоящий перетаскивание мышью (press → motion → release) —
+## Godot начинает drag&drop Control по motion при зажатой кнопке.
+func drag(scene, frm: Vector2, to: Vector2) -> void:
+	var viewport: Viewport = scene.get_viewport()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = frm
+	press.global_position = frm
+	viewport.push_input(press, true)
+	await scene.get_tree().process_frame
+	for i in 5:
+		var motion := InputEventMouseMotion.new()
+		motion.position = frm.lerp(to, float(i + 1) / 5.0)
+		motion.global_position = motion.position
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		viewport.push_input(motion, true)
+		await scene.get_tree().process_frame
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = to
+	release.global_position = to
+	viewport.push_input(release, true)
+	await scene.get_tree().process_frame
+	await scene.get_tree().process_frame
+
+
+## Кнопка экрана хаба по точному тексту (или префиксу, prefix = true).
+func find_button(scene, text: String, prefix := false) -> Button:
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.visible and String(node.text) == text:
+			return node
+		if prefix and node is Button and node.visible and String(node.text).begins_with(text):
+			return node
+	return null
+
+
+## Заголовок/подпись экрана — заголовки окон это Label, а не Button.
+func find_label(scene, text: String) -> Label:
+	for node in scene.hub.screen.get_children():
+		if node is Label and node.visible and String(node.text) == text:
+			return node
+	return null
+
+
+func centroid(poly: PackedVector2Array) -> Vector2:
+	var acc := Vector2.ZERO
+	for p in poly:
+		acc += p
+	return acc / float(poly.size())
 
 
 func run(scene) -> bool:
@@ -511,4 +566,283 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + done_btn.get_global_rect().get_center())
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
+	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
+	# гарнизон ↔ отряд как у игрока — настоящий drag мышью и обратно клик
+	# по слоту; боец обязан переехать в обе стороны.
+	var t33 = scene.hub.trip
+	var s33: Dictionary = t33.state
+	var home33: int = int(s33.get("home", 0))
+	if s33.has("towns") and home33 in range(s33.towns.size()):
+		s33.pos = s33.towns[home33]  # герой дома — экран локальный
+	if not s33.has("garrison") or s33.garrison is not Dictionary:
+		s33.garrison = {}
+	if not s33.garrison.has(home33):
+		s33.garrison[home33] = []
+	var gar33: Array = s33.garrison[home33]
+	if "C01" in s33.army:
+		s33.army.erase("C01")
+	if "C01" not in gar33:
+		gar33.append("C01")
+	scene.hub._town(home33)
+	await scene.get_tree().process_frame
+	var off: Vector2 = scene.panel.offset
+	var g_slot: Button = null
+	var s_slot: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.get_script() == Rank:
+			if node.row == 0 and node.key == "C01":
+				g_slot = node
+			if node.row == 1 and node.key.is_empty() and s_slot == null:
+				s_slot = node
+	if g_slot == null or s_slot == null:
+		print(
+			(
+				"DIAG T33 slots g=%s s=%s army=%s garrison=%s town=%s castle=%s"
+				% [
+					g_slot != null,
+					s_slot != null,
+					s33.army,
+					s33.garrison,
+					t33.town(),
+					scene.hub.castle,
+				]
+			)
+		)
+		return fail("T33-slots")
+	if g_slot.disabled:
+		print("DIAG T33 disabled (remote) town=%s castle=%s" % [t33.town(), scene.hub.castle])
+		return fail("T33-disabled")
+	await drag(
+		scene, off + g_slot.get_global_rect().get_center(), off + s_slot.get_global_rect().get_center()
+	)
+	await scene.get_tree().process_frame
+	if "C01" not in s33.army or "C01" in s33.garrison.get(home33, []):
+		print("DIAG T33 drag army=%s garrison=%s" % [s33.army, s33.garrison])
+		return fail("T33-drag")
+	# обратно — кликом по слоту отряда (строка 1 → в гарнизон)
+	var s_back: Button = null
+	var g_back: Button = null
+	for node in scene.hub.screen.get_children():
+		if node is Button and node.get_script() == Rank:
+			if node.row == 1 and node.key == "C01":
+				s_back = node
+			if node.row == 0 and node.key.is_empty() and g_back == null:
+				g_back = node
+	if s_back == null or g_back == null:
+		print("DIAG T33 back slots s=%s g=%s" % [s_back != null, g_back != null])
+		return fail("T33-back-slots")
+	await gesture(scene, off + s_back.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if "C01" in s33.army or "C01" not in s33.garrison.get(home33, []):
+		print("DIAG T33 click army=%s garrison=%s" % [s33.army, s33.garrison])
+		return fail("T33-click")
+	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
+	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
+	# и обход всех пяти страниц бестиария с осмотром существа.
+	for ck in ["C05", "N01", "N02", "N03", "S02", "I01", "B01"]:
+		if preload("res://paintings.gd").find("unit_" + ck) == null:
+			print("DIAG T34 icon unit_%s missing" % ck)
+			return fail("T34-icon")
+	var src34: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://fighterS021.art")
+	)
+	var expect34 := 0
+	for joint34 in src34:
+		for face34 in src34[joint34][1]:
+			expect34 += 2 if face34.size() > 3 else 1
+	var meshes34: Dictionary = preload("res://harvest.gd").load_parts("S02", 1)
+	var tris34 := 0
+	for joint34 in meshes34:
+		var arr34: Array = meshes34[joint34].surface_get_arrays(0)
+		tris34 += int(arr34[Mesh.ARRAY_INDEX].size() / 3)
+	if tris34 != expect34:
+		print("DIAG T34 tris=%s expect=%s (квады LOD1 рвались в полтри)" % [tris34, expect34])
+		return fail("T34-mesh")
+	var page_names: Array = scene.hub.BESTIARY
+	for page34 in page_names.size():
+		var pname: String = String(page_names[page34][0])
+		for first_last in 2:
+			scene.hub._bestiary(page34)
+			await scene.get_tree().process_frame
+			var picks: Array = []
+			for node in scene.hub.screen.get_children():
+				if node is Button and node.visible and node.size == Vector2(190, 240):
+					picks.append(node)
+			if picks.is_empty():
+				print("DIAG T34 page=%s picks=0" % pname)
+				return fail("T34-picks")
+			var pick: Button = picks[0] if first_last == 0 else picks[picks.size() - 1]
+			await gesture(scene, off + pick.get_global_rect().get_center())
+			await scene.get_tree().process_frame
+			if find_button(scene, pname) != null:
+				print("DIAG T34 page=%s после клика осталась страница (осмотр не открылся)" % pname)
+				return fail("T34-examine")
+			var back34 := find_button(scene, "‹ Назад")
+			if back34 == null:
+				return fail("T34-back-missing")
+			await gesture(scene, off + back34.get_global_rect().get_center())
+			await scene.get_tree().process_frame
+			if find_button(scene, pname) == null:
+				return fail("T34-back")
+	# T35 (чат 19.12): город — кнопки правой колонки, хуллы панорамы,
+	# рынок и таверна: каждый триггер должен сработать и вернуть назад.
+	var t35 = scene.hub.trip
+	var s35: Dictionary = t35.state
+	var home35: int = int(s35.get("home", 0))
+	if s35.has("towns") and home35 in range(s35.towns.size()):
+		s35.pos = s35.towns[home35]
+	scene.hub._town(home35)
+	await scene.get_tree().process_frame
+	# кнопка → уникальный заголовок окна → «‹ Назад» → снова город
+	for pair35 in [
+		["Зал строительства", "Жилища"],
+		["Форт • сводка", "Жилища замка • отстройка и найм"],
+		["Найм • жилище I", "Найм в отряд"],
+	]:
+		var b35 := find_button(scene, String(pair35[0]))
+		if b35 == null:
+			print("DIAG T35 кнопка %s не найдена" % pair35[0])
+			return fail("T35-btn")
+		await gesture(scene, off + b35.get_global_rect().get_center())
+		await scene.get_tree().process_frame
+		var opened35: bool = find_label(scene, String(pair35[1])) != null
+		if not opened35 and pair35[1] == "Найм в отряд":
+			# окно найма подпись меняется: «Найм в отряд» / «Найм в гарнизон»
+			opened35 = find_label(scene, "Найм в гарнизон") != null
+		if not opened35:
+			print("DIAG T35 после «%s» нет заголовка «%s»" % [pair35[0], pair35[1]])
+			return fail("T35-open")
+		var back35 := find_button(scene, "‹ Назад")
+		if back35 == null:
+			return fail("T35-back-missing")
+		await gesture(scene, off + back35.get_global_rect().get_center())
+		await scene.get_tree().process_frame
+		if find_label(scene, "Таверна • 2500 золота") == null:
+			return fail("T35-back")
+	# хуллы панорамы: хит-зоны замка и жилища (клик по проекции здания)
+	var view35: SubViewportContainer = null
+	for node in scene.hub.screen.get_children():
+		if node is SubViewportContainer:
+			view35 = node
+	if view35 == null or view35.get_child_count() == 0:
+		return fail("T35-view")
+	var town35 = view35.get_child(0)
+	if town35.hulls.size() < 6:
+		print("DIAG T35 hulls=%s" % town35.hulls.size())
+		return fail("T35-hulls")
+	await gesture(scene, off + view35.position + centroid(town35.hulls[0]))
+	await scene.get_tree().process_frame
+	if find_label(scene, "Жилища замка • отстройка и найм") == null:
+		return fail("T35-keep-lot")
+	var back35b := find_button(scene, "‹ Назад")
+	await gesture(scene, off + back35b.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	var lot35: Control = null
+	for node in scene.hub.screen.get_children():
+		if node is Control and node.get_script() == Lot:
+			if String(node.tooltip_text).begins_with(String(town35.HOMES[town35.realm][0])):
+				lot35 = node
+	if lot35 == null:
+		print("DIAG T35 lot жилища не найден (tooltip0)")
+		return fail("T35-home-lot-missing")
+	await gesture(scene, off + view35.position + centroid(lot35.hull))
+	await scene.get_tree().process_frame
+	if (
+		find_label(scene, "Найм в отряд") == null
+		and find_label(scene, "Найм в гарнизон") == null
+	):
+		return fail("T35-home-lot")
+	var back35c := find_button(scene, "‹ Назад")
+	await gesture(scene, off + back35c.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_label(scene, "Таверна • 2500 золота") == null:
+		return fail("T35-home-lot-back")
+	# рынок: построить → триггер сработал
+	var m35 := find_button(scene, "Построить • 500з 3д 3р")
+	if m35 != null and not m35.disabled:
+		var wood35: int = int(s35.get("wood", 0))
+		await gesture(scene, off + m35.get_global_rect().get_center())
+		await scene.get_tree().process_frame
+		if not t35.market_built() or int(s35.get("wood", 0)) >= wood35:
+			print(
+				(
+					"DIAG T35 market built=%s wood %s→%s"
+					% [t35.market_built(), wood35, int(s35.get("wood", 0))]
+				)
+			)
+			return fail("T35-market")
+	# таверна: смена героя (первый нажатый доступный)
+	for h35 in 3:
+		var hb := find_button(scene, String(scene.hub.db.heroes[h35]))
+		if hb != null and not hb.disabled:
+			var before35: int = int(s35.get("hero", -1))
+			await gesture(scene, off + hb.get_global_rect().get_center())
+			await scene.get_tree().process_frame
+			if int(s35.get("hero", -1)) == before35:
+				print("DIAG T35 таверна hero=%s клик %s" % [before35, h35])
+				return fail("T35-tavern")
+			break
+	# «На карту» → экран мира «Четыре дороги»
+	var map35 := find_button(scene, "На карту")
+	if map35 == null:
+		return fail("T35-map")
+	await gesture(scene, off + map35.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_button(scene, "Воины фракций") == null:
+		return fail("T35-map-world")
+	# T36 (чат 19.12): главное меню — ИИ обходит безопасные пункты; Тренировка,
+	# Новая игра и Выход проверяются визуальным смоуком (разрушительные).
+	scene.hub.home()
+	await scene.get_tree().process_frame
+	var b36 := find_button(scene, "Продолжить")
+	if b36 == null:
+		return fail("T36-resume-missing")
+	await gesture(scene, off + b36.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_button(scene, "Воины фракций") == null:
+		return fail("T36-resume")
+	scene.hub.home()
+	await scene.get_tree().process_frame
+	b36 = find_button(scene, "Бестиарий")
+	if b36 == null:
+		return fail("T36-bestiary-missing")
+	await gesture(scene, off + b36.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_button(scene, String(scene.hub.BESTIARY[0][0])) == null:
+		return fail("T36-bestiary")
+	var back36 := find_button(scene, "‹ Назад")
+	await gesture(scene, off + back36.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_button(scene, "Бестиарий") == null:
+		return fail("T36-menu-back")
+	# настройки: открыть, щёлкнуть тумблер звука и вернуть как было
+	b36 = find_button(scene, "Настройки и правила")
+	if b36 == null:
+		return fail("T36-options-missing")
+	await gesture(scene, off + b36.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	var snd := find_button(scene, "Звук:", true)
+	if snd == null:
+		return fail("T36-sound-missing")
+	var snd0 := String(snd.text)
+	await gesture(scene, off + snd.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	var snd2 := find_button(scene, "Звук:", true)
+	if snd2 == null or String(snd2.text) == snd0:
+		print("DIAG T36 sound %s → %s" % [snd0, snd2.text if snd2 else "null"])
+		return fail("T36-sound")
+	await gesture(scene, off + snd2.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	var snd3 := find_button(scene, "Звук:", true)
+	if snd3 == null or String(snd3.text) != snd0:
+		return fail("T36-sound-restore")
+	back36 = find_button(scene, "‹ Назад")
+	if back36 == null:
+		return fail("T36-options-back-missing")
+	await gesture(scene, off + back36.get_global_rect().get_center())
+	await scene.get_tree().process_frame
+	if find_button(scene, "Бестиарий") == null:
+		return fail("T36-options-back")
+	scene.hub.home()
+	await scene.get_tree().process_frame
 	return true

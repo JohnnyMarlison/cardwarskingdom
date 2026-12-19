@@ -873,8 +873,16 @@ func roads(db: Dictionary) -> bool:
 		return false
 	if t2.ext_status(h18).findn("Нет запаса") < 0:
 		return false
-	# армия полна → боец идёт в гарнизон домашнего замка
-	hx.army = (t2.ARMY[0] + t2.ARMY[1]).slice(0, 7)
+	# армия полна → боец идёт в гарнизон домашнего замка. Чат 19.12:
+	# состав отряда без самого нанимаемого eu18 — иначе наём клал бы его
+	# и в отряд, и в гарнизон (перенос после этого молча не работал).
+	var fill18: Array = []
+	for k18b in t2.ARMY[0] + t2.ARMY[1] + t2.ARMY[2] + t2.ARMY[3]:
+		if k18b != eu18:
+			fill18.append(k18b)
+		if fill18.size() == 7:
+			break
+	hx.army = fill18
 	hx.gold = 150
 	var np18: Dictionary = {}
 	np18[eu18] = 1

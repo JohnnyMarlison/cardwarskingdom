@@ -1629,15 +1629,27 @@ func _wallet() -> void:
 	screen.add_child(icons)
 
 
-func _transfer(key: String) -> void:
+func _transfer(row: int, key: String) -> void:
 	if trip.town() == castle:
-		_town_action(trip.station.bind(key))
+		# Чат 19.12: направление переноса = строка-источник (0 — из
+		# гарнизона в отряд); смотреть сюда при «не работает перетаскивание».
+		_town_action(trip.station.bind(key, row))
+	else:
+		print("DIAG town transfer gate town=%s castle=%s key=%s" % [trip.town(), castle, key])
 
 
 func _ranks(q: int, content: Dictionary, local: bool) -> void:
 	for row in 2:
 		var y := 500 + row * 73
 		var army: Array = trip.state.army if row else trip.state.get("garrison", {}).get(q, [])
+		if not row:
+			# Чат 19.12: старые сохранения могли оставить бойца и в отряде,
+			# и в гарнизоне — дубль не показываем (перенос его чинит).
+			var shown: Array = []
+			for k in army:
+				if k not in trip.state.army and k not in shown:
+					shown.append(k)
+			army = shown
 		_label("Отряд" if row else "Гарнизон", 134, y + 17, 118, 18, GOLD)
 		for i in 5:
 			var x := 252 + i * 125
@@ -1656,7 +1668,7 @@ func _ranks(q: int, content: Dictionary, local: bool) -> void:
 				slot.key = k
 				slot.texture_normal = Art.card_face(k, content.cards[k])
 				slot.tooltip_text = content.cards[k].name
-				slot.pressed.connect(_transfer.bind(k))
+				slot.pressed.connect(_transfer.bind(row, k))
 
 
 func _recruit(j: int) -> void:

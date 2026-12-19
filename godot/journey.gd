@@ -511,7 +511,10 @@ func recruit_status(q: int, i: int) -> String:
 	var reserve: Array = state.get("garrison", {}).get(q, [])
 	if k in reserve:
 		return "В гарнизоне"
-	if q == town() and k in state.army:
+	# Чат 19.12: вне зависимости от того, где стоит герой, боец отряда не
+	# покупается второй раз — иначе наём в удалённый гарнизон клал бойца
+	# в оба списка сразу (перенос после этого молча не работал).
+	if k in state.army:
 		return "В отряде"
 	if int(state.get("reserve", {}).get(k, 0)) <= 0:
 		return "Нет запаса — пополнение в понедельник"
@@ -561,6 +564,11 @@ func ext_status(id: int) -> String:
 	var k := ext_unit()
 	if int(state.get("ext_reserve", {}).get(id, {}).get(k, 0)) <= 0:
 		return "Нет запаса — пополнение в понедельник"
+	# Чат 19.12: боец уже в отряде — не покупаем второй раз (иначе наём при
+	# полном отряде класть его и в гарнизон, и в отряд сразу). После запаса:
+	# «нет запаса» важнее для чатов/проверок.
+	if k in state.army:
+		return "В отряде"
 	if state.gold < 150:
 		return "Недостаточно золота"
 	if state.army.size() < 7:
@@ -780,20 +788,28 @@ func arrive(id: int) -> void:
 			note = "Лагерь наёмников: Атака +1."
 		17:
 			# MQ06 (чат 18.12): охрана побеждена — два бойца фракции зоны
-			# (слот3) в отряд, иначе в гарнизон домашнего замка.
+			# (слот3) в отряд, иначе в гарнизон домашнего замка. Чат 19.12:
+			# боец не должен попасть в отряд И гарнизон сразу (иначе перенос
+			# молча не работает) и не дублируется в гарнизоне.
 			var got := 0
+			var bank: String = ARMY[zone(id)][3]
+			var home_gq: int = int(state.get("home", -1))
+			var home_gar: Array = (
+				state.get("garrison", {}).get(home_gq, []) if home_gq >= 0 else []
+			)
 			for slot in 2:
-				if state.army.size() < 7:
-					state.army.append(ARMY[zone(id)][3])
+				if state.army.size() < 7 and bank not in home_gar:
+					state.army.append(bank)
 					got += 1
-				elif int(state.get("home", -1)) >= 0:
+				elif home_gq >= 0:
 					if not state.has("garrison"):
 						state.garrison = {}
-					var gq: int = int(state.home)
+					var gq: int = home_gq
 					if not state.garrison.has(gq):
 						state.garrison[gq] = []
-					if state.garrison[gq].size() < 7:
-						state.garrison[gq].append(ARMY[zone(id)][3])
+					var gar: Array = state.garrison[gq]
+					if gar.size() < 7 and bank not in state.army and bank not in gar:
+						gar.append(bank)
 						got += 1
 			if got > 0:
 				note = "Банк существ: +%d бойца." % got
@@ -999,7 +1015,12 @@ func trade(resource: String) -> void:
 	save()
 
 
-func station(key: String) -> void:
+func station(key: String, source_row := -1) -> void:
+	# Чат 19.12: source_row — строка-источник перетаскивания (0 — из
+	# гарнизона в отряд, 1 — обратно); -1 — старое поведение по спискам
+	# (проверки и вызовы кодом). Раньше боец, числящийся в ОБОИХ списках
+	# (банк MQ06, наём при полном отряде), молча не переносился — и
+	# перетаскивание выглядело «сломанным».
 	var q := town()
 	if q < 0:
 		return
@@ -1008,10 +1029,23 @@ func station(key: String) -> void:
 	if not state.garrison.has(q):
 		state.garrison[q] = []
 	var reserve: Array = state.garrison[q]
-	if key in state.army and key not in reserve and reserve.size() < 7:
-		state.army.erase(key)
-		reserve.append(key)
-	elif key in reserve and key not in state.army and state.army.size() < 7:
+	if key not in state.army and key not in reserve:
+		return
+	var to_squad: bool = key in reserve and key not in state.army
+	if source_row == 0:
+		to_squad = true
+	elif source_row == 1:
+		to_squad = false
+	if to_squad:
+		if state.army.size() >= 7 and key not in state.army:
+			return
 		reserve.erase(key)
-		state.army.append(key)
+		if key not in state.army:
+			state.army.append(key)
+	else:
+		if reserve.size() >= 7 and key not in reserve:
+			return
+		state.army.erase(key)
+		if key not in reserve:
+			reserve.append(key)
 	save()
