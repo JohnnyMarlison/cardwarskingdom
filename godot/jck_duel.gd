@@ -497,23 +497,29 @@ func refresh_hand() -> void:
 	if dealing:
 		# Постановка за столом (60–61): карта первой сдачи приезжает из
 		# колоды — снизу, с доводкой поворота и проявлением, каскадом.
+		# Резервный фан (верхняя стопка, лок. y < -100) не двигаем: T10
+		# кликает по верхней карте резерва в первые кадры — сдвиг сломал
+		# бы промахом цепочку select_card → hub.preview.
 		dealing = false
 		var step := 0
 		for node in hand.get_children():
 			var card := node as Control
 			var final_pos: Vector2 = card.position
 			var final_rot: float = card.rotation
-			card.position = final_pos + Vector2(0, 110)
-			card.rotation = 0.0
+			var slide: bool = final_pos.y > -100.0
+			var lag: float = 0.06 * step
+			if slide:
+				card.position = final_pos + Vector2(0, 110)
+				card.rotation = 0.0
 			card.modulate.a = 0.0
 			var tw := card.create_tween().set_parallel(true)
-			var lag: float = 0.06 * step
-			tw.tween_property(card, "position", final_pos, 0.34).set_trans(
-				Tween.TRANS_CUBIC
-			).set_ease(Tween.EASE_OUT).set_delay(lag)
-			tw.tween_property(card, "rotation", final_rot, 0.34).set_trans(
-				Tween.TRANS_SINE
-			).set_ease(Tween.EASE_OUT).set_delay(lag)
+			if slide:
+				tw.tween_property(card, "position", final_pos, 0.34).set_trans(
+					Tween.TRANS_CUBIC
+				).set_ease(Tween.EASE_OUT).set_delay(lag)
+				tw.tween_property(card, "rotation", final_rot, 0.34).set_trans(
+					Tween.TRANS_SINE
+				).set_ease(Tween.EASE_OUT).set_delay(lag)
 			tw.tween_property(card, "modulate:a", 1.0, 0.24).set_delay(lag)
 			step += 1
 

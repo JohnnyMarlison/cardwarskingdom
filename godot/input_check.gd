@@ -207,35 +207,9 @@ func run(scene) -> bool:
 		scene.border.grow(scene, biome)
 		await snapshot(scene, "realm%d" % biome)
 	scene.border.grow(scene, 0)
-	# DIAG T10: что реально под курсором (60,100) и состояние до/после.
-	var hits := PackedStringArray()
-	for c in scene.panel.get_children():
-		if c is Control and (c as Control).is_visible_in_tree():
-			var r: Rect2 = (c as Control).get_global_rect()
-			if r.has_point(Vector2(60, 100)):
-				hits.append("%s %s" % [c.get_class(), r])
-	var hand_n: int = scene.hand.get_child_count()
-	var hand0 := Rect2()
-	if hand_n > 0 and scene.hand.get_child(0) is Control:
-		hand0 = (scene.hand.get_child(0) as Control).get_global_rect()
-	print(
-		"DIAG T10 off=%s hub=%s active=%s locked=%s hits=%s hand_n=%d hand0=%s"
-		% [
-			scene.panel.offset, scene.hub.visible, scene.game.active,
-			scene.locked(), hits, hand_n, hand0,
-		]
-	)
-	var hub0: bool = scene.hub.visible
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
-	print("DIAG T10 after hub=%s" % scene.hub.visible)
 	if not scene.hub.visible:
-		return fail(
-			"T10 off=%s hub0=%s act=%s lock=%s hits=%s hand0=%s inhand=%s"
-			% [
-				scene.panel.offset, hub0, scene.game.active, scene.locked(), hits, hand0,
-				hand0.has_point(Vector2(60, 100)),
-			]
-		)
+		return fail("T10")
 	await snapshot(scene, "preview")
 	await gesture(scene, scene.panel.offset + Vector2(650, 605))
 	if scene.hub.visible:
