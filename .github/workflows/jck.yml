@@ -37,3 +37,5 @@ jobs:
             echo "::error title=JCK-DUEL::$(head -c 3500 jckduel.log | tr '\n' ' | ')"
             exit 1
           fi
+      - name: Python AI sandbox (reference engine)
+        run: python tools/ai_sandbox.py --matches 5 --seed 7

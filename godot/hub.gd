@@ -62,7 +62,6 @@ var message: Label
 var village := preload("res://village.gd").new()
 var screen := Control.new()
 var settings := ConfigFile.new()
-var file := FileDialog.new()
 var order := 0
 var filter := 0
 var castle := -1
@@ -86,11 +85,6 @@ func setup(profile: Save) -> void:
 	village.build(get_parent())
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(file)
-	file.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	file.access = FileDialog.ACCESS_FILESYSTEM
-	file.filters = PackedStringArray(["*.json ; Профиль версии 2"])
-	file.file_selected.connect(_import_file)
 	if settings.load("user://options.cfg") == OK:
 		music = settings.get_value("game", "music", true) == true
 		fast = settings.get_value("game", "fast", false) == true
@@ -196,7 +190,12 @@ func home() -> void:
 		["Настройки и правила", options, true],
 		["Выход из игры", _quit_game, true],
 	]
-	var y := 227
+	# Чат 19.12: «Песочница» — только с флагом --sandbox-ui, чтобы основной
+	# список меню оставался точным (шесть пунктов владельца).
+	var sandbox_row := "sandbox-ui" in OS.get_cmdline_user_args()
+	if sandbox_row:
+		rows.insert(3, ["Песочница • ИИ против ИИ", _sandbox, true])
+	var y := 217 if sandbox_row else 227
 	for row in rows:
 		if not row[2]:
 			continue
@@ -260,26 +259,6 @@ func _change(index: int) -> void:
 	options()
 	if settings.save("user://options.cfg") != OK:
 		message.text = "Не удалось сохранить параметры"
-
-
-func _confirm_import() -> void:
-	reset("Копирование профиля", home)
-	_label(
-		"Копия save.json v2 заменит текущий профиль Godot. Оригинал останется без изменений.",
-		75,
-		248,
-		1130,
-		20
-	)
-	_btn("Выбрать файл…", 425, 350, 420, file.popup_centered_ratio, true)
-
-
-func _import_file(path: String) -> void:
-	if not model.load_copy(path):
-		message.text = "Файл не подходит. Нужен профиль Alpha v2 с допустимой колодой."
-		return
-	model.save()
-	campaign()
 
 
 func heroes() -> void:
@@ -370,6 +349,12 @@ func begin(i: int, practice: bool) -> void:
 	print("DIAG HUB_BEGIN %d practice=%s" % [i, practice])
 	hide()
 	launch.emit(i, practice)
+
+
+func _sandbox() -> void:
+	# Чат 19.12: запуск песочницы ИИ-против-ИИ (глава -3 в start_match).
+	hide()
+	launch.emit(-3, false)
 
 
 func _purchase_pack() -> void:

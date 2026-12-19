@@ -23,6 +23,13 @@ var orbit_base := Vector2.ZERO
 var orbiting := false
 var rotated := false
 var showcase := false
+# Песочница (чат 19.12): оба ИИ играют сами, скорость/шаг/лог — на панели.
+var sandbox := false
+var sandbox_seed := 0
+var sandbox_speed := 1
+var sandbox_done := false
+var sandbox_log: Array = []
+var sandbox_hud: Label
 var path_arrow := preload("res://aim_path.gd").new()
 var practice := false
 var lesson := 0
@@ -238,7 +245,15 @@ func _ready() -> void:
 
 
 func restart() -> void:
-	start_match(-2 if hub.trip.pending >= 0 else (-1 if showcase else game.chapter), practice)
+	var chapter_code: int = -3
+	if not sandbox:
+		if hub.trip.pending >= 0:
+			chapter_code = -2
+		elif showcase:
+			chapter_code = -1
+		else:
+			chapter_code = int(game.chapter)
+	start_match(chapter_code, practice)
 
 
 func apply_options(music: bool, quality: int, fast: bool) -> void:
@@ -254,6 +269,12 @@ func apply_options(music: bool, quality: int, fast: bool) -> void:
 func leave() -> void:
 	panel.hide()
 	guide.clear()
+	if sandbox:
+		sandbox = false
+		if sandbox_hud != null:
+			sandbox_hud.hide()
+		hub.home()
+		return
 	if hub.trip.pending >= 0:
 		hub.trip.resolve(false, game.sides[0].discard, game.sides[1].discard)
 		hub._world()
@@ -279,6 +300,11 @@ func start_match(chapter: int, training: bool) -> void:
 	angle = 0
 	tilt = 14.5
 	aim()
+	sandbox = chapter == -3
+	sandbox_done = false
+	sandbox_log.clear()
+	if sandbox:
+		chapter = 0
 	showcase = chapter == -1
 	if showcase:
 		chapter = 0
@@ -289,6 +315,10 @@ func start_match(chapter: int, training: bool) -> void:
 	if chapter == -2:
 		game = hub.trip.encounter(board_content)
 		chapter = game.chapter
+	elif sandbox:
+		sandbox_seed = randi()
+		game = Battle.new(board_content, sandbox_seed)
+		game.tracing = true
 	elif showcase:
 		game = Battle.new(board_content, 137)
 		game.turn = 4
@@ -327,12 +357,75 @@ func start_match(chapter: int, training: bool) -> void:
 	hub.hide()
 	panel.show()
 	refresh()
-	if not showcase:
+	if sandbox:
+		_sandbox_hud()
+		_announce("Песочница: ИИ против ИИ", false)
+	elif not showcase:
 		_announce("Расстановка", false)
 
 
 func locked() -> bool:
-	return hub.visible or game.active != 0 or game.winner != -1
+	return sandbox or hub.visible or game.active != 0 or game.winner != -1
+
+
+## Шаг песочницы: обе стороны играют сами; события уходят в HUD-лог.
+func _sandbox_tick(delta: float) -> void:
+	_sandbox_drain()
+	if game.winner != -1:
+		if not sandbox_done:
+			sandbox_done = true
+			_announce("Победа ИИ-%d • ходов %d" % [game.winner, game.turn], game.winner == 1)
+			refresh()
+		_sandbox_hud_text()
+		return
+	next_ai -= delta
+	if next_ai <= 0:
+		game.bot()
+		refresh()
+		next_ai = [0.65, 0.15, 0.0][sandbox_speed]
+	_sandbox_hud_text()
+
+
+func _sandbox_drain() -> void:
+	for ev in game.events:
+		sandbox_log.append(JSON.stringify(ev))
+	game.events.clear()
+	if sandbox_log.size() > 40:
+		sandbox_log = sandbox_log.slice(sandbox_log.size() - 40)
+
+
+func _sandbox_hud() -> void:
+	if sandbox_hud == null:
+		sandbox_hud = Label.new()
+		sandbox_hud.position = Vector2(18, 92)
+		sandbox_hud.add_theme_font_size_override("font_size", 15)
+		sandbox_hud.add_theme_color_override("font_color", Color("8be0ff"))
+		sandbox_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(sandbox_hud)
+	sandbox_hud.show()
+	_sandbox_hud_text()
+
+
+func _sandbox_hud_text() -> void:
+	if sandbox_hud == null:
+		return
+	var lines := PackedStringArray()
+	lines.append(
+		(
+			"ПЕСОЧНИЦА • seed %d • ход %d • скорость ×%s"
+			% [sandbox_seed, game.turn, ["1", "4", "∞"][sandbox_speed]]
+		)
+	)
+	lines.append(
+		(
+			"ИИ-0: ОД %d   •   ИИ-1: ОД %d   •   событий %d"
+			% [int(game.sides[0].energy), int(game.sides[1].energy), sandbox_log.size()]
+		)
+	)
+	for i in range(maxi(0, sandbox_log.size() - 5), sandbox_log.size()):
+		lines.append(String(sandbox_log[i]))
+	lines.append("1/2/3 — скорость • Пробел — шаг • R — заново • Esc — в меню")
+	sandbox_hud.text = "\n".join(lines)
 
 
 func _indices(creatures: bool) -> Array:
@@ -589,6 +682,8 @@ func _drop(square: Vector2i) -> void:
 
 
 func choose(square: Vector2i, pos: Vector2) -> void:
+	if sandbox:
+		return
 	var lane := square.x
 	if selection == "play":
 		_drop(square)
@@ -698,6 +793,23 @@ func _unhandled_input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if hub.visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if sandbox:
+		# Песочница: 1/2/3 — скорость, Пробел — шаг ИИ, R — новая партия,
+		# Esc — выход в меню.
+		if event.keycode == KEY_1:
+			sandbox_speed = 0
+		elif event.keycode == KEY_2:
+			sandbox_speed = 1
+		elif event.keycode == KEY_3:
+			sandbox_speed = 2
+		elif event.keycode == KEY_SPACE and game.winner == -1:
+			game.bot()
+			refresh()
+		elif event.keycode == KEY_R:
+			restart()
+		elif event.keycode == KEY_ESCAPE:
+			leave()
+		return
 	if event.keycode == KEY_ESCAPE:
 		leave()
 	if event.keycode == KEY_R:
@@ -746,6 +858,9 @@ func _process(delta: float) -> void:
 			path_arrow.points = PackedVector2Array([origin_px + delta_px * 40, tip])
 	guide.update_view(delta)
 	resources.preview(guide.cost)
+	if sandbox:
+		_sandbox_tick(delta)
+		return
 	if game.winner != -1 or game.active == 0:
 		return
 	next_ai -= delta
@@ -756,7 +871,7 @@ func _process(delta: float) -> void:
 		game.bot()
 		if game.last_action in ["attack", "drag"]:
 			impact_point = targets[game.impact]
-		feedback()
+			feedback()
 		next_ai = delay
 		refresh()
 

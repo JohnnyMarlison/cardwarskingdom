@@ -3,7 +3,7 @@ extends RefCounted
 ## Jebus Card Kingdom — правила боя (GDD v0.3), headless-ядро.
 ## API совместим с battle.gd (act/bot/frame/spell_damage/defender_for/cheap/_spawn,
 ## winner = -1, sides[*] c row/hand/energy/meter, Book/SPELL_SHIFT/EARTH/roster/
-## magic_for как статические) — для переиспользования UI (duel.gd/hub.gd).
+## magic_for как статические) — для переиспользования UI (hub.gd).
 ## Эталон корректности: tests/test_jck_engine.py (pytest, GDD §13).
 
 const START_ENERGY := 3        # EN01: старт 3, +1 за ход, потолок 10
@@ -105,7 +105,19 @@ var last_side := 0
 var last_lane := 0
 var impact := -1
 var started := false
+# Песочница (чат 19.12): трейс всех игровых процессов. Выключено по
+# умолчанию — обычные матчи и UI ничего не пишут; включает sandbox_check.
+var tracing := false
+var events: Array = []
 var _uid: Dictionary = {}
+
+
+func _emit(ev: String, data: Dictionary) -> void:
+	if tracing:
+		var rec: Dictionary = {"e": ev}
+		for k in data:
+			rec[k] = data[k]
+		events.append(rec)
 
 
 func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player: int = 0, _deck: Array = []) -> void:
@@ -307,6 +319,7 @@ func _begin_turn(p: int) -> void:
 	# по истечении лимита побеждает соперник.
 	if p == 0 and int(round_limit) > 0 and turn >= int(round_limit):
 		winner = 1
+		_emit("win", {"side": 1, "reason": "round_limit"})
 		return
 	var side: Dictionary = sides[p]
 	side.energy = mini(
@@ -318,6 +331,7 @@ func _begin_turn(p: int) -> void:
 	side.attacked = false
 	if p == 0:
 		turn += 1
+	_emit("turn", {"side": p, "energy": side.energy, "turn": turn})
 	for u in units(p):
 		if u.ice:
 			u.tired = true
@@ -367,6 +381,7 @@ func _damage(
 ) -> int:
 	if target.shield:
 		target.shield = false
+		_emit("absorb", {"side": int(target.side), "uid": int(target.uid), "key": String(target.key)})
 		return 0
 	var dealt := amount
 	if int(target.side) == 1:
@@ -387,13 +402,34 @@ func _damage(
 		dealt -= 1
 	dealt = maxi(0, dealt)
 	target.hp = int(target.hp) - dealt
+	_emit(
+		"damage",
+		{
+			"side": int(target.side),
+			"uid": int(target.uid),
+			"key": String(target.key),
+			"amount": dealt,
+			"hp": int(target.hp),
+		}
+	)
 	return dealt
 
 
 func _heal(target: Dictionary, amount: int) -> int:
 	var before: int = int(target.hp)
 	target.hp = mini(int(target.cap), int(target.hp) + amount)
-	return int(target.hp) - before
+	var healed := int(target.hp) - before
+	_emit(
+		"heal",
+		{
+			"side": int(target.side),
+			"uid": int(target.uid),
+			"key": String(target.key),
+			"amount": healed,
+			"hp": int(target.hp),
+		}
+	)
+	return healed
 
 
 func _clean() -> void:
@@ -404,6 +440,7 @@ func _clean() -> void:
 			if u and int(u.hp) <= 0:
 				side.row[lane] = null
 				side.discard.append(u.key)
+				_emit("death", {"side": p, "key": String(u.key), "lane": lane, "uid": int(u.uid)})
 				_uid.erase(int(u.uid))
 	_check_win()
 
@@ -414,6 +451,7 @@ func _check_win() -> void:
 	for p in 2:
 		if living_count(p) == 0 and winner == -1:
 			winner = 1 - p
+			_emit("win", {"side": winner})
 			return
 
 
@@ -440,6 +478,10 @@ func _strike(att: Dictionary, tgt: Dictionary, safe: bool) -> void:
 			crit = true
 	impact = int(tgt.lane)
 	var dealt := _damage(tgt, raw, "physical", int(att.get("aim", 0)) > 0)
+	_emit(
+		"strike",
+		{"att": int(att.uid), "tgt": int(tgt.uid), "dmg": dealt, "crit": crit, "raw": raw}
+	)
 	if (
 		not safe
 		and att.key not in NO_COUNTER_OUT
@@ -518,6 +560,7 @@ func _draw_r01(u: Dictionary) -> void:
 
 func _flup(att: Dictionary, tgt: Dictionary) -> void:
 	var k: String = att.key
+	_emit("flup", {"side": int(att.side), "key": k, "tgt": int(tgt.uid)})
 	# Чат 19.12 (убрать из версии): цели только живые — паритет с jck/engine.py
 	# (раньше по мёртвым летели урон/лечение/заморозка — «призраки в промахе»).
 	var allies: Array = []
@@ -650,6 +693,12 @@ func _play(index: int, lane: int) -> bool:
 		_apply_spell(key, lane)
 	_advance_meter(side, key)
 	_clean()
+	var kind := "spell"
+	if _is_creature(key):
+		kind = "creature"
+	elif key in LAND_KEYS:
+		kind = "land"
+	_emit("play", {"side": active, "key": key, "lane": lane, "kind": kind, "energy": int(side.energy)})
 	last_action = "play"
 	last_card = key
 	last_side = active
@@ -709,6 +758,7 @@ func _spawn(p: int, key: String, lane: int) -> void:
 	}
 	sides[p].row[lane] = u
 	_uid[serial] = u
+	_emit("summon", {"side": p, "key": key, "lane": lane, "uid": serial})
 	_sync_lands()
 	_aura_regen(u)
 
