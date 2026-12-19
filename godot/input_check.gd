@@ -595,6 +595,14 @@ func run(scene) -> bool:
 			if node.row == 1 and node.key.is_empty() and s_slot == null:
 				s_slot = node
 	if g_slot == null or s_slot == null:
+		var n_child: int = scene.hub.screen.get_children().size()
+		var n_rank: int = 0
+		var texts: Array = []
+		for node in scene.hub.screen.get_children():
+			if node.get_script() == Rank:
+				n_rank += 1
+			if node is Button:
+				texts.append(String(node.text))
 		print(
 			(
 				"DIAG T33 slots g=%s s=%s army=%s garrison=%s town=%s castle=%s"
@@ -605,6 +613,21 @@ func run(scene) -> bool:
 					s33.garrison,
 					t33.town(),
 					scene.hub.castle,
+				]
+			)
+		)
+		print(
+			(
+				"DIAG T33 screen owns=%s vis=%s children=%s rank=%s home=%s towns=%s taken=%s texts=%s"
+				% [
+					t33.owns(home33),
+					scene.hub.visible,
+					n_child,
+					n_rank,
+					s33.get("home", -1),
+					s33.get("towns", []),
+					s33.get("taken", []),
+					texts,
 				]
 			)
 		)
