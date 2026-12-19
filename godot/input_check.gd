@@ -243,36 +243,15 @@ func run(scene) -> bool:
 		await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return fail("T25")
-	print("DIAG NAV0 msg=" + scene.hub.message.text)
-	await gesture(scene, scene.panel.offset + Vector2(191, 302))
-	print("DIAG NAV1 msg=" + scene.hub.message.text)
-	await gesture(scene, scene.panel.offset + Vector2(192, 461))
-	print("DIAG NAV2 msg=" + scene.hub.message.text)
+	# Чат батча-10: «Путь к чемпиону» вырезан из меню — профиль и его экраны
+	# (кампания/награда/коллекция) гоняем прямым вызовом, свежий матч —
+	# begin(0, false), как раньше давала цепочка «Новая игра → Начать заново».
+	scene.hub.model.start(0)
+	scene.hub.campaign()
+	await scene.get_tree().process_frame
 	await snapshot(scene, "campaign")
-	await gesture(scene, scene.panel.offset + Vector2(1225, 315))
-	print("DIAG NAV3 msg=" + scene.hub.message.text)
-	await gesture(scene, scene.panel.offset + Vector2(48, 315))
-	print("DIAG NAV4 msg=" + scene.hub.message.text)
-	await gesture(scene, scene.panel.offset + Vector2(217, 476))
-	print("DIAG NAV5 msg=" + scene.hub.message.text)
-	await snapshot(scene, "versus")
-	for b in scene.hub.screen.get_children():
-		if b is Button and String(b.text).begins_with("Начать"):
-			print(
-				(
-					"DIAG BTN rect=%s disabled=%s visible=%s huboff=%s paneloff=%s pt=%s"
-					% [
-						b.get_global_rect(),
-						b.disabled,
-						b.visible,
-						scene.hub.offset,
-						scene.panel.offset,
-						scene.panel.offset + Vector2(957, 610),
-					]
-				)
-			)
-	await gesture(scene, scene.panel.offset + Vector2(957, 610))
-	print("DIAG NAV6 msg=" + scene.hub.message.text)
+	scene.hub.begin(0, false)
+	await scene.get_tree().process_frame
 	if scene.hub.visible or scene.practice or scene.game.chapter != 0:
 		print(
 			(
