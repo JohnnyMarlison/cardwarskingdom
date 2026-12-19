@@ -776,6 +776,15 @@ func run(scene) -> bool:
 	var back35b := find_button(scene, "‹ Назад")
 	await gesture(scene, off + back35b.get_global_rect().get_center())
 	await scene.get_tree().process_frame
+	# после возврата экран пересобран — старые view/town queue_free,
+	# перезахватываем (иначе доступ к HOMES на freed-объекте — SCRIPT ERROR)
+	view35 = null
+	for node in scene.hub.screen.get_children():
+		if node is SubViewportContainer:
+			view35 = node
+	if view35 == null or view35.get_child_count() == 0:
+		return fail("T35-view2")
+	town35 = view35.get_child(0)
 	var lot35: Control = null
 	for node in scene.hub.screen.get_children():
 		if node is Control and node.get_script() == Lot:
