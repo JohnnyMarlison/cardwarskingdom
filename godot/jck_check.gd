@@ -32,7 +32,7 @@ func _init() -> void:
 	_test_traits()
 	_test_book_pool()
 	_test_flop()
-	_test_flup_disabled()
+	_test_flup_enabled()
 	_test_multi_attack()
 	_test_roster_seven()
 	_test_poison_owner_end()
@@ -179,7 +179,8 @@ func _test_crit() -> void:
 		var tgt = row1(g)[0]
 		var hp: int = tgt.hp
 		g.act("attack", 0, int(tgt.lane))
-		if hp - int(tgt.hp) == 6:
+		# Броня1 I03 (чат 19.12): крит 3×2=6 ×99% → 5
+		if hp - int(tgt.hp) == 5:
 			found = true
 			break
 	check(found, "F04 крит N02 12%%×2 находится за 80 seed")
@@ -405,8 +406,9 @@ func _test_flop() -> void:
 	check(not has_f, "F-карты не выдаются")
 
 
-func _test_flup_disabled() -> void:
-	# Чат 17.12: «Флюп»-эффекты существ отключены из билда.
+func _test_flup_enabled() -> void:
+	# Чат 19.12: «Флюп»-эффекты существ включены («карта играет как
+	# написано», §14#1): первая атака за ход применяет эффект N01 (+1 энергия).
 	var g = battle(["N01"], ["I03"])
 	g.act("play", 0, 0)  # N01 стоимость2 → энергия1
 	g.act("end")
@@ -418,7 +420,8 @@ func _test_flup_disabled() -> void:
 	var att = row0(g)[0]
 	var tgt = row1(g)[0]
 	check(g.act("attack", int(att.lane), int(tgt.lane)), "N01 атака проходит")
-	check(int(g.sides[0].energy) == 3, "флюп отключён: только цена атаки (5-2)")
+	# −2 цена атаки, +1 «Флюп» → 5-2+1 = 4
+	check(int(g.sides[0].energy) == 4, "флюп включён: −2 атака +1 N01 (5-2+1)")
 
 
 func _test_multi_attack() -> void:
