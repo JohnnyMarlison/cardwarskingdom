@@ -381,7 +381,15 @@ func _damage(
 ) -> int:
 	if target.shield:
 		target.shield = false
-		_emit("absorb", {"side": int(target.side), "uid": int(target.uid), "key": String(target.key)})
+		# .get: юнит-тесты (P01/F05) дают синтетический словарь без uid/key.
+		_emit(
+			"absorb",
+			{
+				"side": int(target.get("side", -1)),
+				"uid": int(target.get("uid", -1)),
+				"key": String(target.get("key", "")),
+			}
+		)
 		return 0
 	var dealt := amount
 	if int(target.side) == 1:
@@ -405,9 +413,9 @@ func _damage(
 	_emit(
 		"damage",
 		{
-			"side": int(target.side),
-			"uid": int(target.uid),
-			"key": String(target.key),
+			"side": int(target.get("side", -1)),
+			"uid": int(target.get("uid", -1)),
+			"key": String(target.get("key", "")),
 			"amount": dealt,
 			"hp": int(target.hp),
 		}
@@ -422,9 +430,9 @@ func _heal(target: Dictionary, amount: int) -> int:
 	_emit(
 		"heal",
 		{
-			"side": int(target.side),
-			"uid": int(target.uid),
-			"key": String(target.key),
+			"side": int(target.get("side", -1)),
+			"uid": int(target.get("uid", -1)),
+			"key": String(target.get("key", "")),
 			"amount": healed,
 			"hp": int(target.hp),
 		}
