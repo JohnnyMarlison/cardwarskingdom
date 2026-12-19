@@ -194,7 +194,7 @@ func terrain(trip, i: int) -> void:
 		var roll: int = (i * 7919 + q * 131) % 23
 		var hx: float = ((i * 37) % 7 - 3) * .1
 		var hz: float = ((i * 53) % 7 - 3) * .11
-		var crown := ["4d7427", "ba386f", "114936", "487784", "9d5b28", "5f6470"][q]
+		var crown: String = ["4d7427", "ba386f", "114936", "487784", "9d5b28", "5f6470"][q]
 		if roll == 0 or roll == 9:
 			part(3, BARK, hx, .16, hz, .07, .32, .07)
 			part(1, crown, hx, .42, hz, .3, .36, .3)
