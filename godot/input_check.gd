@@ -586,10 +586,11 @@ func run(scene) -> bool:
 	scene.hub._town(home33)
 	await scene.get_tree().process_frame
 	var off: Vector2 = scene.panel.offset
-	var g_slot: Button = null
-	var s_slot: Button = null
+	# Слоты rank.gd — TextureButton (НЕ Button): ловим только по скрипту.
+	var g_slot: BaseButton = null
+	var s_slot: BaseButton = null
 	for node in scene.hub.screen.get_children():
-		if node is Button and node.get_script() == Rank:
+		if node.get_script() == Rank:
 			if node.row == 0 and node.key == "C01":
 				g_slot = node
 			if node.row == 1 and node.key.is_empty() and s_slot == null:
@@ -643,10 +644,10 @@ func run(scene) -> bool:
 		print("DIAG T33 drag army=%s garrison=%s" % [s33.army, s33.garrison])
 		return fail("T33-drag")
 	# обратно — кликом по слоту отряда (строка 1 → в гарнизон)
-	var s_back: Button = null
-	var g_back: Button = null
+	var s_back: BaseButton = null
+	var g_back: BaseButton = null
 	for node in scene.hub.screen.get_children():
-		if node is Button and node.get_script() == Rank:
+		if node.get_script() == Rank:
 			if node.row == 1 and node.key == "C01":
 				s_back = node
 			if node.row == 0 and node.key.is_empty() and g_back == null:

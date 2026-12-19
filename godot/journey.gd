@@ -808,7 +808,10 @@ func arrive(id: int) -> void:
 					if not state.garrison.has(gq):
 						state.garrison[gq] = []
 					var gar: Array = state.garrison[gq]
-					if gar.size() < 7 and bank not in state.army and bank not in gar:
+					# Чат 19.12 (возврат к правилу MQ06): отряд полон — обе
+					# копии банка идут в гарнизон (P-кейс ждёт size==2);
+					# перенос-дедуп в station() чинит «в обоих списках».
+					if gar.size() < 7:
 						gar.append(bank)
 						got += 1
 			if got > 0:
