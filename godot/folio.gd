@@ -23,6 +23,8 @@ func configure(key: String, data: Dictionary, hue: Color, angle: float) -> void:
 	rotation = angle
 	focus_mode = FOCUS_NONE
 	tooltip_text = data.name + " • " + data.rarity + "\n" + data.text
+	if data.get("move"):
+		tooltip_text += "\n" + ("Летающий" if data.get("move") == "fly" else "Пеший")
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	mouse_entered.connect(lift.bind(true))
