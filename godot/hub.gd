@@ -1153,9 +1153,10 @@ func _setup(row: int, index: int) -> void:
 			gift == n
 		)
 	_label("IV   •   Соперник", 56, 494, 400, 20, GOLD)
-	var foe_city := "Случайно" if foe_f < 0 else trip.REALMS[foe_f]
-	var foe_hero := "Случайно" if foe_h < 0 else db.heroes[foe_h]
-	var foe_bonus := "Случайно" if foe_g < 0 else trip.GIFTS[foe_g]
+	# Явные String: элементы REALMS/hero/GIFTS — Variant, := не выведет тип.
+	var foe_city: String = "Случайно" if foe_f < 0 else String(trip.REALMS[foe_f])
+	var foe_hero: String = "Случайно" if foe_h < 0 else String(db.heroes[foe_h])
+	var foe_bonus: String = "Случайно" if foe_g < 0 else String(trip.GIFTS[foe_g])
 	_btn("Исходный город:   " + foe_city, 56, 516, 580, _setup.bind(3, 0), foe_f >= 0)
 	_btn("Исходный герой:   " + foe_hero, 56, 558, 580, _setup.bind(4, 0), foe_h >= 0)
 	_btn("Стартовый дар:   " + foe_bonus, 56, 600, 580, _setup.bind(5, 0), foe_g >= 0)
