@@ -31,6 +31,7 @@ func _init() -> void:
 	_test_round_limit()
 	_test_traits()
 	_test_book_pool()
+	_test_book_status()
 	_test_flop()
 	_test_flup_enabled()
 	_test_multi_attack()
@@ -387,6 +388,42 @@ func _test_book_pool() -> void:
 	check(g.act("attack", int(att.lane), int(tgt.lane)), "BOOK атака проходит")
 	check(g.sides[0].hand.has("L02"), "BOOK первая карта — из личной книги (L02)")
 	check(not g.sides[0].hand.has("SP03"), "BOOK общий POOLS[C01][0]=SP03 не выдан")
+
+
+func _test_book_status() -> void:
+	# Чат батча (п.5+п.6): книжные заклинания срабатывают при сыгровке,
+	# «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
+	var db: Dictionary = content.duplicate(true)
+	var Book = preload("res://grimoire.gd")
+	Book.install(db)
+	var g = Rules.new(db, 11)
+	g.sides[0].hand = ["C01", "Frenzy Ring", "Magic Ring"]
+	g.sides[1].hand = ["S01"]
+	g.sides[0].support = []
+	g.sides[1].support = []
+	g.sides[0].energy = 10
+	check(g.act("play", 0, 0), "BST призыв C01")
+	var fri: int = g.sides[0].hand.find("Frenzy Ring")
+	check(fri >= 0, "BST Frenzy Ring в руке (install)")
+	check(g.act("play", fri, 0), "BST Frenzy Ring сыгран")
+	var att = row0(g)[0]
+	check(int(att.get("haste", 0)) == 3, "BST haste=3 после сыгровки")
+	check(not bool(att.tired), "BST ускорение снимает усталость")
+	check(g.act("end"), "BST ход завершён")
+	check(g.act("play", 0, 0), "BST призыв S01 соперником")
+	check(g.act("end"), "BST ход соперника завершён")
+	g.sides[0].energy = 5
+	att = row0(g)[0]
+	var tgt = row1(g)[0]
+	tgt.hp = 100
+	check(int(att.attack_cost) == 2, "BST базовая цена атаки C01 = 2")
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "BST атака с haste проходит")
+	check(int(g.sides[0].energy) == 4, "BST haste удешевляет атаку на 1 ОД (5−1)")
+	var mri: int = g.sides[0].hand.find("Magic Ring")
+	check(mri >= 0, "BST Magic Ring в руке")
+	check(g.act("play", mri, int(tgt.lane)), "BST Magic Ring сыгран на врага")
+	check(int(tgt.get("weak", 0)) == 2, "BST ярость: weak=2 у цели")
+	check(int(tgt.get("shield", false)) == 0, "BST ярость снимает щит")
 
 
 func _test_flop() -> void:

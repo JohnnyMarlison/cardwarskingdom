@@ -78,8 +78,16 @@ func zone(i: int) -> int:
 	return 5
 
 
-func start(f: int, chosen: int = -1, gift: int = -1) -> void:
+func roll_bot(f: int) -> int:
+	# Чат батча: соперник выбирается случайно из пула фракций (не родная).
+	var opts := [0, 1, 2, 3]
+	opts.erase(f)
+	return opts[randi_range(0, opts.size() - 1)]
+
+
+func start(f: int, chosen: int = -1, gift: int = -1, bot: int = -1) -> void:
 	var hero := chosen if chosen in range(3) else f % 3
+	var foe: int = bot if bot in range(4) and bot != f else roll_bot(f)
 	state = {
 		"home": f,
 		"seen": {},
@@ -88,14 +96,14 @@ func start(f: int, chosen: int = -1, gift: int = -1) -> void:
 		"towns": BASE.duplicate(),
 		"factions": [0, 1, 2, 3],
 		"values": {},
-		"rare": [0, 0, 0, 0],
+		"rare": [4, 4, 4, 4],
 		"pos": BASE[f],
-		"bot": BASE[(f + 2) % 4],
+		"bot": BASE[foe],
 		"day": 1,
 		"moves": 800,
-		"gold": 900,
-		"wood": 2,
-		"ore": 2,
+		"gold": 10000,
+		"wood": 4,
+		"ore": 4,
 		"army": ARMY[f].slice(0, 2),
 		"levels": [0, 0, 0, 0],
 		"traits": [0, 0, 0, 0],
@@ -933,8 +941,33 @@ func encounter(db: Dictionary):
 	return game
 
 
+func market_built() -> bool:
+	# Чат батча (HoMM3): Рынок — отдельная постройка, сначала отстройка
+	# за ресурсы; без неё обмен недоступен.
+	return int(state.get("market", 0)) > 0
+
+
+func build_market() -> void:
+	# Стоимость дефолтная (пометка в документе отладки): 500 золота, 3 дерева, 3 руды.
+	if market_built() or pending >= 0:
+		return
+	var cost := [500, 3, 3]
+	if state.gold < cost[0] or state.wood < cost[1] or state.ore < cost[2]:
+		note = "Не хватает ресурсов на рынок."
+		return
+	state.gold -= cost[0]
+	state.wood -= cost[1]
+	state.ore -= cost[2]
+	state.market = 1
+	note = "Рынок построен — обмен доступен."
+	save()
+
+
 func trade(resource: String) -> void:
 	if town() < 0 or resource not in ["wood", "ore"] or state.gold < 100:
+		return
+	if not market_built():
+		note = "Сначала постройте рынок."
 		return
 	state.gold -= 100
 	state[resource] += 1

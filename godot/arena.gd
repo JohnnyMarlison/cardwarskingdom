@@ -67,8 +67,8 @@ func landscape() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("182741")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("c9d5ff")
-	env.ambient_light_energy = 0.44
+	env.ambient_light_color = Color("d6dcff")
+	env.ambient_light_energy = 0.56
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -85,7 +85,7 @@ func landscape() -> void:
 	cube(self, Vector3.DOWN * 0.24, Vector3(65, 0.3, 65), "658448")
 	var ground := shape(self, BoxMesh.new(), Vector3(0, -.055, 0), Vector3(28, .044, 22), "749550")
 	turf.shader = preload("res://turf.gdshader")
-	turf.set_shader_parameter("grass", Color("809b54"))
+	turf.set_shader_parameter("grass", Color("7fae3f"))
 	ground.material_override = turf
 	_meadow()
 	add_child(mill)
@@ -390,14 +390,15 @@ func _meadow() -> void:
 		for j in 4:
 			var bloom := j == 3 and i % 4 == 0
 			var dims := Vector3(.115, .041, .115) if bloom else Vector3(.062, .105, .047)
+			# Чат батча (п.8): трава прямее (было криво .68 → .40) и сочнее.
 			var basis := (
-				Basis(Vector3.UP, j * 1.76) * Basis(Vector3.BACK, .68) * Basis.from_scale(dims)
+				Basis(Vector3.UP, j * 1.76) * Basis(Vector3.BACK, .40) * Basis.from_scale(dims)
 			)
 			batch.set_instance_transform(
 				n, Transform3D(basis, pos + Vector3.UP * (.134 if bloom else .041))
 			)
 			batch.set_instance_color(
-				n, Color("ffda65" if bloom else ["597e38", "80a943", "54763d", "9cc953"][j])
+				n, Color("ffd23a" if bloom else ["4f8f2e", "7bb536", "3f7d27", "9fd14a"][j])
 			)
 			n += 1
 	grass.multimesh = batch

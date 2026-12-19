@@ -1012,15 +1012,17 @@ func _setup(row: int, index: int) -> void:
 	_label(db.heroes[leader] + "   •   " + trip.GIFTS[gift], 900, 207, 320, 18, MINT)
 	for j in 2:
 		_icon(Art.find("unit_" + trip.ARMY[realm][j]), 912 + 143 * j, 254, 124)
-	_label("Соперник: " + trip.REALMS[(realm + 2) % 4], 900, 386, 330, 16, GOLD)
+	# Чат батча: соперник — случайная фракция из пула (та же, что уйдёт в start).
+	var foe := trip.roll_bot(realm)
+	_label("Соперник: " + trip.REALMS[foe], 900, 386, 330, 16, GOLD)
 	_label("Пройдите перевал.\nПобедите героя врага.", 900, 436, 320, 17).size.y = 105
-	_btn("Новая игра", 901, 560, 318, _found.bind(realm, leader, gift), true)
+	_btn("Новая игра", 901, 560, 318, _found.bind(realm, leader, gift, foe), true)
 	message.text = "Старт заменит прошлую карту. Артефакт: +1 к случайному параметру."
 
 
-func _found(i: int, h: int = -1, bonus: int = -1) -> void:
+func _found(i: int, h: int = -1, bonus: int = -1, bot: int = -1) -> void:
 	castle = i
-	trip.start(i, h, bonus)
+	trip.start(i, h, bonus, bot)
 	_world()
 
 
@@ -1415,13 +1417,23 @@ func _town(target: int = -1) -> void:
 	_box(902, 99, 360, 479, Color("502332"))
 	_label("День %d   •   +%d золота/день" % [s.day, trip.income(q)], 920, 111, 325, 20, GOLD)
 	_label("Жилища %d/5	 Хозяйство %d/3" % [level + 2, trip.district(q)], 920, 154, 328, 17)
-	_btn("Зал строительства", 918, 198, 328, _council, true)
-	_btn("Найм • все жилища", 918, 249, 328, _recruit.bind(0))
-	_label("Рынок • 100 золота", 920, 297, 325, 17, GOLD)
-	for j in 2:
-		var trade := _town_action.bind(trip.trade.bind(["wood", "ore"][j]))
-		_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = (
-			not local or s.gold < 100
+	_btn("Зал строительства", 918, 198, 160, _council, true)
+	_btn("Форт • сводка", 1086, 198, 160, _fort)
+	# Чат батча (HoMM3): окно найма — своё жилище (существа фракции не все).
+	_btn("Найм • жилище I", 918, 249, 328, _recruit.bind(0))
+	if trip.market_built():
+		_label("Рынок • 100 золота", 920, 297, 325, 17, GOLD)
+		for j in 2:
+			var trade := _town_action.bind(trip.trade.bind(["wood", "ore"][j]))
+			_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = (
+				not local or s.gold < 100
+			)
+	else:
+		# Чат батча: Рынок — отдельная постройка, сначала отстройка за ресурсы.
+		_label("Рынок • не построен", 920, 297, 325, 17, Color("8a8494"))
+		var build_market := _town_action.bind(trip.build_market)
+		_btn("Построить • 500з 3д 3р", 918, 327, 328, build_market).disabled = (
+			not local or s.gold < 500 or s.wood < 3 or s.ore < 3
 		)
 	_label("Таверна • 2500 золота", 920, 382, 328, 20, GOLD)
 	for h in 3:
@@ -1491,19 +1503,28 @@ func _recruit(j: int) -> void:
 	var q := castle
 	var f := trip.faction(q)
 	reset("Палата найма", _town.bind(q))
-	# Чат 19.12 (HoMM3): тематическое окно фракции — цвет, имя жилища,
-	# статус постройки и недельный рост как в HoMM3.
-	_label(trip.REALMS[f] + " • жилища и найм", 42, 96, 760, 17, Color(Town.LIGHT[f]))
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
 	var homes: Array = Town.HOMES[f]
+	# Чат батча (HoMM3): жилище открывает окно найма СВОЕГО уникального
+	# существа, а не всех существ фракции.
+	_label(
+		homes[j] + " • " + trip.REALMS[f],
+		42,
+		96,
+		760,
+		17,
+		Color(Town.LIGHT[f])
+	)
 	var built_n: int = 2 + int(trip.state.levels[q])
 	for i in 5:
+		if i != j:
+			continue
 		var k: String = trip.ARMY[f][i]
 		var c: Dictionary = content.cards[k]
-		var x := 29 + i * 246
+		var x := 524  # одно жилище — карта по центру (окно своего существа)
 		var built: bool = i < built_n
-		_box(x, 134, 232, 408, Color("593042" if i == j else "282137"))
+		_box(x, 134, 232, 408, Color("593042"))
 		# Верхняя полоса — имя жилища; не построено — приглушено.
 		_box(x, 134, 232, 30, Color(Town.TILE[f]) if built else Color("2e2a33"))
 		_label(
@@ -1551,6 +1572,43 @@ func _recruit(j: int) -> void:
 		GOLD
 	)
 	_btn("Зал строительства", 870, 580, 345, _council)
+	_wallet()
+
+
+func _fort() -> void:
+	# Чат батча (HoMM3): Форт — сводка «общее количество возможных существ
+	# отстройки и найма» по жилищам замка.
+	var q := castle
+	var s := trip.state
+	var f := trip.faction(q)
+	reset("Форт • сводка", _town.bind(q))
+	var content := db.duplicate(true)
+	Rules.Book.install(content)
+	var homes: Array = Town.HOMES[f]
+	var built_n: int = 2 + int(s.levels[q])
+	var buildable: int = 0
+	var hireable: int = 0
+	_label("Жилища замка • отстройка и найм", 42, 96, 760, 17, GOLD)
+	for i in 5:
+		var k: String = trip.ARMY[f][i]
+		var c: Dictionary = content.cards[k]
+		var built: bool = i < built_n
+		var pool: int = int(s.get("reserve", {}).get(k, 0))
+		var y := 140 + i * 76
+		_box(42, y, 700, 66, Color("282137" if built else "1d1a26"))
+		_label("%d. %s" % [i + 1, homes[i]], 56, y + 8, 400, 16, GOLD if built else Color("8a8494"))
+		var state_line := ("запас %d" % pool) if built else "жилище не построено"
+		_label(c.name + " • " + state_line, 56, y + 34, 500, 15, MINT if built else Color("8a8494"))
+		if built:
+			hireable += pool
+		else:
+			buildable += 1
+	_label(
+		"Отстройка: ещё %d жилищ (существа откроются после постройки)" % buildable,
+		42, 530, 760, 17, GOLD
+	)
+	_label("Нанять сейчас: %d существ в запасе построенных жилищ" % hireable, 42, 558, 760, 17, MINT)
+	_btn("К совету замка", 870, 580, 345, _council)
 	_wallet()
 
 

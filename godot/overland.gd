@@ -103,10 +103,32 @@ func frame(focus: Vector2, zoom: float) -> void:
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+func _punch(c: Color) -> Color:
+	# Чат батча (п.8): +28% насыщенности, +4% яркости — «не насыщенные» объекты.
+	var mx: float = maxf(c.r, maxf(c.g, c.b))
+	var mn: float = minf(c.r, minf(c.g, c.b))
+	var delta: float = mx - mn
+	if delta <= 0.0:
+		return Color(minf(1.0, c.r * 1.04), minf(1.0, c.g * 1.04), minf(1.0, c.b * 1.04), c.a)
+	var h: float
+	if mx == c.r:
+		h = fmod((c.g - c.b) / delta, 6.0)
+	elif mx == c.g:
+		h = (c.b - c.r) / delta + 2.0
+	else:
+		h = (c.r - c.g) / delta + 4.0
+	h /= 6.0
+	if h < 0.0:
+		h += 1.0
+	var s: float = minf(1.0, (delta / mx) * 1.28)
+	var v: float = minf(1.0, mx * 1.04)
+	return Color.from_hsv(h, s, v, c.a)
+
+
 func part(kind: int, hue, x, y, z, w, h, d) -> void:
 	var dims := Vector3(w, h if kind == 0 else h * .5, d)
 	batches[kind].append(
-		[Transform3D(Basis.from_scale(dims), origin + Vector3(x, y, z)), Color(hue)]
+		[Transform3D(Basis.from_scale(dims), origin + Vector3(x, y, z)), _punch(Color(hue))]
 	)
 
 
@@ -162,8 +184,9 @@ func terrain(trip, i: int) -> void:
 	var s: Dictionary = trip.state
 	var q: int = trip.zone(i)
 	var p: Vector2i = trip.cell(i) - trip.cell(trip.MID)
-	var wash := .105 + .055 * sin(p.x * .56 + p.y * .8) + .04 * cos(p.y * 1.45 - p.x * .45)
-	var color := Color(PALETTE[q]).darkened(wash)
+	# Чат батча (п.8): меньше «вымывания» — рельеф сочнее.
+	var wash := .055 + .03 * sin(p.x * .56 + p.y * .8) + .02 * cos(p.y * 1.45 - p.x * .45)
+	var color := _punch(Color(PALETTE[q])).darkened(wash)
 	if q == 5 and maxi(absi(p.x), absi(p.y)) > 11:
 		color = Color("514c57")
 	# Чат 19.12: оформление карты под стиль хозяев — ближайший замок

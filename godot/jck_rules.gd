@@ -47,6 +47,15 @@ const SPECIALS := [
 	["F02", "F06", "F05", "F03", "F01"],
 	["F05", "F04", "F03", "F01", "F06"],
 ]
+# Книжные заклинания с вражеской целью линии (battle.gd HOSTILE).
+const BOOK_HOSTILE := [
+	"Ghost of Maize",
+	"Magic Ring",
+	"Illusory Anchor",
+	"Cripple Seeds",
+	"Hoe of Ro",
+]
+
 const POOLS := {
 	"C01": ["SP03", "SP06", "SP02", "L01", "SP01"],
 	"C02": ["SP03", "SP06", "L01", "SP03", "SP09"],
@@ -248,7 +257,7 @@ func unit_at(p: int, lane: int) -> Variant:
 
 
 func power(u: Dictionary) -> int:
-	var atk: int = int(u.atk) + int(u.temp)
+	var atk: int = int(u.atk) + int(u.temp) - int(int(u.get("weak", 0)) > 0)
 	if int(u.side) == 0:
 		atk += int(traits[0])  # реликт маршрута: сила только у игрока (battle.gd)
 	if int(u.land) == 0 and u.suit == "C":
@@ -309,6 +318,8 @@ func _begin_turn(p: int) -> void:
 			u.ice = false
 		else:
 			u.tired = false
+		# Книжные флаги (чат батча): реген/замедление/ускорение + спад длительностей.
+		Book.tick(u)
 		_aura_regen(u)
 
 
@@ -331,6 +342,7 @@ func _end_turn() -> bool:
 				u.poison = int(u.poison) - 1
 	for u in units(a):
 		u.temp = 0
+		Book.finish(u)  # спад weak/silence/focus (книжные статусы, чат батча)
 	side.extra = false
 	_clean()
 	active = 1 - a
@@ -344,7 +356,9 @@ func _end_turn() -> bool:
 
 # --------------------------------------------------------------- урон
 
-func _damage(target: Dictionary, amount: int, kind: String = "physical") -> int:
+func _damage(
+	target: Dictionary, amount: int, kind: String = "physical", aimed: bool = false
+) -> int:
 	if target.shield:
 		target.shield = false
 		return 0
@@ -352,11 +366,19 @@ func _damage(target: Dictionary, amount: int, kind: String = "physical") -> int:
 	if int(target.side) == 1:
 		# атакует игрок: урон × (100 + атака героя)/100 (P01, чат 18.12)
 		dealt = dealt * (100 + hero_atk) / 100
-	if kind == "physical":
+	if kind == "physical" and not aimed:
+		# Книжная меткость (чат батча): игнорирует броню цели.
 		dealt = dealt * (100 - int(target.get("def", 0))) / 100
 	if int(target.side) == 0:
 		# игрок получает: урон × (100 − защита героя)/100 (P01, чат 18.12)
 		dealt = dealt * (100 - hero_def) / 100
+	# Броня/мудрость (battle.gd _hit): −1 урона, меткость игнорирует.
+	var protected_hit: bool = (
+		int(target.get("armor", 0)) > 0
+		or (kind == "magical" and int(target.get("wisdom", 0)) > 0)
+	)
+	if protected_hit and not aimed:
+		dealt -= 1
 	dealt = maxi(0, dealt)
 	target.hp = int(target.hp) - dealt
 	return dealt
@@ -411,7 +433,7 @@ func _strike(att: Dictionary, tgt: Dictionary, safe: bool) -> void:
 			raw *= int(cr[1])
 			crit = true
 	impact = int(tgt.lane)
-	var dealt := _damage(tgt, raw, "physical")
+	var dealt := _damage(tgt, raw, "physical", int(att.get("aim", 0)) > 0)
 	if (
 		not safe
 		and att.key not in NO_COUNTER_OUT
@@ -423,8 +445,13 @@ func _strike(att: Dictionary, tgt: Dictionary, safe: bool) -> void:
 		sides[int(tgt.side)].counter = int(sides[int(tgt.side)].counter) - 1
 		var c_raw := 1 if tgt.key == "S01" else power(tgt)
 		_damage(att, c_raw, "physical")
+	# Книжные контр/отражение/яд (чат батча, battle.gd strike).
+	if not safe and att.key != "I02" and int(tgt.hp) > 0 and int(tgt.get("counter", 0)) > 0:
+		_damage(att, power(tgt), "physical")
+	if not safe and att.key != "I02" and int(tgt.hp) > 0 and int(tgt.get("reflect", 0)) > 0:
+		_damage(att, Book.magic(tgt), "magical")
 	if int(tgt.hp) > 0:
-		if att.key in POISON_ON_HIT:
+		if att.key in POISON_ON_HIT or int(att.get("toxic", 0)) > 0:
 			tgt.poison = POISON_DURATION
 			tgt.poison_owner = int(att.side)
 		var land = sides[int(att.side)].lands[int(att.lane)]
@@ -453,7 +480,8 @@ func _attack(index: int, lane: int) -> bool:
 		return false
 	if tgt not in _valid_targets(att):
 		return false
-	var cost: int = int(att.attack_cost)
+	# Чат батча: «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
+	var cost: int = maxi(0, int(att.attack_cost) - (1 if int(att.get("haste", 0)) > 0 else 0))
 	if cost > int(side.energy):
 		return false
 	side.energy = int(side.energy) - cost
@@ -655,6 +683,19 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"poison": 0,
 		"poison_owner": null,
 		"ice": false,
+		# Книжные статусы (чат батча): спадают через Book.tick/Book.finish.
+		"haste": 0,
+		"slow": 0,
+		"regen": 0,
+		"armor": 0,
+		"aim": 0,
+		"counter": 0,
+		"toxic": 0,
+		"reflect": 0,
+		"wisdom": 0,
+		"weak": 0,
+		"silence": 0,
+		"focus": 0,
 		"next_card": 0,
 		"growth": 0,
 		"land": -1,
@@ -695,6 +736,13 @@ func _validate_spell(key: String, lane: int) -> bool:
 		if bool(sides[active].extra):
 			return false
 		return not units(active).is_empty()
+	# Книжные заклинания (личная книга, чат батча: применяются при сыгровке).
+	if key in BOOK_HOSTILE:
+		return foe != null and int(foe.hp) > 0
+	if key in Book.SPELLS:
+		if key == "Wizard Rawk":
+			return int(turn) != 1  # «кроме первого хода» (battle.gd cast)
+		return mine != null and int(mine.hp) > 0
 	return true
 
 
@@ -773,8 +821,143 @@ func _apply_spell(key: String, lane: int) -> void:
 		"F04":
 			for u in units(1 - active):
 				_damage(u, int(SPELL_DAMAGE["F04"]), "direct")
+		# --- Книжные заклинания (личная книга; чат батча: статусы карт
+		# срабатывают при сыгровке — семантика Card Wars Kingdom Revised,
+		# в референсе эффекты существ/карт активируются OnDeploy).
+		"Ghost of Maize":
+			foe.shield = false
+			foe.armor = 0
+			foe.aim = 0
+			foe.counter = 0
+		"Magic Ring":
+			foe.shield = false
+			foe.weak = 2
+		"Illusory Anchor":
+			foe.slow = 2
+			foe.weak = 2
+			foe.silence = 2
+		"Cripple Seeds":
+			foe.slow = 2
+			_release_land(1 - active, lane)
+		"Hoe of Ro":
+			foe.hp = int(foe.hp) - ceili(int(foe.cap) * 0.1)
+			foe.armor = 3
+			_release_land(1 - active, lane)
+		"Cornlands":
+			side.lands[lane] = "L01"
+			_sync_lands()
+		"Primal Rage":
+			mine.aim = maxi(int(mine.get("aim", 0)), 1)
+			_book_buff(mine, 250)
+		"Cornish Rage":
+			mine.counter = 1
+		"Toxic Toughness":
+			mine.toxic = 1
+			_book_buff(mine, 150)
+		"Frenzy Ring":
+			mine.tired = false
+			mine.haste = maxi(int(mine.get("haste", 0)), 3)
+		"Brazenness":
+			mine.tired = false
+			mine.haste = maxi(int(mine.get("haste", 0)), 2)
+			_book_buff(mine, 100)
+			mine.hp = int(mine.hp) - ceili(int(mine.cap) * 0.25)
+		"Lucky Penny":
+			_book_buff(mine, 100)
+			_draw_r01(mine)
+		"Lost Kung Fu Manual":
+			_book_buff(mine, 100)
+		"Underdogs":
+			_book_buff(mine, 50 * units(1 - active).size())
+		"Genie's Wish":
+			_book_buff(mine, 50)
+			mine.counter = 1
+		"BFFs":
+			_book_buff(mine, 150 if bool(side.deployed) else 50)
+		"Maize Arrow":
+			mine.aim = maxi(int(mine.get("aim", 0)), 1)
+		"Legion of Pops":
+			_book_buff(mine, 50 * units(active).size())
+		"Ring of Damage":
+			mine.aim = maxi(int(mine.get("aim", 0)), 2)
+			mine.armor = maxi(int(mine.get("armor", 0)), 2)
+			mine.hp = int(mine.hp) - ceili(int(mine.cap) * 0.1)
+		"Gang Up":
+			mine.aim = maxi(int(mine.get("aim", 0)), 1)
+			if bool(side.deployed):
+				for u in units(active):
+					u.temp = int(u.temp) + int(u.atk)
+		"Homefield Advantage":
+			for u in units(active):
+				u.aim = maxi(int(u.get("aim", 0)), 2)
+				u.haste = maxi(int(u.get("haste", 0)), 2)
+				u.tired = false
+		"Wizard Rawk":
+			side.energy = mini(MAX_ENERGY, int(side.energy) + units(active).size())
+		"Abraca Amadeus":
+			_book_hit(mine)
+		"Cave of Solitude":
+			mine.armor = maxi(int(mine.get("armor", 0)), 2)
+			mine.focus = 2
+		"Glowing Green Shot":
+			mine.armor = maxi(int(mine.get("armor", 0)), 2)
+			_book_hit(mine)
+		"Crystal Skin":
+			mine.shield = true
+		"Portal To Nowhere":
+			mine.reflect = 1
+			if mine.shield:
+				_draw_r01(mine)
+		"Blue Comet":
+			_book_hit(mine)
+			_book_hit(mine)
+		"Elf Blood":
+			mine.shield = true
+			_book_hit(mine)
+		"Arcane Shield":
+			mine.shield = true
+			_release_land(active, lane)
+		"Blood Transfusion":
+			_draw_r01(mine)
+			_draw_r01(mine)
+			if int(mine.hp) * 5 < int(mine.cap) * 2:
+				mine.shield = true
+		"Infant Scholar":
+			mine.wisdom = 2
+		"Ghost Thief":
+			_draw_r01(mine)
+			mine.regen = 4
+		"School House":
+			mine.armor = maxi(int(mine.get("armor", 0)), 5)
+			side.energy = int(side.energy) + 1
+			_draw_r01(mine)
+		"Elven Bullying":
+			var n_hits: int = 2 if units(1 - active).size() == 1 else 1
+			for hit_i in n_hits:
+				_book_hit(mine)
+		"Blue Eye Ring":
+			_draw_r01(mine)
+			_book_hit(mine)
 		_:
 			pass
+
+
+func _book_buff(u: Dictionary, percent: int) -> void:
+	# battle.gd cast: x.temp += ceil(atk * percent / 100).
+	u.temp = int(u.temp) + ceili(int(u.atk) * percent / 100.0)
+
+
+func _book_hit(u: Dictionary) -> void:
+	# Магический удар книжного заклинания (battle.gd hits → defender_for).
+	var t = _auto_target(u)
+	if t:
+		_damage(t, Book.magic(u), "magical")
+
+
+func _release_land(p: int, lane: int) -> void:
+	# battle.gd _release_land: снять землю с линии (Cripple Seeds/Hoe of Ro/Arcane Shield).
+	sides[p].lands[lane] = null
+	_sync_lands()
 
 
 func _auto_target(att: Dictionary) -> Variant:

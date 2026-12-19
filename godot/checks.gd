@@ -343,12 +343,12 @@ func roads(db: Dictionary) -> bool:
 		return false
 	trip.rest()
 	trip.build(0, true)
-	if trip.district(0) != 1 or trip.state.gold != 900:
+	if trip.district(0) != 1 or trip.state.gold != 10000:
 		return false
 	trip.build(0)
 	trip.hire(2, 0)
 	trip.hire(2, 0)
-	if trip.state.gold != 550 or trip.state.garrison[0] != [trip.ARMY[0][2]]:
+	if trip.state.gold != 9650 or trip.state.garrison[0] != [trip.ARMY[0][2]]:
 		return false
 	trip.state.pos = trip.BASE[0]
 	trip.station(trip.ARMY[0][2])
@@ -370,17 +370,19 @@ func roads(db: Dictionary) -> bool:
 			return false
 		if not valid_cross(trip):
 			return false
-		if s.bot != trip.BASE[(q + 2) % 4] or trip.GATE[q] not in trip.route(s.pos, trip.MID):
+		# Чат батча: соперник случайный из пула фракций (не родная земля).
+		var bot_bad: bool = s.bot not in trip.BASE or s.bot == trip.BASE[q]
+		if bot_bad or trip.GATE[q] not in trip.route(s.pos, trip.MID):
 			return false
 		if s.hero != (q + 1) % 3 or s.traits[s.start_relic] != 1:
 			return false
 		s.pos = trip.MID
 		trip.build((q + 2) % 4)
-		if s.gold != 900:
+		if s.gold != 10000:
 			return false
 		trip.build(q)
 		trip.build(q)
-		if s.pos != trip.MID or s.gold != 700 or s.moves != 800:
+		if s.pos != trip.MID or s.gold != 9800 or s.moves != 800:
 			return false
 		s.pos = trip.BASE[q]
 		if s.levels[q] != 1:
@@ -664,7 +666,7 @@ func roads(db: Dictionary) -> bool:
 	# фиксированно; увольнение теряет армию/артефакты, последнего — нет.
 	t2.start(0)
 	var hs: Dictionary = t2.state
-	if hs.party.size() != 1 or int(hs.gold) != 900:
+	if hs.party.size() != 1 or int(hs.gold) != 10000:
 		return false
 	hs.gold = 3000
 	t2.select(1)

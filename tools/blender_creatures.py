@@ -146,7 +146,27 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
     parts = []
 
     if kind == "spine":
-        if key in DOGS:
+        if key == "C04":
+            # Чат батча (п.7): «Кукурузный стрелок» — вытянутое тело-початок
+            # с зёрнами вместо «мистера картошки».
+            parts.append(_add_sphere((0, -0.02, 0), (0.21, 0.4, 0.21), m_body))
+            parts.append(_add_sphere((0, 0.37, 0), (0.06, 0.06, 0.06), m_acc, seg=10))
+            for row in range(4):
+                for col in (-1, 1):
+                    for side_z in (0.19, 0.11):
+                        parts.append(
+                            _add_sphere(
+                                (
+                                    col * (0.055 if side_z > 0.15 else 0.165),
+                                    -0.18 + row * 0.11,
+                                    side_z,
+                                ),
+                                (0.035, 0.03, 0.025),
+                                m_det,
+                                seg=8,
+                            )
+                        )
+        elif key in DOGS:
             # собачье тело — вертикальное, как в оригинальном рендере
             parts.append(_add_sphere((0, -0.06, 0), (0.26, 0.3, 0.23), m_body))
             parts.append(_add_sphere((0, -0.04, 0.17), (0.17, 0.2, 0.12), m_acc))
@@ -211,6 +231,22 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
         sx = 1 if kind == "arm1" else -1
         parts.append(_add_sphere((sx * 0.03, -0.17, 0), (0.1, 0.27, 0.1), m_body))
         parts.append(_add_sphere((sx * 0.04, -0.42, 0.02), (0.1, 0.1, 0.1), m_acc))
+        if key == "C04" and kind == "arm-1":
+            # Чат батча (п.7): крупный лук в левой руке (контур INK, чтобы
+            # читался как «стрелок», а не картошка) — дуга, тетива, стрела.
+            parts.append(_add_sphere((0.05, -0.3, 0.3), (0.05, 0.06, 0.05), m_ink, seg=10))
+            parts.append(
+                _add_cone((0.05, -0.08, 0.33), 0.045, 0.44, m_ink, rot=(-0.75, 0, 0), verts=8)
+            )
+            parts.append(
+                _add_cone((0.05, -0.52, 0.33), 0.045, 0.44, m_ink, rot=(0.75, 0, 0), verts=8)
+            )
+            parts.append(
+                _add_cone((0.05, -0.3, 0.305), 0.012, 0.44, m_ink, rot=(1.5708, 0, 0), verts=6)
+            )
+            parts.append(
+                _add_cone((0.05, -0.3, 0.46), 0.03, 0.3, m_acc, verts=8)
+            )
         if suit_style is SUIT_STYLE["I"]:
             parts.append(_add_cone((sx * 0.06, -0.1, 0), 0.05, 0.2, m_acc,
                                    rot=(0, sx * 0.7, 0), verts=6))
@@ -319,10 +355,16 @@ def _preview(key: str, mesh: dict) -> None:
     cam_data = bpy.data.cameras.new("cam")
     cam = bpy.data.objects.new("cam", cam_data)
     bpy.context.collection.objects.link(cam)
-    cam.location = (3.0, 1.0, 1.15)
     from mathutils import Matrix, Vector
 
-    loc = Vector((3.0, 1.0, 1.15))
+    # Чат батча (п.7): у «Кукурузного стрелка» лук в левой руке — превью
+    # смотрит с фронта-слева, чтобы оружие читалось.
+    if key == "C04":
+        # Зеркало дефолта: вид с запада, где левая рука с луком.
+        loc = Vector((-3.0, 1.0, 1.15))
+    else:
+        loc = Vector((3.0, 1.0, 1.15))
+    cam.location = loc
     target = Vector((0, 0.78, 0))
     back = (loc - target).normalized()
     right = Vector((0, 1, 0)).cross(back)

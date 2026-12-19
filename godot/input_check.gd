@@ -58,7 +58,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(508, 390))
 	await snapshot(scene, "setup")
 	await gesture(scene, scene.panel.offset + Vector2(1025, 580))
-	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 1400:
+	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 10500:
 		return fail("T02")
 	await scene.get_tree().process_frame
 	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
@@ -95,8 +95,13 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(643, 284))
 	if scene.hub.trip.state.levels[0] != 1:
 		return fail("T05")
+	# Чат батча: Рынок — отдельная постройка. Клик (980,345) сначала строит
+	# рынок (500з/3д/3р), повторный клик — обмен «Дерево» (100 зол → +1).
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
-	if scene.hub.trip.state.wood != 2 or scene.hub.trip.state.gold != 1100:
+	if not scene.hub.trip.market_built() or scene.hub.trip.state.gold != 9800:
+		return fail("T06")
+	await gesture(scene, scene.panel.offset + Vector2(980, 345))
+	if scene.hub.trip.state.wood != 1 or scene.hub.trip.state.gold != 9700:
 		return fail("T06")
 	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
 	await snapshot(scene, "barracks")
