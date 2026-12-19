@@ -125,7 +125,8 @@ def test_f04_crit_from_card_text():
     att, tgt = units(b, 0)[0], units(b, 1)[0]
     b.attack(att.uid, tgt.uid)
     dmg = [e for e in b.events if e["e"] == "damage"][-1]
-    assert dmg["amount"] == 6           # 3 × 2
+    # 3 × 2 (крит), Броня1 I03 (чат 19.12): 6×99% → 5 — крит доказан (без него 2)
+    assert dmg["amount"] == 5
 
 
 def test_f06_spells_bypass_defense():
@@ -324,12 +325,13 @@ def test_o01_o02_turn_order_and_poison_tick_owner():
     att, tgt = units(b, 0)[0], units(b, 1)[0]
     hp = tgt.hp
     b.attack(att.uid, tgt.uid)
-    assert tgt.poison == 3 and tgt.hp == hp - 4      # яд наложен, тикает не сразу
+    # яд наложен, тикает не сразу; Броня1 I03 (чат 19.12): 4×99% → 3
+    assert tgt.poison == 3 and tgt.hp == hp - 3
     b.end_turn()                                     # конец хода наложившего (O02)
-    assert tgt.hp == hp - 4 - 1 and tgt.poison == 2
+    assert tgt.hp == hp - 3 - 1 and tgt.poison == 2
 
     # яд, наложенный соперником, тикает в конце ЕГО хода
-    b2 = make(["I03"], ["B01"])          # I03: hp8 — выживает под удар B01 (4)
+    b2 = make(["I03"], ["B01"])          # I03: hp8 — выживает под удар B01 (3)
     b2.sides[0].energy = 10
     b2.summon("I03")
     b2.end_turn()
@@ -342,7 +344,8 @@ def test_o01_o02_turn_order_and_poison_tick_owner():
     b2.attack(units(b2, 1)[0].uid, me.uid)
     assert me.poison == 3
     b2.end_turn()                                     # конец хода стороны1 (наложившего)
-    assert me.hp == hp - 4 - 1 and me.poison == 2     # −4 атака, −1 тик яда
+    # −3 атака (Броня1 I03, чат 19.12), −1 тик яда
+    assert me.hp == hp - 3 - 1 and me.poison == 2
 
 
 def test_freeze_skips_owner_turn():
@@ -456,8 +459,9 @@ def test_ai_duel_completes():
     assert b.winner in (0, 1)
 
 
-def test_flup_disabled_in_build():
-    """Чат 17.12: «Флюп»-эффекты существ отключены из билда (заглушка)."""
+def test_flup_enabled_from_chat_1912():
+    """Чат 19.12: «Флюп»-эффекты существ включены («карта играет как
+    написано», §14#1 — включение после билда): первая атака за ход."""
     b = make(["N01"], ["I03"])
     b.summon("N01")
     b.end_turn()
@@ -467,8 +471,9 @@ def test_flup_disabled_in_build():
     b.sides[0].energy = 5
     att, tgt = units(b, 0)[0], units(b, 1)[0]
     b.attack(att.uid, tgt.uid)
-    assert b.sides[0].energy == 5 - 2       # только цена атаки, без +1 от N01
-    assert not any(e["e"] == "flup_noop" for e in b.events)
+    # −2 цена атаки N01, +1 «Флюп» N01 («+1 энергия») → 5−2+1
+    assert b.sides[0].energy == 5 - 2 + 1
+    assert any(e["e"] == "energy" and e.get("delta") == 1 for e in b.events)
 
 
 def test_multi_attack_unlimited_per_turn():

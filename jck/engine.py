@@ -36,8 +36,10 @@ POISON_DURATION = 3    # старая игра (тексты «яд1» = 1 ур�
 COUNTER_BUDGET = 1     # H25: контратака 1 за раунд на сторону
 SHIELD_SPAWN = {"S02", "C05"}   # спавн-щиты старой игры
 # Чат 17.12: из первого билда отключены (структура — заглушки на будущее):
-FLUP_ENABLED = False   # «Флюп»-эффекты существ (тексты карт)
-FLOP_ENABLED = False   # флоп-метр и выдача F-карт (особые карты)
+FLUP_ENABLED = True    # «Флюп»-эффекты существ (чат 19.12: «карта играет как
+                       # написана» — включение после билда, §14#1; срабатывание:
+                       # первая атака за ход)
+FLOP_ENABLED = False   # флоп-метр и выдача F-карт (особые карты, чат 17.12)
 
 # Мощность заклинаний — числа из текста карт (§6.0: R05 вне билда).
 SPELL_DAMAGE = {"SP01": 3, "SP05": 2, "SP07": 2, "SP12": 2, "F01": 4, "F04": 2, "SP10": 1}
@@ -525,7 +527,7 @@ class Battle:
         first = not s.attacked_this_turn
         s.attacked_this_turn = True
         if first and FLUP_ENABLED:
-            self._flup(att, tgt)                 # «Флюп» — отключён из билда (§6.0)
+            self._flup(att, tgt)                 # «Флюп» — включён чатом 19.12 (§14#1)
         self._strike(att, tgt, safe=False)
         # Чат 18.12 + старая battle.gd (`if hit: _reward(u)`): карту личного набора
         # даёт КАЖДАЯ атака, включая повторные — пул атакующего существа (R02, цикл).
@@ -614,7 +616,7 @@ class Battle:
         elif k == "C06":
             for u in allies:
                 if u.suit == "C":
-                    self._buff_atk(u, 1)
+                    self._buff_atk(u, 2)         # текст: «+2 ATK всем кукурузным»
         elif k in {"B02", "N02"}:
             self._draw_r01(att, src="flup")
         elif k == "N01":
@@ -637,6 +639,10 @@ class Battle:
                 self._damage(u, FLAT_ABILITY_DAMAGE["N03"], "direct")
         elif k == "S01":
             self._heal(att, 2)
+        elif k == "S04":                         # чат 19.12: кейс отсутствовал
+            others = [u for u in allies if u.uid != att.uid] or allies
+            heal_t = min(others, key=lambda u: (u.hp - u.cap, u.uid))
+            self._heal(heal_t, 3)                # текст: «лечит союзника на 3»
         elif k == "S05":
             for u in allies:
                 self._buff_atk(u, 1)

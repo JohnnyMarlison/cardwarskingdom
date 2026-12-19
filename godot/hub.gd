@@ -9,6 +9,7 @@ const Rules = preload("res://jck_rules.gd")
 const Art = preload("res://paintings.gd")
 const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
+const ResIcons = preload("res://res_icons.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
 const MINT = Color("bbd69c")
@@ -131,22 +132,9 @@ func reset(title: String, back: Callable = Callable()) -> void:
 	message = _label("", 48, 664, 1185, 17, MINT)
 	var p := model.p
 	if not p.is_empty() and title not in ["Четыре дороги", "Совет замка", "Jebus Cross"]:
+		# Чат 19.12: верхняя панель «Уровень/Золото/Материал/Эхо» убрана как
+		# «непонятные показатели и иконки сверху» — остаётся только имя героя.
 		_label(db.heroes[p.hero], 706, 36, 106, 18)
-		var icons := preload("res://wallet.gd").new()
-		icons.position = Vector2(815, 36)
-		screen.add_child(icons)
-		# Уровень — из матча (§1, чат 18.12); без матча — профиль (легаси).
-		var mxp: int = int(trip.state.get("xp", 0)) if not trip.state.is_empty() else -1
-		var amounts := [
-			(1 + mxp / 100) if mxp >= 0 else 1 + int(p.xp / 100),
-			p.gold,
-			p.mat,
-			p.echo
-		]
-		for i in 4:
-			var x := 849 + 107 * i
-			_label(["Уровень", "Золото", "Материал", "Эхо"][i], x, 23, 78, 14, GOLD)
-			_label(str(int(amounts[i])), x, 43, 78, 17)
 	if model.dirty:
 		_btn("Запись не удалась • повторить", 915, 656, 320, _retry, true)
 
@@ -1236,8 +1224,14 @@ func _world() -> void:
 	var list := _label("Реликвии: " + "  •  ".join(relics), 918, 459, 325, 14)
 	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	list.size.y = 49
-	_label("Золото %d   Дерево %d   Руда %d" % [s.gold, s.wood, s.ore], 914, 508, 345, 16, GOLD)
-	_label("Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare, 914, 534, 345, 14)
+	# Чат 19.12: ресурсы замка — тематические иконки вместо текстовых строк.
+	var ricons := ResIcons.new()
+	ricons.position = Vector2(916, 502)
+	ricons.set_amounts([
+		s.gold, s.wood, s.ore,
+		s.rare[0], s.rare[1], s.rare[2], s.rare[3],
+	], true)
+	screen.add_child(ricons)
 
 	# H20 (чат 17.12): внешнее жилище — герой стоит на захваченном жилище.
 	var hid: int = -1
@@ -1385,10 +1379,15 @@ func _town(target: int = -1) -> void:
 
 func _wallet() -> void:
 	var s := trip.state
-	message.text = (
-		"Золото %d   Дерево %d   Руда %d   " % [s.gold, s.wood, s.ore]
-		+ "Ртуть %d   Сера %d   Кристаллы %d   Камни %d" % s.rare
-	)
+	# Чат 19.12: строку кошелька занял ряд тематических иконок ресурсов.
+	message.text = ""
+	var icons := ResIcons.new()
+	icons.position = Vector2(48, 656)
+	icons.set_amounts([
+		s.gold, s.wood, s.ore,
+		s.rare[0], s.rare[1], s.rare[2], s.rare[3],
+	])
+	screen.add_child(icons)
 
 
 func _transfer(key: String) -> void:

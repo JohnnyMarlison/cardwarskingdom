@@ -13,8 +13,10 @@ const COMMIT_LIMIT := 7        # K37: лимит = размер отряда (ч
 const METER_FLOP := 5          # K36
 const POISON_DURATION := 3     # старая игра
 const COUNTER_BUDGET := 1      # H25
-# Чат 17.12: из первого билда отключены (структура — заглушки):
-const FLUP_ENABLED := false    # «Флюп»-эффекты существ
+# Чат 17.12: флоп-метр и F-карты отключены из билда (структура — заглушки).
+# Чат 19.12: «Флюп»-эффекты существ ВКЛЮЧЕНЫ («карта играет как написана»,
+# §14#1 — включение после билда): срабатывание — первая атака за ход.
+const FLUP_ENABLED := true     # «Флюп»-эффекты существ
 const FLOP_ENABLED := false    # флоп-метр и выдача F-карт
 const SHIELD_SPAWN := ["S02", "C05"]
 const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
@@ -27,7 +29,8 @@ const SPELL_SHIFT := {
 const TAUNT := ["C05", "I03"]
 const PIERCE_TAUNT := ["B04", "I02"]
 const NO_COUNTER_OUT := ["I02"]
-const RUSH := ["S03", "I04", "B04"]
+const RUSH := ["S03", "I04", "B04", "C02"]  # C02: «рывок в пустую дорожку» →
+	# рывок без линий (чат 19.12, §14#2)
 const NO_ATTACK := ["I03"]
 const COUNTER_CAPABLE := ["S01"]
 const POISON_ON_HIT := ["B01"]
@@ -459,7 +462,7 @@ func _attack(index: int, lane: int) -> bool:
 	var first: bool = not side.attacked
 	side.attacked = true
 	if first and FLUP_ENABLED:
-		_flup(att, tgt)
+		_flup(att, tgt)  # «Флюп» — включён чатом 19.12 (§14#1)
 	_strike(att, tgt, false)
 	# Чат 18.12 + старая battle.gd (`if hit: _reward(u)`): карту личного набора
 	# даёт КАЖДАЯ атака, включая повторные — пул атакующего существа (R02, цикл).
@@ -507,7 +510,7 @@ func _flup(att: Dictionary, tgt: Dictionary) -> void:
 		"C06":
 			for u in allies:
 				if u.suit == "C":
-					_buff_atk(u, 1)
+					_buff_atk(u, 2)  # текст: «+2 ATK всем кукурузным»
 		"B02", "N02":
 			_draw_r01(att)
 		"N01":
@@ -528,6 +531,18 @@ func _flup(att: Dictionary, tgt: Dictionary) -> void:
 			_clean()
 		"S01":
 			_heal(att, 2)
+		"S04":
+			var s4others: Array = []
+			for u in allies:
+				if int(u.uid) != int(att.uid):
+					s4others.append(u)
+			if s4others.is_empty():
+				s4others = allies
+			var s4heal: Dictionary = s4others[0]
+			for u in s4others:
+				if int(u.hp) - int(u.cap) < int(s4heal.hp) - int(s4heal.cap):
+					s4heal = u
+			_heal(s4heal, 3)  # чат 19.12: кейс отсутствовал; «лечит союзника на 3»
 		"S05":
 			for u in allies:
 				_buff_atk(u, 1)
