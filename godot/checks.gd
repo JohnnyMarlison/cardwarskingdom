@@ -529,14 +529,24 @@ func roads(db: Dictionary) -> bool:
 	t2.rest()
 	if t2.recruit_status(q1, 0) == "Найм со следующего дня":
 		return false
-	# P01: опыт в матче, уровень 1+xp/100, за уровень +1 в одно из двух
+	# P01 + п.27 (аудит): опыт в матче, уровень 1+xp/100; за уровень —
+	# выбор «+1 атака / +1 защита» (pick_stat), не случайный бросок.
 	st.xp = 0
 	st.atk = 0
 	st.def = 0
+	st.pending_stats = 0
 	if t2.grant_xp(50) != 0 or int(st.xp) != 50 or int(st.atk) + int(st.def) != 0:
 		return false
-	if t2.grant_xp(50) != 10 or int(st.xp) != 100 or int(st.atk) + int(st.def) != 1:
+	if int(st.get("pending_stats", 0)) != 0:
 		return false
+	if t2.grant_xp(50) != 10 or int(st.xp) != 100 or int(st.atk) + int(st.def) != 0:
+		return false
+	if int(st.get("pending_stats", 0)) != 1:
+		return false
+	if not t2.pick_stat("atk") or int(st.atk) != 1 or int(st.get("pending_stats", 0)) != 0:
+		return false
+	if t2.pick_stat("def") or int(st.def) != 0:
+		return false  # выбор исчерпан — повтор отклоняется
 	# H12 (кодекс-H12): встреча — обмен войсками и артефактами, без движения
 	t2.file = ""
 	t2.start(0)

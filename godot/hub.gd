@@ -1252,9 +1252,29 @@ func _meet_done() -> void:
 
 
 func _level_screen() -> void:
-	# P02/H38 (чат 18.12, ответы-P02): после уровня — выбор одного из двух
-	# навыков; экран по образцу обмена (H12), дефолтный пул (фл.36).
+	# P02/H38 (чат 18.12) + п.27 аудита: сначала выбор «+1 атака / +1
+	# защита» за уровень, затем выбор одного из двух навыков.
 	var s := trip.state
+	if int(s.get("pending_stats", 0)) > 0:
+		reset("Новый уровень")
+		_label(
+			"Уровень %d • опыт %d" % [trip.hero_level(), int(s.get("xp", 0))],
+			52, 96, 1180, 22, GOLD
+		)
+		_label("Выберите +1 к показателю за уровень:", 52, 150, 1180, 18)
+		_btn(
+			"Атака +1  (сейчас %d)" % int(s.get("atk", 0)),
+			140, 230, 1000, _stat_pick.bind("atk"), true
+		)
+		_btn(
+			"Защита +1  (сейчас %d)" % int(s.get("def", 0)),
+			140, 326, 1000, _stat_pick.bind("def"), true
+		)
+		_label(
+			"Осталось выборов: %d" % int(s.get("pending_stats", 0)),
+			52, 470, 1180, 18, GOLD
+		)
+		return
 	if int(s.get("pending_levels", 0)) <= 0 or s.get("level_offer", []).is_empty():
 		_world()
 		return
@@ -1280,6 +1300,11 @@ func _level_screen() -> void:
 func _level_pick(id: String) -> void:
 	trip.pick_skill(id)
 	_level_screen()  # остались уровни — снова выбор; иначе уйдёт в _world
+
+
+func _stat_pick(id: String) -> void:
+	trip.pick_stat(id)
+	_level_screen()  # статы → навыки → мир
 
 
 func _confirm_dismiss() -> void:

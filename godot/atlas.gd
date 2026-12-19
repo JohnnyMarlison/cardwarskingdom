@@ -163,7 +163,8 @@ func report(id: int) -> String:
 				18:
 					text += "\nЗахватите: свой пул и найм на месте"
 	if id == s.bot:
-		return text + "\nВражеский герой • 4–5 бойцов"
+		# M08 (аудит): звёзды силы — после разведки; босс-герой «4–5».
+		return text + "\nВражеский герой • 4–5 бойцов • ★★★★"
 	if id in s.guards:
 		var key: String = s.guards[id][0]
 		var count: int = s.guards[id].size()
@@ -176,10 +177,26 @@ func report(id: int) -> String:
 			"\nДозорный: "
 			+ preload("res://grimoire.gd").NAMES.get(key, board.game.data.cards[key].name)
 		)
-		text += "\nОхрана: " + estimate
+		# M08 (аудит заглушек): звёзды силы по точному составу — видны после
+		# разведки (report открывается только для seen-клеток).
+		text += "\nОхрана: " + estimate + " • " + "★".repeat(mini(count, 5))
 	elif id in s.sites:
 		text += "\nБез охраны"
 	return text
+
+
+func _star_row(c: Vector2, n: int) -> void:
+	# M08 (аудит): ряд из n пятиконечных звёзд силы над дозорным.
+	var step := 9.0
+	var x0: float = c.x - (n - 1) * step * 0.5
+	for i in n:
+		var center := Vector2(x0 + i * step, c.y)
+		var pts := PackedVector2Array()
+		for k in 10:
+			var ang := -PI / 2.0 + k * PI / 5.0
+			var rr := 4.5 if k % 2 == 0 else 1.9
+			pts.append(center + Vector2(cos(ang), sin(ang)) * rr)
+		draw_colored_polygon(pts, Color("ffd75e"))
 
 
 func _markers(start: Vector2) -> void:
@@ -196,6 +213,11 @@ func _markers(start: Vector2) -> void:
 			draw_circle(at, 7, Color("cb2336"))
 			draw_line(at + Vector2.UP * 5, at + Vector2.DOWN, Color.WHITE, 2, true)
 			draw_circle(at + Vector2.DOWN * 4, 1.25, Color.WHITE)
+			# M08: звёзды силы охраны (разведка) — над дозорным.
+			var stars_n: int = (
+				mini(s.guards[i].size(), 5) if i in s.guards else 4
+			)
+			_star_row(at + Vector2(0, -14), stars_n)
 		if i in s.taken and s.sites[i] not in [3, 4, 5, 6]:
 			var at := p + Vector2(-.32, .31) * scale_px
 			draw_circle(at, 6, INK)

@@ -433,27 +433,35 @@ func hero_level() -> int:
 
 
 func grant_xp(n: int) -> int:
-	# Опыт героя — только внутри матча (§1, чат 18.12). За уровень — +1 в
-	# одно из двух: атака или защита (P01, чат 18.12; выбор игрока придёт
-	# с экраном навыков P02, §14). Возвращает прибавку эха (профиль).
+	# Опыт героя — только внутри матча (§1, чат 18.12). За уровень — выбор
+	# «+1 атака / +1 защита» (п.27 аудита: заменяет случайный бросок) плюс
+	# выбор навыка (P02/H38). Возвращает прибавку эха (профиль).
 	var old: int = int(state.get("xp", 0))
 	var fresh: int = old + n
 	state.xp = fresh
 	var ups: int = fresh / 100 - old / 100
-	for i in ups:
-		if randi() % 2 == 0:
-			state["atk"] = int(state.get("atk", 0)) + 1
-			note = "Новый уровень! Атака +1."
-		else:
-			state["def"] = int(state.get("def", 0)) + 1
-			note = "Новый уровень! Защита +1."
 	if ups > 0:
-		# P02/H38 (чат 18.12): за уровень — выбор одного из двух навыков.
+		state.pending_stats = int(state.get("pending_stats", 0)) + ups
 		state.pending_levels = int(state.get("pending_levels", 0)) + ups
+		note = "Новый уровень! Выберите усиление."
 		_fill_offer()
 	var echo := 10 if old % 100 + n >= 100 else 0
 	save()
 	return echo
+
+
+func pick_stat(id: String) -> bool:
+	# П.27 (аудит заглушек): за уровень игрок выбирает +1 атака или +1
+	# защита; без pending_stats или с чужим ключом — отказ.
+	if int(state.get("pending_stats", 0)) <= 0:
+		return false
+	if id != "atk" and id != "def":
+		return false
+	state[id] = int(state.get(id, 0)) + 1
+	state.pending_stats = int(state.get("pending_stats", 0)) - 1
+	note = "Атака +1." if id == "atk" else "Защита +1."
+	save()
+	return true
 
 
 func knows(id: String) -> bool:
