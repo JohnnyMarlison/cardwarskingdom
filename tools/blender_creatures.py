@@ -145,59 +145,61 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
                     )
                     parts.append(_add_sphere((sx * 0.37, -0.4, 0.02), (0.1, 0.1, 0.1), m_acc))
     elif kind == "neck":
-        # голова + глаза + украшения по фракции
-        parts.append(_add_sphere((0, 0.06, 0.04), (0.2, 0.2, 0.19), m_body))
+        # голова + глаза + украшения по фракции (чат 19.12: крупные простые
+        # глаза — стиль HoMM3 + Adventure Time; украшения «садятся» на голову)
+        parts.append(_add_sphere((0, 0.02, 0.04), (0.21, 0.21, 0.2), m_body))
         for sx in (1, -1):
-            parts.append(_add_sphere((sx * 0.08, 0.1, 0.19), (0.035, 0.035, 0.03), m_ink, seg=10))
-        suit = key[0]
+            parts.append(_add_sphere((sx * 0.09, 0.08, 0.2), (0.055, 0.055, 0.04), m_ink, seg=12))
+        suit = "G" if key == "C06" else key[0]   # чат 19.12: у стража свой венец
         if suit == "C":
-            parts.append(_add_cone((0, 0.28, 0), 0.15, 0.26, m_acc, verts=12))
-            parts.append(_add_sphere((0, 0.42, 0), (0.05, 0.05, 0.05), m_det, seg=10))
+            parts.append(_add_cone((0, 0.22, 0), 0.16, 0.26, m_acc, verts=12))
+            parts.append(_add_sphere((0, 0.3, 0), (0.05, 0.05, 0.05), m_det, seg=10))
         elif suit == "S":
-            parts.append(_add_sphere((0, 0.26, 0), (0.13, 0.1, 0.13), m_acc))
-            parts.append(_add_sphere((0.1, 0.3, 0.06), (0.05, 0.05, 0.05), m_det, seg=10))
+            parts.append(_add_sphere((0, 0.22, 0), (0.14, 0.1, 0.14), m_acc))
+            parts.append(_add_sphere((0.1, 0.26, 0.06), (0.05, 0.05, 0.05), m_det, seg=10))
         elif suit == "B":
             for dx, dz in ((-0.1, 0.04), (0.08, -0.06), (0.02, 0.1)):
-                parts.append(_add_sphere((dx, 0.24, dz), (0.07, 0.06, 0.07), m_acc, seg=10))
+                parts.append(_add_sphere((dx, 0.2, dz), (0.07, 0.06, 0.07), m_acc, seg=10))
             for sx in (1, -1):
                 parts.append(
-                    _add_cone((sx * 0.1, -0.02, 0.16), 0.03, 0.14, m_det,
+                    _add_cone((sx * 0.1, -0.04, 0.16), 0.03, 0.14, m_det,
                               rot=(1.2, 0, sx * 0.4), verts=8)
                 )
         elif suit == "I":
             for dx, rz in ((-0.09, -0.3), (0.02, 0.1), (0.1, 0.4)):
                 parts.append(
-                    _add_cone((dx, 0.26, 0), 0.06, 0.24, m_acc, rot=(0.15, rz, 0), verts=6)
+                    _add_cone((dx, 0.22, 0), 0.06, 0.24, m_acc, rot=(0.15, rz, 0), verts=6)
                 )
         elif suit == "N":
             for sx in (1, -1):
                 parts.append(
-                    _add_cone((sx * 0.13, 0.26, -0.02), 0.07, 0.24, m_det,
+                    _add_cone((sx * 0.13, 0.2, -0.02), 0.07, 0.24, m_det,
                               rot=(0, sx * 0.35, 0), verts=8)
                 )
-            parts.append(_add_sphere((0, 0.02, 0.2), (0.09, 0.07, 0.07), m_acc, seg=10))
+            parts.append(_add_sphere((0, -0.02, 0.21), (0.09, 0.07, 0.07), m_acc, seg=10))
         else:  # guardian
-            parts.append(_add_cone((0, 0.3, 0), 0.17, 0.3, m_acc, verts=12))
+            parts.append(_add_cone((0, 0.24, 0), 0.18, 0.3, m_acc, verts=12))
             for sx in (1, -1):
                 parts.append(
-                    _add_cone((sx * 0.16, 0.2, 0), 0.05, 0.26, m_det,
+                    _add_cone((sx * 0.16, 0.16, 0), 0.05, 0.26, m_det,
                               rot=(0, sx * 0.5, 0), verts=8)
                 )
         # пасть/улыбка
-        parts.append(_add_sphere((0, -0.02, 0.17), (0.1, 0.05, 0.06), m_det, seg=10))
+        parts.append(_add_sphere((0, -0.06, 0.18), (0.1, 0.05, 0.06), m_det, seg=10))
     elif kind in ("arm1", "arm-1"):
         sx = 1 if kind == "arm1" else -1
-        parts.append(_add_sphere((sx * 0.03, -0.2, 0), (0.09, 0.26, 0.09), m_body))
-        parts.append(_add_sphere((sx * 0.04, -0.44, 0.02), (0.1, 0.1, 0.1), m_acc))
+        parts.append(_add_sphere((sx * 0.03, -0.17, 0), (0.1, 0.27, 0.1), m_body))
+        parts.append(_add_sphere((sx * 0.04, -0.42, 0.02), (0.1, 0.1, 0.1), m_acc))
         if suit_style is SUIT_STYLE["I"]:
             parts.append(_add_cone((sx * 0.06, -0.1, 0), 0.05, 0.2, m_acc,
                                    rot=(0, sx * 0.7, 0), verts=6))
     elif kind.startswith("leg"):
-        parts.append(_add_sphere((0, -0.24, 0), (0.1, 0.27, 0.12), m_body))
-        parts.append(_add_sphere((0, -0.48, 0.04), (0.11, 0.08, 0.16), m_det))
+        parts.append(_add_sphere((0, -0.2, 0), (0.11, 0.28, 0.13), m_body))
+        parts.append(_add_sphere((0, -0.44, 0.04), (0.11, 0.08, 0.16), m_det))
     elif kind == "tail":
-        parts.append(_add_sphere((0, 0.18, -0.16), (0.08, 0.2, 0.08), m_body))
-        parts.append(_add_sphere((0, 0.36, -0.24), (0.07, 0.09, 0.07), m_acc))
+        # база тянется к корпусу (пивот z=-.48), кончик — вверх-назад
+        parts.append(_add_sphere((0, 0.14, 0.14), (0.08, 0.18, 0.2), m_body))
+        parts.append(_add_sphere((0, 0.3, -0.02), (0.07, 0.09, 0.1), m_acc))
     obj = _join(parts)
     _finish(obj, levels=1)
     if scale != 1.0:
