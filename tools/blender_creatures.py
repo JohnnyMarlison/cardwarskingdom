@@ -1,0 +1,361 @@
+"""Обновление визуальных моделей существ в Blender (чат 19.12).
+
+Стилизованные процедурные модели (примитивы + Subdivision Surface,
+vertex colors) → экспорт в формат godot/*.art (joint → [verts, faces,
+colors], LOD0/1) + превью Cycles CPU в tools/creature_previews/.
+
+Запуск:
+  LD_LIBRARY_PATH=.local/x11libs .venv/bin/python tools/blender_creatures.py [ключи...]
+  (без ключей — все существа + guardian; --no-preview только экспорт)
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import bpy
+
+ROOT = Path(__file__).resolve().parents[1]
+GODOT = ROOT / "godot"
+PREV = ROOT / "tools" / "creature_previews"
+
+DOGS = {"C01", "C02", "I04", "B04"}
+INK = "281e39"
+
+# Палитры фракций: тело, акцент, деталь.
+SUIT_STYLE = {
+    "C": ("ffd76a", "7ab648", "e8a33d"),  # кукуруза: золото, лист, початок
+    "S": ("ff9ec4", "fff2d7", "e0558f"),  # конфеты: розовый, крем, варенье
+    "B": ("6d8a44", "a8c46a", "54422c"),  # болото: мох, трава, ил
+    "I": ("9fd8ef", "e8f7ff", "5fa8d8"),  # лёд: голубой, снег, кристалл
+    "N": ("7a6bb5", "c9b8f2", "4b3f7a"),  # ночь: фиолет, лунный, тень
+    "G": ("ffb632", "70ba42", "361e35"),  # страж (guardian)
+}
+
+
+def _reset() -> None:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def _mat(name: str, hexcolor: str):
+    m = bpy.data.materials.new(name)
+    m["hex"] = hexcolor  # цвет — в custom prop для экспорта vertex colors
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    c = [int(hexcolor[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    # sRGB → линейный (Blender ожидает линейные входы)
+    lin = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    bsdf.inputs["Base Color"].default_value = (*lin, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.65
+    return m
+
+
+def _add_sphere(loc, scale, mat, seg: int = 16):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=max(6, seg // 2), location=loc)
+    o = bpy.context.active_object
+    o.scale = scale
+    o.data.materials.append(mat)
+    return o
+
+
+def _add_cone(loc, r1, h, mat, rot=(0, 0, 0), verts: int = 10):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, depth=h, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.data.materials.append(mat)
+    return o
+
+
+def _join(objs) -> object:
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    obj = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return obj
+
+
+def _finish(obj, levels: int = 1) -> object:
+    mod = obj.modifiers.new("subsurf", "SUBSURF")
+    mod.levels = levels
+    mod.render_levels = levels
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.ops.object.shade_smooth()
+    return obj
+
+
+def _colors_of(obj) -> list[str]:
+    """Цвет (hex) каждого вертекса из material_index полигонов."""
+    mats = [
+        m["hex"] if "hex" in m else "ffffff" for m in obj.data.materials
+    ]
+    vcol = [mats[0]] * len(obj.data.vertices)
+    for poly in obj.data.polygons:
+        name = mats[poly.material_index] if poly.material_index < len(mats) else mats[0]
+        for vi in poly.vertices:
+            vcol[vi] = name
+    return vcol
+
+
+def _joint_export(obj) -> list:
+    mesh = obj.data
+    verts = [[round(v, 5) for v in vertex.co] for vertex in mesh.vertices]
+    faces = [list(poly.vertices) for poly in mesh.polygons]
+    colors = _colors_of(obj)
+    return [verts, faces, colors]
+
+
+def _decimate(obj, ratio: float) -> object:
+    mod = obj.modifiers.new("dec", "DECIMATE")
+    mod.ratio = ratio
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return obj
+
+
+# ------------------------------------------------------------------ модели
+
+def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
+    """Собрать объекты одной части тела (в локальных координатах сустава)."""
+    body, accent, detail = suit_style
+    m_body = _mat("body_" + key + kind, body)
+    m_acc = _mat("acc_" + key + kind, accent)
+    m_det = _mat("det_" + key + kind, detail)
+    m_ink = _mat("ink_" + key + kind, INK)
+    parts = []
+
+    if kind == "spine":
+        if key in DOGS:
+            # собачье тело — вертикальное, как в оригинальном рендере
+            parts.append(_add_sphere((0, -0.06, 0), (0.26, 0.3, 0.23), m_body))
+            parts.append(_add_sphere((0, -0.04, 0.17), (0.17, 0.2, 0.12), m_acc))
+        else:
+            # торс + (если нет своих ног) — юбка/макушка в одной части
+            parts.append(_add_sphere((0, -0.02, 0), (0.3, 0.32, 0.23), m_body))
+            parts.append(_add_sphere((0, -0.02, 0.16), (0.2, 0.2, 0.12), m_acc))
+            legs_in_spine = not _has_joint(key, "leg0")
+            if legs_in_spine:
+                parts.append(_add_cone((0, -0.5, 0), 0.34, 0.8, m_body, verts=14))
+                parts.append(_add_sphere((0, -0.86, 0), (0.3, 0.1, 0.26), m_det))
+            arms_in_spine = not _has_joint(key, "arm1")
+            if arms_in_spine:
+                for sx in (1, -1):
+                    parts.append(
+                        _add_sphere((sx * 0.36, -0.16, 0), (0.09, 0.26, 0.09), m_body)
+                    )
+                    parts.append(_add_sphere((sx * 0.37, -0.4, 0.02), (0.1, 0.1, 0.1), m_acc))
+    elif kind == "neck":
+        # голова + глаза + украшения по фракции
+        parts.append(_add_sphere((0, 0.06, 0.04), (0.2, 0.2, 0.19), m_body))
+        for sx in (1, -1):
+            parts.append(_add_sphere((sx * 0.08, 0.1, 0.19), (0.035, 0.035, 0.03), m_ink, seg=10))
+        suit = key[0]
+        if suit == "C":
+            parts.append(_add_cone((0, 0.28, 0), 0.15, 0.26, m_acc, verts=12))
+            parts.append(_add_sphere((0, 0.42, 0), (0.05, 0.05, 0.05), m_det, seg=10))
+        elif suit == "S":
+            parts.append(_add_sphere((0, 0.26, 0), (0.13, 0.1, 0.13), m_acc))
+            parts.append(_add_sphere((0.1, 0.3, 0.06), (0.05, 0.05, 0.05), m_det, seg=10))
+        elif suit == "B":
+            for dx, dz in ((-0.1, 0.04), (0.08, -0.06), (0.02, 0.1)):
+                parts.append(_add_sphere((dx, 0.24, dz), (0.07, 0.06, 0.07), m_acc, seg=10))
+            for sx in (1, -1):
+                parts.append(
+                    _add_cone((sx * 0.1, -0.02, 0.16), 0.03, 0.14, m_det,
+                              rot=(1.2, 0, sx * 0.4), verts=8)
+                )
+        elif suit == "I":
+            for dx, rz in ((-0.09, -0.3), (0.02, 0.1), (0.1, 0.4)):
+                parts.append(
+                    _add_cone((dx, 0.26, 0), 0.06, 0.24, m_acc, rot=(0.15, rz, 0), verts=6)
+                )
+        elif suit == "N":
+            for sx in (1, -1):
+                parts.append(
+                    _add_cone((sx * 0.13, 0.26, -0.02), 0.07, 0.24, m_det,
+                              rot=(0, sx * 0.35, 0), verts=8)
+                )
+            parts.append(_add_sphere((0, 0.02, 0.2), (0.09, 0.07, 0.07), m_acc, seg=10))
+        else:  # guardian
+            parts.append(_add_cone((0, 0.3, 0), 0.17, 0.3, m_acc, verts=12))
+            for sx in (1, -1):
+                parts.append(
+                    _add_cone((sx * 0.16, 0.2, 0), 0.05, 0.26, m_det,
+                              rot=(0, sx * 0.5, 0), verts=8)
+                )
+        # пасть/улыбка
+        parts.append(_add_sphere((0, -0.02, 0.17), (0.1, 0.05, 0.06), m_det, seg=10))
+    elif kind in ("arm1", "arm-1"):
+        sx = 1 if kind == "arm1" else -1
+        parts.append(_add_sphere((sx * 0.03, -0.2, 0), (0.09, 0.26, 0.09), m_body))
+        parts.append(_add_sphere((sx * 0.04, -0.44, 0.02), (0.1, 0.1, 0.1), m_acc))
+        if suit_style is SUIT_STYLE["I"]:
+            parts.append(_add_cone((sx * 0.06, -0.1, 0), 0.05, 0.2, m_acc,
+                                   rot=(0, sx * 0.7, 0), verts=6))
+    elif kind.startswith("leg"):
+        parts.append(_add_sphere((0, -0.24, 0), (0.1, 0.27, 0.12), m_body))
+        parts.append(_add_sphere((0, -0.48, 0.04), (0.11, 0.08, 0.16), m_det))
+    elif kind == "tail":
+        parts.append(_add_sphere((0, 0.18, -0.16), (0.08, 0.2, 0.08), m_body))
+        parts.append(_add_sphere((0, 0.36, -0.24), (0.07, 0.09, 0.07), m_acc))
+    obj = _join(parts)
+    _finish(obj, levels=1)
+    if scale != 1.0:
+        obj.scale = (scale, scale, scale)
+        bpy.ops.object.transform_apply(scale=True)
+    return obj
+
+
+_cache_joints: dict = {}
+
+
+def _has_joint(key: str, joint: str) -> bool:
+    """Есть ли сустав у существа в ТЕКУЩЕМ файле (сохраняем топологию)."""
+    if key not in _cache_joints:
+        name = ("guardian" if key == "C06" else "fighter" + key) + "1.art"
+        path = GODOT / name
+        if path.exists():
+            _cache_joints[key] = set(json.loads(path.read_text()))
+        else:
+            _cache_joints[key] = set()
+    return joint in _cache_joints[key]
+
+
+def generate(key: str, preview: bool = True) -> None:
+    suit = "G" if key == "C06" else key[0]
+    style = SUIT_STYLE[suit]
+    cost = _COSTS.get(key, 3)
+    scale = round(0.92 + cost * 0.03, 3)
+    joints = sorted(_cache_joints.get(key) or _existing_joints(key))
+    out: dict = {}
+    _reset()
+    for kind in joints:
+        obj = _build_joint(kind, key, style, scale)
+        out[kind] = _joint_export(obj)
+        bpy.data.objects.remove(obj, do_unlink=True)
+    name = ("guardian" if key == "C06" else "fighter" + key)
+    (GODOT / f"{name}1.art").write_text(
+        json.dumps(out, separators=(",", ":")), encoding="utf-8"
+    )
+    # LOD0 — та же геометрия с decimate (как в старом пайплайне).
+    _reset()
+    lod0: dict = {}
+    for kind in joints:
+        obj = _build_joint(kind, key, style, scale)
+        _decimate(obj, 0.45)
+        lod0[kind] = _joint_export(obj)
+        bpy.data.objects.remove(obj, do_unlink=True)
+    (GODOT / f"{name}0.art").write_text(
+        json.dumps(lod0, separators=(",", ":")), encoding="utf-8"
+    )
+    print(f"{key}: joints={joints} → {name}0/1.art")
+    if preview:
+        _preview(key, out)
+
+
+def _existing_joints(key: str) -> set:
+    name = ("guardian" if key == "C06" else "fighter" + key) + "1.art"
+    path = GODOT / name
+    return set(json.loads(path.read_text())) if path.exists() else {"spine", "neck"}
+
+
+def _preview(key: str, mesh: dict) -> None:
+    """Ортопревью Cycles CPU — для отчёта и контроля качества."""
+    _reset()
+    # Собрать все суставы в мировую позу (как mount() в harvest.gd).
+    import math
+
+    for kind, data in mesh.items():
+        verts, faces, colors = data
+        if kind in ("arm1", "arm-1"):
+            off = (0.34 if kind == "arm1" else -0.34, 0.99, 0.06)
+        elif kind == "neck":
+            off = (0, 1.27, 0.0)
+        elif kind == "tail":
+            off = (0, 0.98, -0.48)
+        elif kind.startswith("leg"):
+            idx = int(kind[-1])
+            off = (0.18 if idx % 2 else -0.18, 0.84, 0.32 if idx < 2 else -0.32)
+        else:
+            off = (0, 0.98, 0)
+        me = bpy.data.meshes.new(kind)
+        me.from_pydata([verts[i] for i in range(len(verts))], [], faces)
+        mats = {}
+        for vi, cname in enumerate(colors):
+            if cname not in mats:
+                mats[cname] = _mat(f"{kind}_{cname}", cname)
+        for m in mats.values():
+            me.materials.append(m)
+        for pi, poly in enumerate(me.polygons):
+            # colors заданы по вертексам — берём цвет первого вертекса полигона
+            poly.material_index = list(mats).index(colors[poly.vertices[0]])
+        ob = bpy.data.objects.new(kind, me)
+        ob.location = off
+        bpy.context.collection.objects.link(ob)
+    # камера + свет
+    cam_data = bpy.data.cameras.new("cam")
+    cam = bpy.data.objects.new("cam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    cam.location = (3.0, 1.0, 1.15)
+    from mathutils import Matrix, Vector
+
+    loc = Vector((3.0, 1.0, 1.15))
+    target = Vector((0, 0.78, 0))
+    back = (loc - target).normalized()
+    right = Vector((0, 1, 0)).cross(back)
+    if right.length < 1e-4:
+        right = Vector((0, 0, 1))
+    right.normalize()
+    up = back.cross(right)
+    rot = Matrix((right, up, back)).transposed()
+    cam.location = loc
+    cam.rotation_euler = rot.to_euler()
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 2.0
+    bpy.context.scene.camera = cam
+    sun_data = bpy.data.lights.new("sun", "SUN")
+    sun_data.energy = 5.0
+    sun = bpy.data.objects.new("sun", sun_data)
+    bpy.context.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(45), math.radians(-15), math.radians(35))
+    fill_data = bpy.data.lights.new("fill", "SUN")
+    fill_data.energy = 1.6
+    fill = bpy.data.objects.new("fill", fill_data)
+    bpy.context.collection.objects.link(fill)
+    fill.rotation_euler = (math.radians(60), math.radians(20), math.radians(-140))
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.render.resolution_x = 320
+    scene.render.resolution_y = 320
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.world = bpy.data.worlds.new("w")
+    scene.world.use_nodes = True
+    bg = scene.world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (0.16, 0.17, 0.22, 1)
+    bg.inputs[1].default_value = 1.0
+    PREV.mkdir(exist_ok=True)
+    scene.render.filepath = str(PREV / f"{key}.png")
+    bpy.ops.render.render(write_still=True)
+    print(f"  preview → {PREV / (key + '.png')}")
+
+
+_CARDS = json.loads((ROOT / "data" / "cards.json").read_text(encoding="utf-8"))
+_COSTS = {k: int(v.get("cost", 3)) for k, v in _CARDS.items()}
+
+
+def main() -> int:
+    keys = [a for a in sys.argv[1:] if not a.startswith("--")]
+    preview = "--no-preview" not in sys.argv
+    if not keys:
+        keys = sorted(k for k in _CARDS if _CARDS[k].get("hp"))
+    for key in keys:
+        if key == "C06" or not key.startswith("F"):
+            generate(key, preview=preview)
+    print("BLEND_MODELS_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
