@@ -88,7 +88,11 @@ func run(scene) -> bool:
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
 	await snapshot(scene, "council")
-	await gesture(scene, scene.panel.offset + Vector2(214, 282))
+	# Раскладка совета 19.12: ряд0 = 5 жилищ (шаг 240), стартовые два уже
+	# «Построено» → «Нанять», «Построить» у i=2: x=47+480+15..744, y=262..306.
+	# Старый адрес (214, 282) попадает в «Нанять» стартового дома и открывает
+	# вербовку — уровни не меняются, ассерт T05 падает.
+	await gesture(scene, scene.panel.offset + Vector2(643, 284))
 	if scene.hub.trip.state.levels[0] != 1:
 		return fail("T05")
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))

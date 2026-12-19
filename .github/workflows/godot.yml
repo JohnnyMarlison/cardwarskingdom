@@ -138,9 +138,14 @@ jobs:
           python-version: '3.11'
       - name: Validate geometry and save editable Blender master
         run: |
-          pip install 'numpy<2' bpy==4.3.0
-          python tools/harvest.py --blend
-          git diff --exit-code godot/guardian0.art godot/guardian1.art godot/fighter*.art
+          # Канон-генератор арта — tools/blender_creatures.py (bpy 4.4.0,
+          # та же версия, что у локальной генерации; 4.3.0 давала ложный
+          # diff). OpenSubdiv плавает на ~1e-5 между запусками (параллельный
+          # subsurf), поэтому вместо git diff — сверка с допуском.
+          pip install 'numpy<2' bpy==4.4.0
+          python tools/blender_creatures.py --no-preview --blend
+          python tools/art_drift_check.py
+          ls -lh Harvest.blend
       - uses: actions/upload-artifact@v5
         with:
           name: Harvest-Blender

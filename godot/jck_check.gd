@@ -114,7 +114,8 @@ func _test_damage_formula() -> void:
 	tgt["def"] = 50
 	var hp: int = tgt.hp
 	g.act("attack", int(att.lane), int(tgt.lane))
-	check(hp - int(tgt.hp) == 1, "F01/F03 атака2 × защита50%% = 1")
+	# чат 19.12: C01 atk3, флюп себе +1 (союзников нет) → 4 × 50% = 2 (floor)
+	check(hp - int(tgt.hp) == 2, "F01/F03 атака4 × защита50%% = 2")
 
 	var g2 = battle(["C01"], ["S01"])
 	g2.act("play", 0, 0)
@@ -179,8 +180,8 @@ func _test_crit() -> void:
 		var tgt = row1(g)[0]
 		var hp: int = tgt.hp
 		g.act("attack", 0, int(tgt.lane))
-		# Броня1 I03 (чат 19.12): крит 3×2=6 ×99% → 5
-		if hp - int(tgt.hp) == 5:
+		# Броня1 I03 (чат 19.12): N02 atk4, крит 4×2=8 ×99% → 7
+		if hp - int(tgt.hp) == 7:
 			found = true
 			break
 	check(found, "F04 крит N02 12%%×2 находится за 80 seed")
@@ -194,7 +195,7 @@ func _test_spell_bypass_def() -> void:
 	var tgt = row1(g)[0]
 	tgt["def"] = 90
 	check(g.act("play", 0, int(tgt.lane)), "SP01 летит в цель")
-	check(5 - int(tgt.hp) == 3, "F06 заклинание обходит защиту (3 урона)")
+	check(int(tgt.cap) - int(tgt.hp) == 3, "F06 заклинание обходит защиту (3 урона)")
 
 
 func _test_no_cap_growth() -> void:

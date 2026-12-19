@@ -86,24 +86,45 @@ def _finish(obj, levels: int = 1) -> object:
 
 
 def _colors_of(obj) -> list[str]:
-    """Цвет (hex) каждого вертекса из material_index полигонов."""
+    """Цвет (hex) каждого вертекса: min по соседним полигонам.
+
+    Порядок полигонов после subsurf плавает — агрегируем детерминированно
+    (лексикографический минимум), иначе цвет шва меняется между запусками.
+    """
     mats = [
         m["hex"] if "hex" in m else "ffffff" for m in obj.data.materials
     ]
-    vcol = [mats[0]] * len(obj.data.vertices)
+    best: dict[int, str] = {}
     for poly in obj.data.polygons:
         name = mats[poly.material_index] if poly.material_index < len(mats) else mats[0]
         for vi in poly.vertices:
-            vcol[vi] = name
-    return vcol
+            if vi not in best or name < best[vi]:
+                best[vi] = name
+    return [best.get(i, mats[0]) for i in range(len(obj.data.vertices))]
 
 
 def _joint_export(obj) -> list:
     mesh = obj.data
-    verts = [[round(v, 5) for v in vertex.co] for vertex in mesh.vertices]
-    faces = [list(poly.vertices) for poly in mesh.polygons]
     colors = _colors_of(obj)
-    return [verts, faces, colors]
+    # Швы сфер дают дубли-вершины, а порядок полигонов subsurf плавает между
+    # запусками. Канонизация: сварка дублей (позиция+цвет), сортировка вершин
+    # и полигонов — иначе git diff в sculpt-джобе недетерминирован.
+    raw = [
+        (tuple(round(c, 5) for c in vertex.co), colors[i])
+        for i, vertex in enumerate(mesh.vertices)
+    ]
+    keys = sorted(set(raw))                   # (pos, hex) — полный канонический порядок
+    index = {key: i for i, key in enumerate(keys)}
+    owner = [index[key] for key in raw]       # финальные индексы, не порядок вставки
+    verts = [[*key[0]] for key in keys]
+    vcolors = [key[1] for key in keys]
+    faces: set[tuple] = set()
+    for poly in mesh.polygons:
+        face = tuple(owner[j] for j in poly.vertices)
+        if len(set(face)) == len(face):       # вырожденный после сварки — мимо
+            faces.add(face)
+    faces = sorted(faces)                     # winding сохранён внутри кортежа
+    return [verts, [list(f) for f in faces], vcolors]
 
 
 def _decimate(obj, ratio: float) -> object:
@@ -347,6 +368,88 @@ _CARDS = json.loads((ROOT / "data" / "cards.json").read_text(encoding="utf-8"))
 _COSTS = {k: int(v.get("cost", 3)) for k, v in _CARDS.items()}
 
 
+def _save_blend() -> None:
+    """Harvest.blend из godot/*.art — артефакт sculpt-джоба в CI.
+
+    Читает готовые LOD1-файлы, расставляет существа по сетке, добавляет
+    камеру/свет (как в превью) и сохранит blend рядом с корнем репо.
+    """
+    import glob as _glob
+    import math
+
+    from mathutils import Matrix, Vector
+
+    _reset()
+    files = sorted(_glob.glob(str(GODOT / "fighter*.art"))) + [
+        str(GODOT / "guardian0.art"),
+        str(GODOT / "guardian1.art"),
+    ]
+    col = 0
+    row = 0
+    for idx, path in enumerate(files):
+        if path.endswith("0.art"):
+            continue                          # LOD1 — эталон, LOD0 пропускаем
+        name = Path(path).name[:-5]           # fighterC0111.art → fighterC0111
+        data = json.loads(open(path, encoding="utf-8").read())
+        base_x = (idx % 6) * 3.0
+        base_y = -(idx // 6) * 3.0
+        for kind, (verts, faces, colors) in data.items():
+            if kind in ("arm1", "arm-1"):
+                off = (0.34 if kind == "arm1" else -0.34, 0.99, 0.06)
+            elif kind == "neck":
+                off = (0, 1.27, 0.0)
+            elif kind == "tail":
+                off = (0, 0.98, -0.48)
+            elif kind.startswith("leg"):
+                leg_i = int(kind[-1])
+                off = (0.18 if leg_i % 2 else -0.18, 0.84, 0.32 if leg_i < 2 else -0.32)
+            else:
+                off = (0, 0.98, 0)
+            me = bpy.data.meshes.new(f"{name}_{kind}")
+            me.from_pydata([list(v) for v in verts], [], [list(f) for f in faces])
+            mats: dict = {}
+            for cname in colors:
+                if cname not in mats:
+                    mats[cname] = _mat(f"{name}_{kind}_{cname}", cname)
+            for m in mats.values():
+                me.materials.append(m)
+            order = list(mats)
+            for poly in me.polygons:
+                poly.material_index = order.index(colors[poly.vertices[0]])
+            ob = bpy.data.objects.new(f"{name}_{kind}", me)
+            ob.location = (base_x + off[0], base_y + off[1], off[2])
+            bpy.context.collection.objects.link(ob)
+        col += 1
+        if col >= 6:
+            col = 0
+            row += 1
+    # камера + свет (та же схема, что в _preview)
+    cam_data = bpy.data.cameras.new("cam")
+    cam = bpy.data.objects.new("cam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    loc = Vector((7.5, -4.5, 9.0))
+    target = Vector((7.5, -4.5, 0.8))
+    back = (loc - target).normalized()
+    right = Vector((0, 1, 0)).cross(back)
+    if right.length < 1e-4:
+        right = Vector((0, 0, 1))
+    right.normalize()
+    up = back.cross(right)
+    cam.location = loc
+    cam.rotation_euler = Matrix((right, up, back)).transposed().to_euler()
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 18.0
+    bpy.context.scene.camera = cam
+    sun_data = bpy.data.lights.new("sun", "SUN")
+    sun_data.energy = 5.0
+    sun = bpy.data.objects.new("sun", sun_data)
+    bpy.context.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(45), math.radians(-15), math.radians(35))
+    out = ROOT / "Harvest.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(out))
+    print(f"BLEND_SAVED {out} objects={len(bpy.data.objects)}")
+
+
 def main() -> int:
     keys = [a for a in sys.argv[1:] if not a.startswith("--")]
     preview = "--no-preview" not in sys.argv
@@ -356,6 +459,8 @@ def main() -> int:
         if key == "C06" or not key.startswith("F"):
             generate(key, preview=preview)
     print("BLEND_MODELS_OK")
+    if "--blend" in sys.argv:
+        _save_blend()
     return 0
 
 

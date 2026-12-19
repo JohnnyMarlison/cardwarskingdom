@@ -10,3 +10,6 @@ godot/.godot/
 # исходные ответы анкет не публикуются в Git без согласования
 docs/workspace/start-answers-*.json
 card-wars-*-answers-*.json
+
+# Артефакт sculpt-джоба (сгенерируется в CI)
+Harvest.blend
