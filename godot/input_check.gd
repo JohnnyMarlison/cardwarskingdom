@@ -225,10 +225,17 @@ func run(scene) -> bool:
 			scene.locked(), hits, hand_n, hand0,
 		]
 	)
+	var hub0: bool = scene.hub.visible
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
 	print("DIAG T10 after hub=%s" % scene.hub.visible)
 	if not scene.hub.visible:
-		return fail("T10")
+		return fail(
+			"T10 off=%s hub0=%s act=%s lock=%s hits=%s hand0=%s inhand=%s"
+			% [
+				scene.panel.offset, hub0, scene.game.active, scene.locked(), hits, hand0,
+				hand0.has_point(Vector2(60, 100)),
+			]
+		)
 	await snapshot(scene, "preview")
 	await gesture(scene, scene.panel.offset + Vector2(650, 605))
 	if scene.hub.visible:
