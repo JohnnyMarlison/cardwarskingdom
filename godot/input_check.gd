@@ -105,6 +105,12 @@ func run(scene) -> bool:
 		return fail("T06")
 	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
 	await snapshot(scene, "barracks")
+	# Чат батча: жилище открывает окно СВОЕГО существа — существо I уже в
+	# отряде (старт), кнопка «В отряде» выключена. Найм через жилище III
+	# (постройка T05): «Зал строительства» из палаты → «Нанять» i=2 в совете
+	# → окно жилища III → «Нанять» (635,485).
+	await gesture(scene, scene.panel.offset + Vector2(1042, 602))
+	await gesture(scene, scene.panel.offset + Vector2(643, 284))
 	await gesture(scene, scene.panel.offset + Vector2(635, 485))
 	if trip.state.army.size() != 3:
 		return fail("T07")
