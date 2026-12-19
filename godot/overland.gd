@@ -2,6 +2,8 @@ extends SubViewport
 ## Orthographic diorama. Stretch depth to keep projected ground squares aligned with input.
 const DEPTH = 1.25
 const PALETTE = ["74904c", "de83a6", "3e704d", "564974", "bc9255", "26597a"]
+# Цвета фракций-хозяев (совпадают с atlas.COLORS[0..3]).
+const OWNER = ["abc35a", "e3a1ad", "579781", "7962a0"]
 const ROOFS = ["aa3830", "953572", "314d46", "346799"]
 const BARK = "593830"
 const IVORY = "ffdfa1"
@@ -164,6 +166,19 @@ func terrain(trip, i: int) -> void:
 	var color := Color(PALETTE[q]).darkened(wash)
 	if q == 5 and maxi(absi(p.x), absi(p.y)) > 11:
 		color = Color("514c57")
+	# Чат 19.12: оформление карты под стиль хозяев — ближайший замок
+	# (радиус 6 клеток) тянет землю к цвету фракции его владельца.
+	var here: Vector2i = trip.cell(i)
+	var best := 7
+	var owner := -1
+	for ti in s.towns.size():
+		var tc: Vector2i = trip.cell(s.towns[ti])
+		var reach: int = maxi(absi(tc.x - here.x), absi(tc.y - here.y))
+		if reach < best:
+			best = reach
+			owner = trip.faction(ti)
+	if owner >= 0 and best <= 6:
+		color = color.lerp(Color(OWNER[owner]), 0.34 * (1.0 - best / 7.0))
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
 	if q == 5:
 		_border(p, i in trip.GATE)
