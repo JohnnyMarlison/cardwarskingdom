@@ -55,6 +55,9 @@ var controls := []
 var border := preload("res://border.gd").new()
 var fans := []
 var next_ai := 0.0
+# Постановка за столом (docs/godot.md 60–61): первая сдача карты летят
+# из колоды; флаг ставит start_match и снимает refresh_hand.
+var dealing := false
 var history := VBoxContainer.new()
 var banner: Label
 var banner_motion: Tween
@@ -297,9 +300,19 @@ func start_match(chapter: int, training: bool) -> void:
 		item.free()
 	banner.hide()
 	orbiting = false
-	angle = 0
-	tilt = 14.5
+	# Переход камеры (60–61): старт с «взгляда со стороны», плавный подлёт
+	# к столу; тильт живёт в диапазоне _process [10, 15].
+	angle = 0.8
+	tilt = 10.0
 	aim()
+	var intro := create_tween().set_parallel(true)
+	intro.tween_property(self, "angle", 0.0, 1.15).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
+	intro.tween_property(self, "tilt", 14.5, 1.15).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
+	dealing = true
 	sandbox = chapter == -3
 	sandbox_done = false
 	sandbox_log.clear()
@@ -478,6 +491,28 @@ func refresh_hand() -> void:
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)
 			slots[i] = btn
+	if dealing:
+		# Постановка за столом (60–61): карта первой сдачи приезжает из
+		# колоды — снизу, с доводкой поворота и проявлением, каскадом.
+		dealing = false
+		var step := 0
+		for node in hand.get_children():
+			var card := node as Control
+			var final_pos: Vector2 = card.position
+			var final_rot: float = card.rotation
+			card.position = final_pos + Vector2(0, 110)
+			card.rotation = 0.0
+			card.modulate.a = 0.0
+			var tw := card.create_tween().set_parallel(true)
+			var lag: float = 0.06 * step
+			tw.tween_property(card, "position", final_pos, 0.34).set_trans(
+				Tween.TRANS_CUBIC
+			).set_ease(Tween.EASE_OUT).set_delay(lag)
+			tw.tween_property(card, "rotation", final_rot, 0.34).set_trans(
+				Tween.TRANS_SINE
+			).set_ease(Tween.EASE_OUT).set_delay(lag)
+			tw.tween_property(card, "modulate:a", 1.0, 0.24).set_delay(lag)
+			step += 1
 
 
 func _hand_info(key: String, i: int) -> Dictionary:
