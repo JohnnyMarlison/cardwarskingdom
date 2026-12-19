@@ -2,8 +2,9 @@
   "C01": {
     "name": "Cool Dog",
     "cost": 2,
-    "atk": 2,
+    "atk": 3,
     "hp": 3,
+    "move": "walk",
     "text": "Флюп: +1 ATK союзнику",
     "rarity": "Common"
   },
@@ -12,6 +13,7 @@
     "cost": 3,
     "atk": 3,
     "hp": 4,
+    "move": "walk",
     "text": "Рывок",
     "rarity": "Rare"
   },
@@ -20,6 +22,7 @@
     "cost": 6,
     "atk": 5,
     "hp": 7,
+    "move": "fly",
     "text": "Флюп: сбивает щит и наносит 2 урона",
     "rarity": "Epic"
   },
@@ -28,6 +31,7 @@
     "cost": 1,
     "atk": 1,
     "hp": 3,
+    "move": "walk",
     "text": "Пассив: +1 HP на кукурузном поле",
     "rarity": "Common"
   },
@@ -36,14 +40,16 @@
     "cost": 3,
     "atk": 3,
     "hp": 4,
+    "move": "fly",
     "text": "Провокация",
     "rarity": "Common"
   },
   "C06": {
     "name": "Corn Titan",
     "cost": 7,
-    "atk": 7,
-    "hp": 8,
+    "atk": 6,
+    "hp": 7,
+    "move": "walk",
     "text": "Флюп: +2 ATK всем кукурузным",
     "rarity": "Legendary"
   },
@@ -51,23 +57,26 @@
     "name": "Candy Guard",
     "cost": 2,
     "atk": 1,
-    "hp": 5,
+    "hp": 6,
+    "move": "fly",
     "text": "Флюп: +2 HP • Ответ 1",
     "rarity": "Common"
   },
   "S02": {
     "name": "Candy Golem",
     "cost": 4,
-    "atk": 4,
-    "hp": 6,
+    "atk": 5,
+    "hp": 8,
+    "move": "walk",
     "text": "Щит: поглощает первый урон",
     "rarity": "Rare"
   },
   "S03": {
     "name": "Peppermint Scout",
     "cost": 1,
-    "atk": 2,
+    "atk": 3,
     "hp": 1,
+    "move": "fly",
     "text": "Рывок",
     "rarity": "Common"
   },
@@ -76,14 +85,16 @@
     "cost": 3,
     "atk": 1,
     "hp": 4,
-    "text": "Флюп: лечит союзника на 3",
+    "move": "fly",
+    "text": "Флюп: лечит союзника на 4",
     "rarity": "Rare"
   },
   "S05": {
     "name": "Sugar Knight",
     "cost": 5,
-    "atk": 5,
+    "atk": 6,
     "hp": 6,
+    "move": "walk",
     "text": "Флюп: +1 ATK и +1 HP всем союзникам",
     "rarity": "Epic"
   },
@@ -91,7 +102,8 @@
     "name": "Swamp Thing",
     "cost": 4,
     "atk": 4,
-    "hp": 4,
+    "hp": 5,
+    "move": "walk",
     "text": "Яд 1 при атаке",
     "rarity": "Rare"
   },
@@ -100,6 +112,7 @@
     "cost": 1,
     "atk": 2,
     "hp": 2,
+    "move": "walk",
     "text": "Флюп: добрать карту",
     "rarity": "Common"
   },
@@ -108,6 +121,7 @@
     "cost": 5,
     "atk": 6,
     "hp": 5,
+    "move": "walk",
     "text": "Вампиризм",
     "rarity": "Epic"
   },
@@ -116,14 +130,16 @@
     "cost": 2,
     "atk": 3,
     "hp": 2,
+    "move": "walk",
     "text": "Игнорирует провокацию",
     "rarity": "Common"
   },
   "B05": {
     "name": "Toad Shaman",
     "cost": 3,
-    "atk": 2,
+    "atk": 3,
     "hp": 4,
+    "move": "walk",
     "text": "Флюп: наложить яд на врага",
     "rarity": "Rare"
   },
@@ -131,24 +147,27 @@
     "name": "Ice Imp",
     "cost": 3,
     "atk": 2,
-    "hp": 4,
+    "hp": 5,
+    "move": "walk",
     "text": "Флюп: заморозить на 1 ход",
     "rarity": "Common"
   },
   "I02": {
     "name": "Frost Archer",
-    "cost": 4,
+    "cost": 3,
     "atk": 4,
     "hp": 3,
+    "move": "walk",
     "text": "Дальний удар • Без ответа и провокации",
     "rarity": "Rare"
   },
   "I03": {
     "name": "Snow Golem",
-    "cost": 5,
+    "cost": 4,
     "atk": 3,
     "hp": 8,
     "def": 1,
+    "move": "walk",
     "text": "Не может атаковать, но имеет провокацию • Броня 1",
     "rarity": "Epic"
   },
@@ -157,38 +176,43 @@
     "cost": 2,
     "atk": 3,
     "hp": 2,
+    "move": "walk",
     "text": "Рывок",
     "rarity": "Common"
   },
   "I05": {
     "name": "Frozen Witch",
-    "cost": 6,
+    "cost": 5,
     "atk": 4,
     "hp": 6,
+    "move": "fly",
     "text": "Флюп: заморозить всех врагов на 1 ход",
     "rarity": "Legendary"
   },
   "N01": {
     "name": "Tree Trunks",
     "cost": 2,
-    "atk": 2,
+    "atk": 3,
     "hp": 4,
-    "text": "Флюп: +1 энергия",
+    "move": "fly",
+    "text": "Флюп: +1 энергия • добрать карту",
     "rarity": "Common"
   },
   "N02": {
     "name": "Mr. Fox",
     "cost": 3,
-    "atk": 3,
-    "hp": 4,
+    "atk": 4,
+    "hp": 5,
+    "move": "fly",
     "text": "Флюп: добрать карту • 12% крит ×2",
     "rarity": "Common"
   },
   "N03": {
     "name": "Ancient Psychic Tandem War Elephant",
     "cost": 6,
-    "atk": 6,
+    "atk": 7,
     "hp": 8,
+    "move": "fly",
     "text": "Флюп: 2 урона всем врагам",
     "rarity": "Legendary"
   },

@@ -623,6 +623,7 @@ class Battle:
             before = self.sides[att.side].energy
             self.sides[att.side].energy = min(MAX_ENERGY, before + 1)
             self._emit("energy", side=att.side, value=self.sides[att.side].energy, delta=+1)
+            self._draw_r01(att, src="flup")    # чат 19.12: прокрут колоды (N-архетип)
         elif k == "B05" and tgt.hp > 0:
             tgt.poison = POISON_DURATION
             tgt.poison_owner = att.side
@@ -642,11 +643,11 @@ class Battle:
         elif k == "S04":                         # чат 19.12: кейс отсутствовал
             others = [u for u in allies if u.uid != att.uid] or allies
             heal_t = min(others, key=lambda u: (u.hp - u.cap, u.uid))
-            self._heal(heal_t, 3)                # текст: «лечит союзника на 3»
+            self._heal(heal_t, 4)                # чат 19.12: лечение4 (S-архетип)
         elif k == "S05":
             for u in allies:
                 self._buff_atk(u, 1)
-                self._heal(u, 1)
+                self._heal(u, 1)                 # чат 19.12 (раунд3): лечение1 — баланс зеркала S–S
 
     def _buff_atk(self, u: Unit, n: int) -> None:
         u.atk = min(u.base_atk + 4, u.atk + n)       # кап старой игры (_buff)

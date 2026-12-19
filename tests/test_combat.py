@@ -33,7 +33,8 @@ def test_limit_buffs_and_extra_strikes():
     u = a.row[0] = Unit("C01", 2, 3, 3, False)
     u.strengthen(90)
     u.grow(50)
-    assert u.atk == 6 and u.cap == 9
+    # кап старой игры = cards.json atk + 4 (чат 19.12: C01 atk 3 → 7)
+    assert u.atk == 7 and u.cap == 9
     a.hand = ["F06", "F06"]
     assert b.act("play") and not b.act("play")
     assert a.hand == ["F06"]

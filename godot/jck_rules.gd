@@ -484,8 +484,16 @@ func _draw_r01(u: Dictionary) -> void:
 
 func _flup(att: Dictionary, tgt: Dictionary) -> void:
 	var k: String = att.key
-	var allies := units(int(att.side))
-	var foes := units(1 - int(att.side))
+	# Чат 19.12 (убрать из версии): цели только живые — паритет с jck/engine.py
+	# (раньше по мёртвым летели урон/лечение/заморозка — «призраки в промахе»).
+	var allies: Array = []
+	var foes: Array = []
+	for u in units(int(att.side)):
+		if int(u.hp) > 0:
+			allies.append(u)
+	for u in units(1 - int(att.side)):
+		if int(u.hp) > 0:
+			foes.append(u)
 	match k:
 		"C01":
 			var others: Array = []
@@ -515,6 +523,7 @@ func _flup(att: Dictionary, tgt: Dictionary) -> void:
 			_draw_r01(att)
 		"N01":
 			sides[int(att.side)].energy = mini(MAX_ENERGY, int(sides[int(att.side)].energy) + 1)
+			_draw_r01(att)  # чат 19.12: прокрут колоды (N-архетип)
 		"B05":
 			if int(tgt.hp) > 0:
 				tgt.poison = POISON_DURATION
@@ -542,11 +551,11 @@ func _flup(att: Dictionary, tgt: Dictionary) -> void:
 			for u in s4others:
 				if int(u.hp) - int(u.cap) < int(s4heal.hp) - int(s4heal.cap):
 					s4heal = u
-			_heal(s4heal, 3)  # чат 19.12: кейс отсутствовал; «лечит союзника на 3»
+			_heal(s4heal, 4)  # чат 19.12: лечение4 (S-архетип)
 		"S05":
 			for u in allies:
 				_buff_atk(u, 1)
-				_heal(u, 1)
+				_heal(u, 1)  # чат 19.12 (раунд3): лечение1 — баланс зеркала S–S
 		_:
 			pass
 

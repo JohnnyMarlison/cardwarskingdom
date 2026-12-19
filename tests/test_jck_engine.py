@@ -70,7 +70,8 @@ def test_f01_f03_damage_formula_percent_defense():
     tgt.def_pct = 50
     hp = tgt.hp
     b.attack(att.uid, tgt.uid)
-    assert hp - tgt.hp == 1             # 2 × 50% = 1 (floor в конце, §14#6)
+    # чат 19.12: C01 atk 3, флюп себе +1 (союзников нет) → 4 × 50% = 2 (floor, §14#6)
+    assert hp - tgt.hp == 2
 
     b2 = make(["C01"], ["S01"])
     b2.summon("C01")
@@ -125,8 +126,8 @@ def test_f04_crit_from_card_text():
     att, tgt = units(b, 0)[0], units(b, 1)[0]
     b.attack(att.uid, tgt.uid)
     dmg = [e for e in b.events if e["e"] == "damage"][-1]
-    # 3 × 2 (крит), Броня1 I03 (чат 19.12): 6×99% → 5 — крит доказан (без него 2)
-    assert dmg["amount"] == 5
+    # 4 × 2 (крит; чат 19.12: N02 atk 4), Броня1 I03: 8×99% → 7 — крит доказан (без него 3)
+    assert dmg["amount"] == 7
 
 
 def test_f06_spells_bypass_defense():
@@ -138,7 +139,7 @@ def test_f06_spells_bypass_defense():
     tgt = units(b, 1)[0]
     tgt.def_pct = 90
     b.play_card(hand_i(b, "SP01"), target_uid=tgt.uid)
-    assert 5 - tgt.hp == 3              # SP01 = 3 урона по тексту (§6.0)
+    assert tgt.cap - tgt.hp == 3         # SP01 = 3 урона по тексту (§6.0; cap динамичен)
 
 
 def test_f07_no_max_hp_growth():

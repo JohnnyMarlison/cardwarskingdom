@@ -20,10 +20,11 @@ from jck import data as D                      # noqa: E402
 from jck.ai import take_turn                   # noqa: E402
 from jck.engine import Battle, BattleError     # noqa: E402
 
-# Карты, правленные чатом 19.12 (флюп-включение, тексты, броня, рывок).
+# Карты, правленные чатом 19.12 (флюп-включение, тексты, броня, рывок) +
+# доработка по архетипам (чат 19.12, §6.6): статы/лечение/прокрут.
 CHANGED = [
-    "C01", "C02", "C03", "C06", "S01", "S04", "S05", "B02", "B05",
-    "I01", "I03", "I05", "N01", "N02", "N03", "SP05",
+    "C01", "C02", "C03", "C06", "S01", "S02", "S04", "S05", "B01", "B02",
+    "B03", "B05", "I01", "I03", "I05", "N01", "N02", "N03", "SP05",
 ]
 # Ключи с «Флюп:» в тексте — обязаны иметь кейс в _flup (статический контроль).
 # C02 (чат 19.12): текст сменился на «Рывок» (§14#2) — кейс в _flup оставлен
@@ -70,6 +71,16 @@ def _first(b: Battle, side: int, key: str):
     return None
 
 
+class _ZeroRng:
+    """Всегда попадает (как в test_f04): random→0, choice→первый."""
+
+    def random(self) -> float:
+        return 0.0
+
+    def choice(self, seq):
+        return seq[0]
+
+
 def probe(key: str, cards: dict) -> str:
     """Проверить эффект правленой карты в изолированном сценарии."""
     if key == "C02":  # рывок: не устает в ход призыва (без линий, §14#2)
@@ -95,6 +106,53 @@ def probe(key: str, cards: dict) -> str:
         if i03 is None or not tgt.key == "I03":
             fail("I03: спавн не удался")
         return "I03: броня1 (4→3)"
+    if key == "S02":  # спавн-щит поглощает первое попадание
+        b = _battle([key], ["C04"])
+        b.sides[0].energy = 30
+        b.summon(key)
+        b.end_turn()
+        b.sides[1].energy = 10
+        b.summon("C04")
+        b.end_turn()
+        b.end_turn()                     # следующий ход s1: C04 свежий и активен
+        b.rng = _ZeroRng()
+        tgt = _first(b, 0, "S02")
+        hp = tgt.hp
+        b.attack(_first(b, 1, "C04").uid, tgt.uid)
+        if tgt.hp != hp or tgt.shield:
+            fail(f"S02: щит не поглотил (hp {hp}→{tgt.hp}, shield={tgt.shield})")
+        return "S02: спавн-щит поглощает удар"
+    if key == "B01":  # яд при атаке (пассив, не флюп)
+        b = _battle([key], ["S01"])
+        b.sides[0].energy = 30
+        b.summon(key)
+        b.end_turn()
+        b.sides[1].energy = 10
+        b.summon("S01")
+        b.end_turn()
+        b.sides[0].energy = 30
+        b.rng = _ZeroRng()
+        tgt = _first(b, 1, "S01")
+        b.attack(_first(b, 0, "B01").uid, tgt.uid)
+        if tgt.poison != 3:
+            fail(f"B01: яд не наложен ({tgt.poison})")
+        return "B01: яд при атаке"
+    if key == "B03":  # вампиризм: лечение2 при нанесённом уроне
+        b = _battle([key], ["C04"])
+        b.sides[0].energy = 30
+        att = b.summon(key)
+        att.hp = max(1, att.cap - 3)
+        b.end_turn()
+        b.sides[1].energy = 10
+        b.summon("C04")
+        b.end_turn()
+        b.sides[0].energy = 30
+        b.rng = _ZeroRng()
+        before = att.hp
+        b.attack(att.uid, _first(b, 1, "C04").uid)
+        if att.hp <= before:
+            fail(f"B03: вампиризм не вылечил ({before}→{att.hp})")
+        return "B03: вампиризм +2"
     if key == "SP05":  #2 урона + яд1 врагу
         b = _battle(["SP05", "C01"], ["S01"])
         b.sides[0].energy = 10
@@ -159,7 +217,7 @@ def probe(key: str, cards: dict) -> str:
         b2.attack(s04.uid, _first(b2, 1, "C05").uid)
         if ally.hp <= before:
             fail(f"S04: союзник не подлечен ({before}→{ally.hp})")
-        return "S04: лечит союзника на3"
+        return "S04: лечит союзника на4"
     if key == "S05":
         if not any(e["e"] == "buff" for e in ev) or not any(
             e["e"] == "heal" for e in ev
