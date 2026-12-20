@@ -24,7 +24,7 @@ jobs:
           code=$?
           cat jck.log
           if [ "$code" -ne 0 ] || ! grep -q JCK_OK jck.log || grep -q 'FAIL' jck.log || grep -q 'ERROR:' jck.log; then
-            echo "::error title=JCK::$(head -c 3500 jck.log | tr '\n' ' | ')"
+            echo "::error title=JCK::$(tail -c 6000 jck.log | tr '\n' ' | ')"
             exit 1
           fi
       - name: Four faction encounter matrix
