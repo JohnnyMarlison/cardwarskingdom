@@ -159,6 +159,9 @@ func show_preview(index: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
+		get_tree().change_scene_to_file("res://production/corn_lab/launcher.tscn")
+		return
 	if event.is_action_pressed("ui_cancel"):
 		preview.visible = false
 

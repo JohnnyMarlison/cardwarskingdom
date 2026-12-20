@@ -130,3 +130,8 @@ func capture() -> void:
 func snapshot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://production/corn_final_pair/previews/" + name + ".png")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
+		get_tree().change_scene_to_file("res://production/corn_lab/launcher.tscn")

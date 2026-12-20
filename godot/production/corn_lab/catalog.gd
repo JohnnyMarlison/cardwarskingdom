@@ -40,4 +40,6 @@ const CARDS := {
 static func art_path(id: String) -> String:
 	if id in ["maize_arrow", "legion_of_pops", "ring_of_damage", "cornlands", "gang_up"]:
 		return "res://production/archer_dan/cards/art/" + id + ".png"
+	if id in ["underdogs", "frenzy_ring", "genies_wish", "bffs", "field_dressing", "yolked_potion", "ghost_of_maize", "camp_kernel", "royal_revelry", "lucky_penny"]:
+		return "res://production/corn_lab/art/" + id + ".jpg"
 	return ""

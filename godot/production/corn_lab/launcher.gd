@@ -50,7 +50,7 @@ func _ready() -> void:
 	button("Линейка и анимации", Rect2(35,645,238,42), func(): get_tree().change_scene_to_file("res://production/corn_final_pair/showcase.tscn"))
 	button("Боевая проба Archer", Rect2(283,645,238,42), func(): get_tree().change_scene_to_file("res://production/archer_dan/cards/lab.tscn"))
 	button("Шаг четырёхногих", Rect2(531,645,238,42), func(): get_tree().change_scene_to_file("res://production/corn_quadrupeds/showcase.tscn"))
-	text("Сцены не используют сохранения и не меняют баланс.", Rect2(795,651,450,30), 13, Color("aabfa2"))
+	text("F10 — назад в каталог. Сохранения не используются.", Rect2(795,651,450,30), 13, Color("aabfa2"))
 	refresh()
 	if "--catalog-capture" in OS.get_cmdline_user_args():
 		capture.call_deferred()
