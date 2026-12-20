@@ -16,11 +16,13 @@ func _initialize() -> void:
 	check(int(trip.state.gold) == int(trip.state.bot_ai.gold), "J selected gift grants equal starting gold")
 	check(trip.state.skills.size() == 2 and trip.state.bot_ai.skills.size() == 2,
 		"J equal skill counts, no hidden AI skill advantage")
-	for side in [trip.state, trip.state.bot_ai]:
-		for slot in 2:
-			var unit: String = Journey.ARMY[int(side["faction"])][slot]
-			check(int(side.reserve.get(unit, 0)) == 1,
-				"J starting weekly reserve matches for " + unit)
+	for slot in 2:
+		var player_unit: String = Journey.ARMY[int(trip.state.home)][slot]
+		var bot_unit: String = Journey.ARMY[int(trip.state.bot_ai["faction"])][slot]
+		check(int(trip.state.reserve.get(player_unit, 0)) == 1,
+			"J player starting weekly reserve matches for " + player_unit)
+		check(int(trip.state.bot_ai.reserve.get(bot_unit, 0)) == 1,
+			"J AI starting weekly reserve matches for " + bot_unit)
 	var bot_home: int = int(trip.state.bot_ai.home)
 	var bot_start: int = int(trip.state.bot)
 	var gold_start: int = int(trip.state.gold)
