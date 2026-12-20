@@ -93,7 +93,7 @@ func gesture(
 		)
 		if gesture_serial == 51:
 			print("VISUAL_GESTURE_STACK " + JSON.stringify(stack))
-			var controls := scene.get_tree().root.find_children("*", "Control", true, false)
+			var controls: Array = scene.get_tree().root.find_children("*", "Control", true, false)
 			for control in controls:
 				if not control.is_inside_tree() or not control.is_visible_in_tree():
 					continue
