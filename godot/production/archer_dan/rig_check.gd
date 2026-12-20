@@ -38,6 +38,18 @@ func _check() -> void:
 	if rig.bones.arrow.position.x <= launched:
 		_fail("arrow flight")
 		return
+	rig.set_pose("attack", 0.8)
+	if rig.bones.arrow.position.x <= rig.bones.hand.position.x:
+		_fail("arrow still at hand")
+		return
+	var releases := [0]
+	rig.projectile_released.connect(func(_position, _direction): releases[0] += 1)
+	rig.play_animation("attack")
+	rig._process(0.7)
+	rig._process(0.05)
+	if releases[0] != 1:
+		_fail("release signal")
+		return
 	rig.set_pose("hurt", 0.5)
 	if absf(rig.rig_root.rotation) < 0.1:
 		_fail("hurt")
