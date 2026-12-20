@@ -806,6 +806,8 @@ func run(scene) -> bool:
 	if done_btn == null:
 		return fail("T32-done-panel")
 	await gesture(scene, scene.panel.offset + ui_rect(done_btn).get_center())
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T32 done gesture returned meet=%s" % s32.get("meet", -1))
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
 	gesture_context = "T33 garrison drag-and-drop"
