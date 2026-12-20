@@ -1739,6 +1739,9 @@ func _council() -> void:
 		_world()
 		return
 	reset("Зал строительства", _town.bind(q))
+	for old in screen.get_children():
+		if not old.visible:
+			screen.remove_child(old)
 	_label("Жилища", 48, 88, 360, 19, GOLD)
 	_label("Хозяйство", 48, 349, 360, 19, GOLD)
 	for row in 2:
