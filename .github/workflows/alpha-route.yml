@@ -28,7 +28,11 @@ jobs:
           status=0
           timeout 300 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot -- --alpha-route --capture > "$RUNNER_TEMP/alpha.log" 2>&1 || status=$?
           echo "::notice title=Alpha process::Exit status $status"
-          if [ "$status" -ne 0 ]; then echo "::error title=Alpha process::Exit status $status"; exit "$status"; fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Alpha process::Exit status $status"
+            tail -100 "$RUNNER_TEMP/alpha.log" | while IFS= read -r line; do echo "::error title=Alpha detail::$line"; done
+            exit "$status"
+          fi
           grep -q ALPHA_ROUTE_OK "$RUNNER_TEMP/alpha.log"
           ! grep -q 'SCRIPT ERROR\|ERROR:' "$RUNNER_TEMP/alpha.log"
           for f in menu setup map town recruit encounter battle deployment result return; do test -s "godot/alpha_$f.png"; done
