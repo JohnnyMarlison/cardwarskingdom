@@ -19,6 +19,7 @@ var inspect := Label.new()
 var anchor := Vector2.ZERO
 var panning := false
 var hovered := -1
+var fog: ImageTexture
 
 
 func center_on(id: int) -> void:
@@ -28,6 +29,9 @@ func center_on(id: int) -> void:
 		return
 	add_child(world)
 	world.setup(trip, size, board)
+	fog = ImageTexture.create_from_image(
+		preload("res://adventure/fog.gd").make_image(trip.state.seen, Trip.W)
+	)
 	resized.connect(_resize_world)
 	mouse_exited.connect(_mouse_left)
 	add_child(inspect)
@@ -150,6 +154,8 @@ func _request(id: int) -> void:
 
 func report(id: int) -> String:
 	var s := trip.state
+	if id not in s.seen:
+		return "Не разведано"
 	var text: String = [
 		"Кукурузные поля", "Карамель", "Трясина", "Тёмная пустошь", "Пески", "Граница"
 	][trip.zone(id)]
@@ -250,7 +256,11 @@ func _draw() -> void:
 	var s := trip.state
 	var start := focus - size / (2 * scale_px)
 	draw_texture(world.get_texture(), Vector2.ZERO)
-	if hovered >= 0:
+	# Hidden cells are fully opaque; the translucent fringe lies on explored cells only.
+	if fog != null:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		draw_texture_rect(fog, Rect2(-start * scale_px, Vector2.ONE * Trip.W * scale_px), false)
+	if hovered >= 0 and hovered in s.seen:
 		draw_rect(
 			Rect2((Vector2(trip.cell(hovered)) - start) * scale_px, Vector2.ONE * scale_px),
 			GOLD,
@@ -260,6 +270,8 @@ func _draw() -> void:
 	var budget: int = s.moves
 	var prev: int = s.pos
 	for i in path:
+		if i not in s.seen:
+			break
 		budget -= trip.step_cost(i, prev)  # H08/H09: та же цена, что в move()
 		prev = i
 		var p: Vector2 = (Vector2(trip.cell(i)) + Vector2.ONE * .5 - start) * scale_px

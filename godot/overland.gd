@@ -180,6 +180,37 @@ func _border(p: Vector2i, gate: bool) -> void:
 		part(2, "61bfc4" if j % 2 else "88ded9", x, .013, (j - 1) * .32, .22, .021, .048)
 
 
+func _shadow(x: float, z: float, w: float, d: float, ground: Color) -> void:
+	# A subtle baked contact shadow, batched with the rest of the visible cell.
+	part(3, ground.darkened(.48), x, .009, z, w, .012, d)
+
+
+func _surface_details(trip, id: int, zone: int, ground: Color) -> void:
+	# Stable coordinate hash: cosmetic only, independent of the gameplay RNG.
+	for j in 3:
+		var h := posmod(id * 103 + j * 257, 997)
+		var x := float(h % 79) / 100.0 - .39
+		var z := float((h / 79) % 63) / 100.0 - .31
+		var tone := ground.lightened(.045) if h % 2 == 0 else ground.darkened(.045)
+		part(0, tone, x, .004, z, .11 + float(h % 3) * .035, .008, .09)
+	# Only blend towards explored neighbours; never sample a hidden biome.
+	var c: Vector2i = trip.cell(id)
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var n: Vector2i = c + d
+		if n.x < 0 or n.y < 0 or n.x >= trip.W or n.y >= trip.W:
+			continue
+		var other: int = n.x + n.y * trip.W
+		if other not in trip.state.seen or trip.zone(other) == zone:
+			continue
+		var tint := ground.lerp(Color(PALETTE[trip.zone(other)]), .22)
+		for j in 4:
+			var pos := (float(j) - 1.5) * .25
+			var inset := .035 + float(posmod(id * 13 + j * 17, 5)) * .012
+			var x := float(d.x) * (.5 - inset) if d.x else pos
+			var z := float(d.y) * (.5 - inset) * DEPTH if d.y else pos * DEPTH
+			part(0, tint, x, .006, z, .12 if d.x else .26, .012, .31 if d.x else .15)
+
+
 func terrain(trip, i: int) -> void:
 	var s: Dictionary = trip.state
 	var q: int = trip.zone(i)
@@ -195,6 +226,9 @@ func terrain(trip, i: int) -> void:
 	var best := 7
 	var owner := -1
 	for ti in s.towns.size():
+		# A hidden city must not tint visible terrain or disclose its position.
+		if s.towns[ti] not in s.seen:
+			continue
 		var tc: Vector2i = trip.cell(s.towns[ti])
 		var reach: int = maxi(absi(tc.x - here.x), absi(tc.y - here.y))
 		if reach < best:
@@ -203,6 +237,9 @@ func terrain(trip, i: int) -> void:
 	if owner >= 0 and best <= 6:
 		color = color.lerp(Color(OWNER[owner]), 0.34 * (1.0 - best / 7.0))
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
+	_surface_details(trip, i, q, color)
+	if i in s.sites or i in s.guards:
+		_shadow(0, 0, .62, .52, color)
 	# Чат 19.12: объекты на карте — деревья, камни и кусты на открытых
 	# клетках (детерминированно по номеру клетки, без пути/застройки).
 	if (
@@ -219,10 +256,12 @@ func terrain(trip, i: int) -> void:
 		var hz: float = ((i * 53) % 7 - 3) * .11
 		var crown: String = ["4d7427", "ba386f", "114936", "487784", "9d5b28", "5f6470"][q]
 		if roll == 0 or roll == 9:
+			_shadow(hx, hz, .33, .29, color)
 			part(3, BARK, hx, .16, hz, .07, .32, .07)
 			part(1, crown, hx, .42, hz, .3, .36, .3)
 			part(1, crown, hx + .1, .56, hz - .05, .19, .2, .19)
 		elif roll == 1:
+			_shadow(hx, hz, .28, .24, color)
 			part(0, "6d6f78", hx, .07, hz, .22, .14, .19)
 			part(0, "878a94", hx + .1, .05, hz + .07, .12, .1, .11)
 		elif roll == 2 or roll == 14:
@@ -235,20 +274,33 @@ func terrain(trip, i: int) -> void:
 	if q == 5:
 		_border(p, i in trip.GATE)
 	elif i in s.roads:
-		part(3, "cfaa7c", 0, .012, 0, .43, .035, .5)
+		# Layered, muted roadbed and smaller worn centre; neighbour arms overlap.
+		part(3, "796b53", 0, .012, 0, .51, .025, .58)
+		part(3, "b59a72", 0, .023, 0, .39, .025, .46)
 		for delta in [-56, -55, -54, -1, 1, 54, 55, 56]:
 			var other: int = i + delta
+			# Never infer an unvisited road or town from the visible side of the edge.
+			if other not in s.seen:
+				continue
 			if other not in s.roads and other not in trip.GATE and other not in s.towns:
 				continue
 			var dir: Vector2i = trip.cell(other) - trip.cell(i)
 			if dir.length_squared() > 2:
 				continue
-			if dir.x and dir.y and (i + dir.x in s.roads or i + 55 * dir.y in s.roads):
-				continue
+			if dir.x and dir.y:
+				var horizontal: int = i + dir.x
+				var vertical: int = i + trip.W * dir.y
+				if (
+					(horizontal in s.seen and horizontal in s.roads)
+					or (vertical in s.seen and vertical in s.roads)
+				):
+					continue
 			for j in range(1, 4):
 				var t := j / 6.0
-				part(3, "d4b387", dir.x * t, .016, dir.y * t * DEPTH, .39, .034, .46)
-				part(0, "a37f5d", dir.x * t + .06, .036, dir.y * t * DEPTH, .11, .026, .09)
+				part(3, "796b53", dir.x * t, .012, dir.y * t * DEPTH, .51, .025, .58)
+				part(3, "b59a72", dir.x * t, .023, dir.y * t * DEPTH, .39, .025, .46)
+				if (i + j) % 3 == 0:
+					part(0, "8e795f", dir.x * t + .06, .039, dir.y * t * DEPTH, .08, .012, .07)
 	elif q == 0 and (i in s.walls or (i % 7 == 1 and i not in s.sites)):
 		for j in 6 if i in s.walls else 3:
 			var x: float = (j % 3 - 1) * .28
@@ -310,13 +362,22 @@ func terrain(trip, i: int) -> void:
 			)
 	if i in s.sites and (i not in s.taken or s.sites[i] < 3 or s.sites[i] >= 7):
 		landmark(s.sites[i], s, i)
+	if i in s.towns:
+		# Ownership is based on the actual captured-city state, only for known cities.
+		var flag := "7096c1" if i in s.taken else "ae5548"
+		part(3, BARK, .39, .41, -.29, .035, .82, .035)
+		part(0, flag, .48, .72, -.29, .19, .14, .035)
 	if i in s.guards:
-		part(3, "ad2037", .235, .039, .42, .52, .056, .48)
+		_shadow(.235, .42, .48, .4, color)
 	if i == s.pos or i == s.bot:
-		walker(-.14, .34, "00e7de" if i == s.pos else "ff392c", 1.0)
+		_shadow(-.14, .34, .52, .38, color)
+		if i == s.pos:
+			part(3, "c5a458", -.14, .025, .34, .48, .025, .39)
+		walker(-.14, .34, "668cb5" if i == s.pos else "a34f46", 1.0)
 	for h in s.party:
 		if h != s.hero and int(s.party[h].get("pos", -1)) == i and i != s.pos:
-			walker(-.46, .34, "ffd35a", .92)  # H12: встречный герой виден
+			_shadow(-.46, .34, .48, .36, color)
+			walker(-.46, .34, "668cb5", .92)
 
 
 func landmark(k: int, s: Dictionary, i: int) -> void:
@@ -407,16 +468,7 @@ func landmark(k: int, s: Dictionary, i: int) -> void:
 			# Арена: подиум с колоннами и знаменем.
 			part(3, IVORY, 0, .08, 0, .7, .16, .7)
 			for j in 6:
-				part(
-					3,
-					IVORY,
-					cos(j * TAU / 6) * .3,
-					.3,
-					sin(j * TAU / 6) * .3,
-					.1,
-					.5,
-					.1
-				)
+				part(3, IVORY, cos(j * TAU / 6) * .3, .3, sin(j * TAU / 6) * .3, .1, .5, .1)
 			part(2, "cb2336", 0, .55, 0, .14, .16, .05)
 		13:
 			# Башня Малрина: шпиль с навершием.

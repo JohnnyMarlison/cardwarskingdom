@@ -102,6 +102,8 @@ func centroid(poly: PackedVector2Array) -> Vector2:
 
 func run(scene) -> bool:
 	await scene.get_tree().process_frame
+	if not preload("res://world_visual_check.gd").run():
+		return fail("world-visual-invariants")
 	print("Canvas ", scene.get_viewport().get_visible_rect(), " HUD ", scene.panel.offset)
 	await snapshot(scene, "menu")
 	scene.hub.trip.start(2)
@@ -150,6 +152,11 @@ func run(scene) -> bool:
 		return fail("T02")
 	await scene.get_tree().process_frame
 	var map03 = scene.hub.screen.get_node("AdventureMap")
+	for hidden_id in range(scene.hub.trip.W * scene.hub.trip.W):
+		if hidden_id not in scene.hub.trip.state.seen:
+			if map03.report(hidden_id) != "Не разведано":
+				return fail("fog-inspection-leak")
+			break
 	var hero_cell := Vector2(scene.hub.trip.cell(scene.hub.trip.state.pos)) + Vector2.ONE * 0.5
 	var inspect_pos: Vector2 = (
 		scene.panel.offset
