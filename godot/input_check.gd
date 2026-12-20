@@ -410,6 +410,7 @@ func run(scene) -> bool:
 	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
 	# encounter(), лимит раундов, призыв, победа → trip.resolve().
 	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
+	print("VISUAL_DIAG T29 enter")
 	var m_trip = scene.hub.trip
 	var m_gate: int = m_trip.GATE[0]
 	var m_xp0: int = int(m_trip.state.get("xp", 0))
@@ -419,6 +420,7 @@ func run(scene) -> bool:
 	m_trip.pending = m_gate
 	scene.hub.begin(-2, false)
 	await scene.get_tree().process_frame
+	print("VISUAL_DIAG T29 battle started")
 	var g = scene.game
 	var script_path: String = String(g.get_script().resource_path)
 	if (
@@ -441,9 +443,13 @@ func run(scene) -> bool:
 		return fail("T29-play")
 	# победа игрока → jck_duel: trip.resolve + _world
 	g.winner = 0
+	print("VISUAL_DIAG T29 before resolve")
 	scene.refresh()
+	print("VISUAL_DIAG T29 resolved once")
 	scene.refresh()
+	print("VISUAL_DIAG T29 resolved twice")
 	await scene.get_tree().process_frame
+	print("VISUAL_DIAG T29 post frame")
 	if (
 		m_trip.pending != -1
 		or m_trip.state.guards.has(m_gate)
