@@ -1,6 +1,6 @@
 extends Control
 ## Setup is an adapter over the existing hub state and Journey.start().
-const Skin = preload("res://new_game/theme.gd")
+const SetupTheme = preload("res://new_game/theme.gd")
 const PlayerRow = preload("res://new_game/player_row.gd")
 const Art = preload("res://paintings.gd")
 
@@ -18,7 +18,7 @@ var launching := false
 func build(owner_hub) -> void:
 	hub = owner_hub
 	name = "NewGameSetup"
-	theme = Skin.make()
+	theme = SetupTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
 	dim.color = Color("090e18ed")
@@ -77,7 +77,7 @@ func build(owner_hub) -> void:
 	for i in 2:
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override(
-			"panel", Skin.box("1b304b" if i == 0 else "192b46", "9b6252" if i == 0 else "536f9b")
+			"panel", SetupTheme.box("1b304b" if i == 0 else "192b46", "9b6252" if i == 0 else "536f9b")
 		)
 		players_page.add_child(row_panel)
 		var row := PlayerRow.new()
@@ -111,7 +111,7 @@ func build(owner_hub) -> void:
 		map_page.add_child(item)
 	map_page.hide()
 	var right := PanelContainer.new()
-	right.add_theme_stylebox_override("panel", Skin.box("10233c", "795c37"))
+	right.add_theme_stylebox_override("panel", SetupTheme.box("10233c", "795c37"))
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.0
 	body.add_child(right)
@@ -143,8 +143,8 @@ func build(owner_hub) -> void:
 	actions.add_child(spacer)
 	start_button = _button("НАЧАТЬ")
 	start_button.custom_minimum_size = Vector2(180, 43)
-	start_button.add_theme_stylebox_override("normal", Skin.box("a97c38", "ffe5a0", 2))
-	start_button.add_theme_stylebox_override("hover", Skin.box("d2a75b", "ffe5a0", 2))
+	start_button.add_theme_stylebox_override("normal", SetupTheme.box("a97c38", "ffe5a0", 2))
+	start_button.add_theme_stylebox_override("hover", SetupTheme.box("d2a75b", "ffe5a0", 2))
 	start_button.add_theme_color_override("font_color", Color("172335"))
 	start_button.add_theme_color_override("font_hover_color", Color("172335"))
 	start_button.pressed.connect(_request_start)
