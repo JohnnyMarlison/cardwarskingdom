@@ -1235,17 +1235,17 @@ func _exchange() -> void:
 
 func _swap(to_other: bool, index: int) -> void:
 	trip.exchange(to_other, index)
-	_exchange()
+	call_deferred("_exchange")
 
 
 func _relic(slot: int, to_other: bool) -> void:
 	trip.exchange_relic(slot, to_other)
-	_exchange()
+	call_deferred("_exchange")
 
 
 func _meet_done() -> void:
 	trip.meet_done()
-	_world()
+	call_deferred("_world")
 
 
 func _level_screen() -> void:

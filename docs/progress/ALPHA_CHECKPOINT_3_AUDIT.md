@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `9e87719`, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed, but JCK duel surfaced a bot error: empty opposing units were indexed as `foes[0]` at `battle.gd:838`. Local code now guards target/tactic selection when foes is empty. This correction has not run in CI yet; CP3 remains partial. The visual/native campaign workflow on `9e87719` was still running at last poll.
+- On `cdb5373`, lint, headless checks, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed. JCK duel/native campaign failed the campaign balance walkthrough at `Stage locked 4 hero 1` after 100 attempts. The previous `foes[0]` crash reported on `9e87719` is no longer present in surfaced diagnostics; the defensive empty-foe guard is on `cdb5373`, but the duel did not progress past the balance gate. CP3 remains partial. Mouse walkthrough passed; Mesa failed during T32 hero exchange (see visual investigation).
 
 ## Acceptance evidence still required
 
