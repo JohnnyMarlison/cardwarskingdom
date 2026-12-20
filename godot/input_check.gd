@@ -109,15 +109,28 @@ func run(scene) -> bool:
 	scene.hub.trip.state.day = 21
 	scene.hub._expedition()
 	await scene.get_tree().process_frame
-	# Чат батча-10: экран старта в стиле HoMM3 — плитки города (150×112
-	# от x56), плитки героя (190×74 от x56, y280), кнопка НАЧАТЬ (724,578).
-	await gesture(scene, scene.panel.offset + Vector2(276, 186))
+	# The setup uses containers, so address controls rather than fixed coordinates.
+	var setup = scene.hub.screen.get_node("NewGameSetup")
+	var city = setup.rows[0].selectors[0]
+	await gesture(scene, scene.panel.offset + city.next.get_global_rect().get_center())
 	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
 		return fail("T01")
-	await gesture(scene, scene.panel.offset + Vector2(126, 186))
-	await gesture(scene, scene.panel.offset + Vector2(351, 317))
+	await gesture(scene, scene.panel.offset + city.previous.get_global_rect().get_center())
+	var hero = setup.rows[0].selectors[1]
+	await gesture(scene, scene.panel.offset + hero.next.get_global_rect().get_center())
+	setup._show_page(true)
+	if scene.hub.leader != 1 or scene.hub.trip.state.day != 21:
+		return fail("T01-map-state")
+	setup._show_page(false)
 	await snapshot(scene, "setup")
-	await gesture(scene, scene.panel.offset + Vector2(844, 600))
+	await gesture(scene, scene.panel.offset + setup.start_button.get_global_rect().get_center())
+	if not is_instance_valid(setup.modal) or scene.hub.trip.state.day != 21:
+		return fail("T01-confirm")
+	setup._cancel()
+	if scene.hub.trip.state.day != 21 or scene.hub.leader != 1:
+		return fail("T01-cancel")
+	setup._request_start()
+	setup._launch()
 	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 10500:
 		return fail("T02")
 	await scene.get_tree().process_frame
@@ -341,9 +354,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(445, 184))
 	await snapshot(scene, "inspect")
 	var ok_final: bool = (
-		scene.hub.visible
-		and scene.hub.draft == scene.model.p.deck
-		and scene.model.p.xp == 50
+		scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50
 	)
 	if not ok_final:
 		return fail("T28-final")
@@ -522,10 +533,7 @@ func run(scene) -> bool:
 	var other32: int = (active32 + 1) % 3
 	if other32 not in s32.party:
 		s32.party[other32] = {
-			"pos": int(s32.get("pos", -1)),
-			"moves": 800,
-			"army": [],
-			"traits": [0, 0, 0, 0]
+			"pos": int(s32.get("pos", -1)), "moves": 800, "army": [], "traits": [0, 0, 0, 0]
 		}
 	s32.party[other32]["pos"] = 101
 	s32.army = ["C01", "C02"]
@@ -795,10 +803,7 @@ func run(scene) -> bool:
 		return fail("T35-home-lot-missing")
 	await gesture(scene, off + view35.position + centroid(lot35.hull))
 	await scene.get_tree().process_frame
-	if (
-		find_label(scene, "Найм в отряд") == null
-		and find_label(scene, "Найм в гарнизон") == null
-	):
+	if find_label(scene, "Найм в отряд") == null and find_label(scene, "Найм в гарнизон") == null:
 		return fail("T35-home-lot")
 	var back35c := find_button(scene, "‹ Назад")
 	await gesture(scene, off + back35c.get_global_rect().get_center())

@@ -1069,105 +1069,18 @@ func _choose_realm() -> void:
 
 
 func _setup(row: int, index: int) -> void:
+	# The setup view edits the existing hub state; Journey remains the authority.
 	if row == 0:
 		realm = index
-	elif row == 1:
-		leader = index
-	elif row == 2:
-		gift = index
-	elif row == 3:
-		foe_f = -1 if foe_f >= 3 else foe_f + 1
-	elif row == 4:
-		foe_h = -1 if foe_h >= 2 else foe_h + 1
-	else:
-		foe_g = -1 if foe_g >= 7 else foe_g + 1
-	# Чат батча-10 (референс HoMM3, скрин2): экран нового игры в нашем
-	# стиле — слева участники (город/герой/дар игрока и соперника, у
-	# соперника «Случайно» по умолчанию), справа карта и условия. Старая
-	# строка «Соперник: X» убрана совсем — случайная фракция не светится.
-	reset("Путешествие — четыре дороги", home)
-	if not trip.state.is_empty():
-		var title := "Вернуться в бой" if trip.pending >= 0 else "Продолжить"
-		_btn(title + " • день %d" % trip.state.day, 885, 28, 350, _resume)
-		# Под длинным заголовком окна (а не рядом) — раньше налезал на него.
-		_label(trip.REALMS[trip.state.home], 190, 74, 420, 15, GOLD)
-	_box(36, 94, 640, 552, Color("192f48"))
-	_box(700, 94, 543, 552, Color("392335"))
-	_label("I   •   Игрок", 56, 104, 400, 20, GOLD)
-	for i in 4:
-		var x := 56 + i * 150
-		_box(x, 130, 140, 112, GOLD if realm == i else Color("121f32"))
-		_icon(Art.find("L0%d" % (i + 1)), x + 31, 136, 78)
-		var tile_name := _label(
-			["Кукуруза", "Сласть", "Трясина", "Пустошь"][i],
-			x,
-			218,
-			140,
-			14,
-			# Чат 20.12: у выбранного игрока золотой фон тайла — золотой
-			# текст тонул в нём («подписи пропадают при их выборе»),
-			# поэтому выделение читается тёмной краской.
-			Color("121f32") if realm == i else PALE
-		)
-		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var pick := Button.new()
-		pick.flat = true
-		pick.position = Vector2(x, 130)
-		pick.size = Vector2(140, 112)
-		pick.pressed.connect(_setup.bind(0, i))
-		screen.add_child(pick)
-	_label("II   •   Герой", 56, 254, 300, 20, GOLD)
-	for h in 3:
-		var x := 56 + h * 200
-		_box(x, 280, 190, 74, GOLD if leader == h else Color("121f32"))
-		_icon(Art.find("H%d" % h), x + 6, 286, 62)
-		_label(
-			# Как и у тайла: выбранного героя подсвечивает золотой фон,
-			# подпись на нём — тёмной краской (чат 20.12).
-			db.heroes[h],
-			x + 76,
-			306,
-			110,
-			15,
-			Color("121f32") if leader == h else PALE
-		)
-		var pick := Button.new()
-		pick.flat = true
-		pick.position = Vector2(x, 280)
-		pick.size = Vector2(190, 74)
-		pick.pressed.connect(_setup.bind(1, h))
-		screen.add_child(pick)
-	_label("III   •   Стартовый дар", 56, 366, 400, 20, GOLD)
-	for n in 8:
-		_btn(
-			trip.GIFTS[n],
-			56 + n % 4 * 150,
-			392 + floori(n / 4.0) * 46,
-			140,
-			_setup.bind(2, n),
-			gift == n
-		)
-	_label("IV   •   Соперник", 56, 494, 400, 20, GOLD)
-	# Явные String: элементы REALMS/hero/GIFTS — Variant, := не выведет тип.
-	var foe_city: String = "Случайно" if foe_f < 0 else String(trip.REALMS[foe_f])
-	var foe_hero: String = "Случайно" if foe_h < 0 else String(db.heroes[foe_h])
-	var foe_bonus: String = "Случайно" if foe_g < 0 else String(trip.GIFTS[foe_g])
-	_btn("Исходный город:   " + foe_city, 56, 516, 580, _setup.bind(3, 0), foe_f >= 0)
-	_btn("Исходный герой:   " + foe_hero, 56, 558, 580, _setup.bind(4, 0), foe_h >= 0)
-	_btn("Стартовый дар:   " + foe_bonus, 56, 600, 580, _setup.bind(5, 0), foe_g >= 0)
-	_label("ПУТЕШЕСТВИЕ — ЧЕТЫРЕ ДОРОГИ", 724, 112, 500, 22, GOLD)
-	_label("Карта 55 × 55   •   четыре фракции", 724, 152, 495, 16, MINT)
-	for j in 2:
-		_icon(Art.find("unit_" + trip.ARMY[realm][j]), 724 + 143 * j, 186, 124)
-	_label("Ваш замок:   " + trip.REALMS[realm], 724, 330, 495, 17)
-	_label(db.heroes[leader] + "   •   " + trip.GIFTS[gift], 724, 362, 495, 17, MINT)
-	_label("УСЛОВИЯ ПОБЕДЫ", 724, 404, 495, 16, GOLD)
-	_label("Пройдите перевал. Победите героя врага.", 724, 432, 495, 16)
-	_label("УСЛОВИЯ ПОРАЖЕНИЯ", 724, 474, 495, 16, GOLD)
-	_label("Оступление к родному замку.", 724, 502, 495, 16)
-	_btn("НАЧАТЬ", 724, 578, 240, _found, true)
-	_btn("ВЫЙТИ", 986, 578, 230, home)
-	message.text = "Старт заменит прошлую карту. Соперник по умолчанию — случайный."
+	show()
+	village.visible = false
+	village.frame(false)
+	for child in screen.get_children():
+		child.hide()
+		child.queue_free()
+	var setup_view := preload("res://new_game/setup.gd").new()
+	screen.add_child(setup_view)
+	setup_view.build(self)
 
 
 func _found() -> void:
