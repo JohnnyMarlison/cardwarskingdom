@@ -116,7 +116,7 @@ def pose(kind='idle',t=0):
  if kind=='attack':
   if t<.55: draw=(t/.55)*110
   elif t<.67: draw=110
-  else: flight=(t-.67)*750; released=True
+  else: flight=(t-.67)*1500; released=True
   if t>=.67: draw=0
   bodyangle=-2.2*(draw/110) if not released else -3*max(0, 1-(t-.67)/.2)
  if kind=='hurt': bodyangle=-8*sin(t*pi); breath=5*sin(t*pi)

@@ -88,7 +88,7 @@ func set_pose(name: String, t: float) -> void:
 		elif t < 0.67:
 			draw = 110.0
 		else:
-			flight = (t - 0.67) * 750.0
+			flight = (t - 0.67) * 1500.0
 			released = true
 		if released:
 			tilt = -3.0 * maxf(0.0, 1.0 - (t - 0.67) / 0.2)
