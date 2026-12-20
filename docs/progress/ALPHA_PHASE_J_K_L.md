@@ -2,9 +2,9 @@
 
 **Branch:** `arena/8d63dd10-cardwarskingdom`
 
-**Implementation commit:** `b47d776` plus the follow-up that preserves map RNG
+**Implementation commit:** `b47d776`; parity/RNG and documentation follow-up `9091a88`; final focused test corrections `e648a6d`–`9e3c180`.
 
-**CI evidence:** JCK rules run `50671835508`; Godot 3D replay run `50671835532`; Windows native verification `verify-windows` within `50671835532`.
+**Latest CI evidence:** JCK rules run `50672714669` passed on `9e3c180`; Windows build run `50672714670` passed; Godot 3D replay run `50672714718` passed its scene/replay, native campaign/balance, AI sandbox, export and Windows verification jobs, but the Mesa visual-smoke job failed.
 
 ## What is implemented
 
@@ -32,11 +32,11 @@
 
 ## Automated checks and results
 
-- JCK workflow `50671835508`: lint, JCK rules, the four-faction battle matrix, **Strategic AI and campaign end-state checks**, duel scene bot duel, and reference AI sandbox all passed.
+- JCK workflow `50672714669` on `9e3c180`: lint, JCK rules, the four-faction battle matrix, **Strategic AI and campaign end-state checks** (including equal faction-specific starting reserve counts), duel scene bot duel, and reference AI sandbox all passed.
 - `journey_alpha_check.gd` checks day progression and income, AI movement/reveal, city upgrades and recruitment, one-time resource pickup, bounded JCK AI-vs-neutral combat, real hero encounter construction with AI modifiers, victory/defeat terminal locks, and starting a clean new expedition.
 - `jck_check.gd` checks enemy strength/vitality/artifact modifiers in live battle calculations.
-- Godot 3D replay run `50671835532`: native scene replay, campaign/balance checks, AI-vs-AI sandbox, Windows export and native Windows verification passed. Sculpt validation passed.
-- Mesa `visual-smoke` in that same run **failed** on match UI diagnostics (panel/hub/portrait stages). This is a known remaining visual-test blocker, not a pass.
+- Godot 3D replay run `50672714718`: native scene replay, campaign/balance checks, AI-vs-AI sandbox, Windows export and native Windows verification passed. Sculpt validation passed.
+- Mesa `visual-smoke` in that same run **failed**. Its annotations confirm the test reached match startup, border generation, portrait setup, hub hiding and panel display; the exact failing assertion is not available from the hosted step log in this environment. This is a known remaining visual-test blocker, not a pass.
 - Local `.venv/bin/gdlint` passed for the changed scripts. `PYTHONPATH=. .venv/bin/pytest -q` passed **138 tests** (reference Python tests; they are not a human campaign playthrough).
 
 ## Remaining limitations — do not mark the whole milestone complete
