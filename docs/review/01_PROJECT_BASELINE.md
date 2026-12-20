@@ -66,8 +66,11 @@
 | `50689152847` / `1a4d2a8` | JCK rules **FAILED at test-harness property lookup** | Lint, JCK, 320 encounters, Journey, and cross-process save/load passed. JCK duel then raised `Invalid access ... 'cards'` at `checks.gd:217`; fixed locally to `g.data.cards`. |
 | `50689152832` / `1a4d2a8` | Godot 3D replay **FAILED** | Mouse walkthrough passed; Native campaign stopped at the targeting test's invalid property lookup. Mesa still failed: stage-correlated annotation locates the Transform2D errors after `settle-frame-end`; scene snapshot was hub visible, panel hidden, chapter 4, lesson 0. Exact caller remains unresolved. |
 | `50689152858` / `1a4d2a8` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
+| `50689574322` / `9e87719` | JCK rules **FAILED in duel bot** | Lint, headless checks, 320 encounters, Journey, and cross-process save/load passed. Duel logs show repeated `Out of bounds get index '0' (on base: 'Array')` at `battle.gd:838` when the bot indexes `foes[0]`; local fix skips tactical target selection when no foes remain. Python sandbox skipped. |
+| `50689574421` / `9e87719` | Godot 3D replay **IN PROGRESS at last poll** | Replay, animation, fog/RNG completed; Mouse walkthrough/native campaign/Mesa remained underway. Not a pass. |
+| `50689574361` / `9e87719` | Windows build **IN PROGRESS at last poll** | Not a pass. |
 
-The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`; Godot runtime is available through CI, but not installed locally. Current (`1a4d2a8`) annotations show the Mesa error occurs after the settle frame while state is hub-visible/panel-hidden (chapter 4, lesson 0), but no caller is known. Current local edits correct a Godot Dictionary access and add gesture phase labels so the next run can identify the test phase; complete Mesa evidence remains an open gate.
+The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`; Godot runtime is available through CI, but not installed locally. Current Mesa evidence from `1a4d2a8` places errors after the settle frame while state is hub-visible/panel-hidden (chapter 4, lesson 0), but no caller is known; the `9e87719` Mesa run was still in progress at last poll. The `9e87719` JCK duel log exposed a separate production bot bug when there are no enemy units (`foes[0]` at `battle.gd:838`). The local fix skips target/tactic selection for an empty foe set; it awaits CI validation.
 
 ## Evidence access boundary
 

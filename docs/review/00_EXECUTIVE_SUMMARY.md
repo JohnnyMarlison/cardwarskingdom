@@ -19,7 +19,7 @@
 13. **Что требует балансировки?** 48 игр проверены по завершению, не являются широким баланс-анализом. 320 seed matrix из uncommitted source ещё не выполнена.
 14. **Что мешает завершить матч?** Нет воспроизводимого обычного UI/перезапуска/терминального end-to-end и user confirmation; visual gate красный.
 15. **Что нужно для Alpha?** Закрыть P0 матрицы и blockers; подтвердить save/reload/rewards; пройти faction/full-match routes; исправить Mesa; собрать exact-HEAD Windows release candidate; получить человеческий плейтест и подтверждение пользователя.
-16. **Что воспроизводится на последнем проверенном коммите?** На `1a4d2a8` прошли 100-seed maps, 320 encounters, Journey, scratch-only save/load и Mouse walkthrough. JCK duel остановился на тестовом `g.cards` property lookup (система хранит `data.cards`); локально исправлено. Mesa достиг gesture 51; error correlates with the settle-frame completion in the hub-visible state, but the caller/root is still unknown. Следующая CI labels the active T29–T36 UI phase.
+16. **Что воспроизводится на последнем полностью завершённом CI-коммите?** На `9e87719` JCK lint, headless checks, 320 encounters, Journey и scratch-only save/load прошли, но duel упал на реальном bot edge case: пустой список врагов индексировался как `foes[0]` (`battle.gd:838`). В локальном исправлении бот пропускает target/tactic selection при пустом списке врагов; CI ещё не подтвердил его. Mouse/Mesa и Windows workflow на `9e87719` ещё выполнялись при последней проверке. Mesa на `1a4d2a8` достиг gesture 51; ошибка после settle-frame в состоянии hub visible/panel hidden, точная причина неизвестна.
 
 ## Текущий статус checkpoints 1–5
 

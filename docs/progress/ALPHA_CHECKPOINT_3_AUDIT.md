@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `1a4d2a8`, 100-seed map audit, 320 encounters, strategic assertions, scratch-only save/load, and Mouse walkthrough passed. The duel check reached a remaining test-harness property typo (`g.cards` instead of `g.data.cards`), now corrected locally. The next run is needed to see if native campaign proceeds beyond this test; this checkpoint remains partial.
+- On `9e87719`, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed, but JCK duel surfaced a bot error: empty opposing units were indexed as `foes[0]` at `battle.gd:838`. Local code now guards target/tactic selection when foes is empty. This correction has not run in CI yet; CP3 remains partial. The visual/native campaign workflow on `9e87719` was still running at last poll.
 
 ## Acceptance evidence still required
 
