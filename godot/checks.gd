@@ -214,7 +214,7 @@ func targeting(db: Dictionary) -> bool:
 	var before: int = victim.hp
 	a.hand = ["SP01"]
 	var energy_before_spell: int = int(a.energy)
-	var spell_cost: int = int(g.cards["SP01"].cost)
+	var spell_cost: int = int(g.data.cards["SP01"].cost)
 	if (
 		not g.act("play", 0, 2)
 		or victim.hp != before - 4

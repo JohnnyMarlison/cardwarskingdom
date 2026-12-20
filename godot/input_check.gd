@@ -11,6 +11,7 @@ const ServiceCheck = preload("res://town_service_check.gd")
 var fail_tag := ""
 var scene_ref: Variant
 var gesture_serial := 0
+var gesture_context := "unassigned"
 
 
 func ui_rect(node: Control) -> Rect2:
@@ -85,11 +86,19 @@ func gesture(
 		var stack: Array = get_stack()
 		var caller: Dictionary = stack[1] if stack.size() > 1 else {}
 		var marker := (
-			"VISUAL_GESTURE_BEGIN id=%d position=%s target=%s button=%d caller=%s:%s"
+			"VISUAL_GESTURE_BEGIN id=%d context=%s position=%s target=%s button=%d caller=%s:%s"
 		)
 		print(
 			marker
-			% [gesture_serial, pos, target, button, caller.get("function", "?"), caller.get("line", -1)]
+			% [
+				gesture_serial,
+				gesture_context,
+				pos,
+				target,
+				button,
+				caller.get("function", "?"),
+				caller.get("line", -1),
+			]
 		)
 		if gesture_serial == 51:
 			var frame_names: Array[String] = []
@@ -130,6 +139,8 @@ func gesture(
 	if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
 		print("VISUAL_DIAG_STAGE settle-frame-end")
 	if "--capture" in OS.get_cmdline_user_args():
+		if gesture_serial == 51:
+			print("VISUAL_DIAG_STAGE gesture-end context=%s" % gesture_context)
 		print("VISUAL_GESTURE_END id=%d" % gesture_serial)
 
 
@@ -201,6 +212,7 @@ func centroid(poly: PackedVector2Array) -> Vector2:
 
 
 func run(scene) -> bool:
+	gesture_context = "T01-T25 setup/tutorial"
 	scene_ref = scene
 	await scene.get_tree().process_frame
 	if not preload("res://world_visual_check.gd").run():
@@ -518,6 +530,7 @@ func run(scene) -> bool:
 		await gesture(scene, second)
 	if not scene.hub.visible or scene.lesson != scene.LESSON.size():
 		return fail("T25")
+	gesture_context = "T26-T28 campaign/profile rewards"
 	# Чат батча-10: «Путь к чемпиону» вырезан из меню — профиль и его экраны
 	# (кампания/награда/коллекция) гоняем прямым вызовом, свежий матч —
 	# begin(0, false), как раньше давала цепочка «Новая игра → Начать заново».
@@ -562,6 +575,7 @@ func run(scene) -> bool:
 	)
 	if not ok_final:
 		return fail("T28-final")
+	gesture_context = "T29 live encounter"
 	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
 	# encounter(), лимит раундов, призыв, победа → trip.resolve().
 	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
@@ -622,6 +636,7 @@ func run(scene) -> bool:
 		return fail("T29-result-screen")
 	result_button.pressed.emit()
 	await scene.get_tree().process_frame
+	gesture_context = "T30 abandon/cancel encounter"
 	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
 	# «В бой!»; бой стартует только по кнопке.
 	var g2: int = m_trip.GATE[1]
@@ -677,6 +692,7 @@ func run(scene) -> bool:
 		return fail("T30-result-screen")
 	result_button_2.pressed.emit()
 	await scene.get_tree().process_frame
+	gesture_context = "T31 strategic map sites"
 	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
 	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
 	# библиотека по уровню; статы и опыт живут в матче.
@@ -737,6 +753,7 @@ func run(scene) -> bool:
 	t31.arrive(oid31)
 	if int(s31.get("atk", 0)) != atk_l + 4:
 		return fail("T31-camp")
+	gesture_context = "T32 hero meeting and transfer"
 	# T32 (H12, кодекс-H12): встреча героев — обмен войсками и артефактами
 	# через экран; очки движения не передаются.
 	var t32 = scene.hub.trip
@@ -791,6 +808,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + ui_rect(done_btn).get_center())
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
+	gesture_context = "T33 garrison drag-and-drop"
 	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
 	# гарнизон ↔ отряд как у игрока — настоящий drag мышью и обратно клик
 	# по слоту; боец обязан переехать в обе стороны.
@@ -903,6 +921,7 @@ func run(scene) -> bool:
 		return fail("town-construction-gh")
 	if not await RecruitCheck.new().run(scene, snapshot):
 		return fail("town-recruit-ij")
+	gesture_context = "T34 creature icons and models"
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
@@ -951,6 +970,7 @@ func run(scene) -> bool:
 			await scene.get_tree().process_frame
 			if find_button(scene, pname) == null:
 				return fail("T34-back")
+	gesture_context = "T35 town services and panels"
 	# T35 (чат 19.12): город — кнопки правой колонки, хуллы панорамы,
 	# рынок и таверна: каждый триггер должен сработать и вернуть назад.
 	var t35 = scene.hub.trip
@@ -1052,6 +1072,7 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T35-map-world")
+	gesture_context = "T36 main menu navigation"
 	# T36 (чат 19.12): главное меню — ИИ обходит безопасные пункты; Тренировка,
 	# Новая игра и Выход проверяются визуальным смоуком (разрушительные).
 	scene.hub.home()

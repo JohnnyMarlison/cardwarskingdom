@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `363acbb`, the 100-seed map audit, 320 encounters, all strategic assertions, scratch-only save/load, and Mouse walkthrough passed. Clearing reserve in the poison-death fixture fixed the elimination regression. JCK duel/native campaign now reaches and fails the separate `targeting` assertion; current uncommitted log additions report its exact subcondition.
+- On `1a4d2a8`, 100-seed map audit, 320 encounters, strategic assertions, scratch-only save/load, and Mouse walkthrough passed. The duel check reached a remaining test-harness property typo (`g.cards` instead of `g.data.cards`), now corrected locally. The next run is needed to see if native campaign proceeds beyond this test; this checkpoint remains partial.
 
 ## Acceptance evidence still required
 
