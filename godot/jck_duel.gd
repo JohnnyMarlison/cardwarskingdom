@@ -297,6 +297,8 @@ func leave() -> void:
 			"won": false, "player_casualties": game.sides[0].discard.duplicate(),
 			"enemy_casualties": game.sides[1].discard.duplicate(),
 		})
+		if not applied:
+			hub.trip.abandon_battle_request(route_request)
 		route_request.clear()
 		hub._world()
 		if not applied:
@@ -309,9 +311,11 @@ func leave() -> void:
 
 func start_match(chapter: int, training: bool) -> void:
 	print("DIAG START_MATCH chapter=%d training=%s" % [chapter, training])
+	if chapter == -2 and not route_request.is_empty():
+		return  # duplicate click/restart must not reset an in-progress battle
 	route_request = {}
 	if chapter == -2:
-		route_request = hub.trip.battle_request(board_content)
+		route_request = hub.trip.begin_battle_request(board_content)
 		if route_request.is_empty():
 			hub._world()
 			hub.message.text = "Бой не начат: встреча или состав армии недоступны."
@@ -657,6 +661,8 @@ func refresh() -> void:
 				"won": won, "player_casualties": game.sides[0].discard.duplicate(),
 				"enemy_casualties": game.sides[1].discard.duplicate(),
 			})
+			if not applied:
+				hub.trip.abandon_battle_request(route_request)
 			route_request.clear()
 			if not applied:
 				hub._world()

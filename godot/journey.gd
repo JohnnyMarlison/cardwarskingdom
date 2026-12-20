@@ -60,6 +60,8 @@ const PASS_VALUE = 45000
 var grid := AStarGrid2D.new()
 var state: Dictionary = {}
 var pending := -1
+var battle_serial := 0
+var active_battle_token := ""
 var file := "user://expedition4.cfg"
 var note := ""
 
@@ -181,6 +183,7 @@ func start(
 	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
 	state.moves = 900 if knows("endur") else 800
 	pending = -1
+	active_battle_token = ""
 	note = "Выберите клетку. Победите вражеского героя."
 	save()
 
@@ -258,6 +261,7 @@ func save() -> void:
 
 
 func load_game() -> void:
+	active_battle_token = ""
 	var config := ConfigFile.new()
 	if not file.is_empty() and config.load(file) == OK:
 		state = config.get_value("world", "cross", {})
@@ -882,6 +886,7 @@ func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
 		state.army.erase(key)
 	var id := pending
 	pending = -1
+	active_battle_token = ""
 	state["pending_cost"] = 0
 	if won:
 		if id == state.bot:
@@ -909,6 +914,7 @@ func cancel() -> void:
 	if pending < 0:
 		return
 	pending = -1
+	active_battle_token = ""
 	state["moves"] = int(state.moves) + int(state.get("pending_cost", 0))
 	state["pending_cost"] = 0
 	note = "Подход отменён."
@@ -1021,16 +1027,53 @@ func battle_request(db: Dictionary) -> Dictionary:
 	return {
 		"encounter_id": pending, "hero": int(state.hero), "day": int(state.day),
 		"player_army": allies, "enemy_army": foes, "bot": pending == state.bot,
+		"world_position": int(state.pos),
+		"battle_type": "HERO_VS_HERO" if pending == state.bot else "HERO_VS_NEUTRAL",
+		"terrain_id": zone(pending), "battle_seed": int(state.day) * 31 + pending,
+		"hero_modifiers": {
+			"traits": state.traits.duplicate(), "atk": int(state.get("atk", 0)),
+			"def": int(state.get("def", 0)),
+		},
 	}
+
+
+## Runtime-only ticket: no save format change. A pending map encounter can
+## resume after reload, but an old in-memory battle result cannot resolve it.
+func begin_battle_request(db: Dictionary) -> Dictionary:
+	if not active_battle_token.is_empty():
+		return {}
+	var request := battle_request(db)
+	if request.is_empty():
+		return {}
+	battle_serial += 1
+	active_battle_token = "%d:%d:%d" % [int(state.day), pending, battle_serial]
+	request["battle_id"] = active_battle_token
+	return request
+
+
+func abandon_battle_request(request: Dictionary) -> void:
+	if not active_battle_token.is_empty() and request.get("battle_id", "") == active_battle_token:
+		active_battle_token = ""
 
 
 ## Match the result to the same pending encounter and hero before mutating the map.
 func apply_battle_result(request: Dictionary, result: Dictionary) -> bool:
 	if request.is_empty() or pending < 0 or int(request.get("encounter_id", -1)) != pending:
 		return false
+	if active_battle_token.is_empty() or request.get("battle_id", "") != active_battle_token:
+		return false
 	if int(request.get("hero", -1)) != int(state.get("hero", -2)):
 		return false
 	if request.get("player_army", []) != state.get("army", []):
+		return false
+	if int(request.get("day", -1)) != int(state.get("day", -2)):
+		return false
+	if int(request.get("world_position", -1)) != int(state.get("pos", -2)):
+		return false
+	if (
+		not bool(request.get("bot", false))
+		and request.get("enemy_army", []) != state.get("guards", {}).get(pending, [])
+	):
 		return false
 	var dead: Array = result.get("player_casualties", [])
 	var foe_dead: Array = result.get("enemy_casualties", [])
@@ -1067,7 +1110,7 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 			rival = String(names[bh])
 	content.stages[level][0] = rival if request.bot else "Охрана"
 	var game := preload("res://jck_rules.gd").new(
-		content, state.day * 31 + pending, level, state.hero,
+		content, int(request.battle_seed), level, int(request.hero),
 		request.player_army + ["SP02", "SP06", "SP01"]
 	)
 	for side_id in 2:
@@ -1081,9 +1124,9 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 			game._shuffle(actual)
 		side.hand = actual + support
 	game.round_limit = 100
-	game.traits = state.traits.duplicate()
-	game.hero_atk = int(state.get("atk", 0))
-	game.hero_def = int(state.get("def", 0))
+	game.traits = request.hero_modifiers.traits.duplicate()
+	game.hero_atk = int(request.hero_modifiers.atk)
+	game.hero_def = int(request.hero_modifiers.def)
 	return game
 
 

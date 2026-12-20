@@ -78,14 +78,30 @@ func run(scene) -> bool:
 		return fail("request")
 	scene.hub.begin(-2, false)
 	await scene.get_tree().process_frame
-	if scene.hub.visible or scene.game == null or scene.route_request != req:
+	if scene.hub.visible or scene.game == null or scene.route_request.player_army != req.player_army:
 		return fail("battle scene")
 	if scene.game.sides[0].roster != recruited_army or trip.pending != encounter_id:
 		return fail("battle real army/session")
-	await capture(scene, "battle")
-	# Use the actual rules AI for both sides; do not assign winner or synthesize losses.
-	scene.set_process(false)
 	var g = scene.game
+	scene.start_match(-2, false)
+	if scene.game != g or not scene.panel.visible:
+		return fail("duplicate battle launch")
+	await scene.get_tree().create_timer(1.5).timeout
+	await capture(scene, "battle")
+	scene.set_process(false)
+	# Play a real creature via the same command path as the UI, then let enemy act.
+	scene.command("play", 0, 0)
+	if g.units(0).is_empty():
+		return fail("deploy actual army")
+	scene.command("end", 0, 0)
+	for i in 20:
+		if not g.units(1).is_empty() or g.winner != -1 or g.active == 0:
+			break
+		g.bot()
+	scene.refresh()
+	await scene.get_tree().create_timer(0.5).timeout
+	await capture(scene, "deployment")
+	# Use the actual rules AI for both sides; do not assign winner or synthesize losses.
 	var steps := 0
 	while g.winner == -1 and steps < 10000:
 		g.bot()

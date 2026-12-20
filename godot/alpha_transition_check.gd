@@ -14,7 +14,7 @@ func _initialize() -> void:
 	trip.state.army = ["C02", "C04", "C04"]
 	trip.state.guards[gate] = ["S01", "S01", "S03"]
 	var before: Dictionary = trip.state.duplicate(true)
-	var request: Dictionary = trip.battle_request(db)
+	var request: Dictionary = trip.begin_battle_request(db)
 	var game = trip.encounter(db, request)
 	if game == null or trip.state != before:
 		fail("request modified session")
@@ -42,7 +42,7 @@ func _initialize() -> void:
 		return
 	trip.pending = trip.GATE[1]
 	trip.state.army = ["C02"]
-	var stale := trip.battle_request(db)
+	var stale := trip.begin_battle_request(db)
 	trip.state.army.append("C01")
 	before = trip.state.duplicate(true)
 	if trip.apply_battle_result(stale, {"won": false}) or trip.state != before:
