@@ -1235,17 +1235,27 @@ func _exchange() -> void:
 
 func _swap(to_other: bool, index: int) -> void:
 	trip.exchange(to_other, index)
-	call_deferred("_exchange")
+	call_deferred("_refresh_exchange_after_input")
 
 
 func _relic(slot: int, to_other: bool) -> void:
 	trip.exchange_relic(slot, to_other)
-	call_deferred("_exchange")
+	call_deferred("_refresh_exchange_after_input")
+
+
+func _refresh_exchange_after_input() -> void:
+	await get_tree().process_frame
+	_exchange()
 
 
 func _meet_done() -> void:
 	trip.meet_done()
-	call_deferred("_world")
+	call_deferred("_refresh_world_after_input")
+
+
+func _refresh_world_after_input() -> void:
+	await get_tree().process_frame
+	_world()
 
 
 func _level_screen() -> void:
