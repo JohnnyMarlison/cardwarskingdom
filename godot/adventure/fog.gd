@@ -1,7 +1,7 @@
 extends RefCounted
 ## An opaque mask for unknown cells, with a ragged fade ONLY over known ground.
 ## It depends exclusively on explored coordinates, not on hidden game content or RNG.
-const PIXELS := 8
+const PIXELS := 16
 const FOG := Color("101925")
 
 
@@ -39,8 +39,12 @@ static func make_image(seen: Dictionary, width: int) -> Image:
 				# Round concave corners where only a diagonal neighbour is unknown.
 				for corner in corners:
 					dist = minf(dist, Vector2(x, y).distance_to(corner))
-				var noise := float(posmod(cell.x * 37 + cell.y * 53 + px * 11 + py * 17, 9)) / 100.0
-				var alpha := clampf((.33 + noise - dist) / .33, 0.0, 1.0) * .86
+				# Smooth coordinate-derived undulation, with an opaque inner rim.
+				# The rim keeps even bilinear filtering from exposing unseen cells.
+				var gx := float(cell.x) + x
+				var gy := float(cell.y) + y
+				var wave := .045 * sin(gx * 4.7 + gy * 3.1) + .035 * cos(gx * 2.2 - gy * 4.0)
+				var alpha := clampf((.52 + wave - dist) / .32, 0.0, 1.0)
 				image.set_pixelv(
 					cell * PIXELS + Vector2i(px, py), Color(FOG.r, FOG.g, FOG.b, alpha)
 				)

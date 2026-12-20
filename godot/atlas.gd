@@ -19,7 +19,7 @@ var inspect := Label.new()
 var anchor := Vector2.ZERO
 var panning := false
 var hovered := -1
-var fog: ImageTexture
+var fog: CanvasTexture
 
 
 func center_on(id: int) -> void:
@@ -29,9 +29,11 @@ func center_on(id: int) -> void:
 		return
 	add_child(world)
 	world.setup(trip, size, board)
-	fog = ImageTexture.create_from_image(
+	fog = CanvasTexture.new()
+	fog.diffuse_texture = ImageTexture.create_from_image(
 		preload("res://adventure/fog.gd").make_image(trip.state.seen, Trip.W)
 	)
+	fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	resized.connect(_resize_world)
 	mouse_exited.connect(_mouse_left)
 	add_child(inspect)
@@ -280,3 +282,34 @@ func _draw() -> void:
 		if i in s.guards or i == s.bot:
 			break
 	_markers(start)
+	_hero_portraits(start)
+
+
+func _hero_portraits(start: Vector2) -> void:
+	var s := trip.state
+	for hero in s.party:
+		var id := int(hero)
+		var cell: int = int(s.pos) if id == int(s.hero) else int(s.party[hero].get("pos", -1))
+		if cell < 0 or cell not in s.seen or id not in range(3):
+			continue
+		var center := (Vector2(trip.cell(cell)) + Vector2(.36, .58) - start) * scale_px
+		center += Vector2(0, -scale_px * .44)
+		if not Rect2(Vector2.ZERO, size).grow(18).has_point(center):
+			continue
+		var side := clampf(scale_px * .38, 13, 24)
+		draw_circle(center, side * .56, Color("1b2636"))
+		draw_arc(
+			center,
+			side * .56,
+			0,
+			TAU,
+			20,
+			GOLD if id == int(s.hero) else Color("7299c4"),
+			1.5,
+			true
+		)
+		var texture := preload("res://paintings.gd").find("H%d" % id)
+		if texture:
+			draw_texture_rect(
+				texture, Rect2(center - Vector2.ONE * side * .5, Vector2.ONE * side), false
+			)

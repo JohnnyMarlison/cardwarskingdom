@@ -210,6 +210,17 @@ func _surface_details(trip, id: int, zone: int, ground: Color) -> void:
 			var z := float(d.y) * (.5 - inset) * DEPTH if d.y else pos * DEPTH
 			part(0, tint, x, .006, z, .12 if d.x else .26, .012, .31 if d.x else .15)
 
+	# Soften known diagonal contacts, including isolated patches and inner corners.
+	for d in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		var n: Vector2i = c + d
+		if n.x < 0 or n.y < 0 or n.x >= trip.W or n.y >= trip.W:
+			continue
+		var diagonal: int = n.x + n.y * trip.W
+		if diagonal not in trip.state.seen or trip.zone(diagonal) == zone:
+			continue
+		var tint := ground.lerp(Color(PALETTE[trip.zone(diagonal)]), .14)
+		part(0, tint, d.x * .39, .007, d.y * .39 * DEPTH, .2, .012, .22)
+
 
 func terrain(trip, i: int) -> void:
 	var s: Dictionary = trip.state
@@ -217,7 +228,7 @@ func terrain(trip, i: int) -> void:
 	var p: Vector2i = trip.cell(i) - trip.cell(trip.MID)
 	# Чат батча (п.8): меньше «вымывания» — рельеф сочнее.
 	var wash := .055 + .03 * sin(p.x * .56 + p.y * .8) + .02 * cos(p.y * 1.45 - p.x * .45)
-	var color := _punch(Color(PALETTE[q])).darkened(wash)
+	var color := Color(PALETTE[q]).darkened(wash + .06)
 	if q == 5 and maxi(absi(p.x), absi(p.y)) > 11:
 		color = Color("514c57")
 	# Чат 19.12: оформление карты под стиль хозяев — ближайший замок
@@ -235,10 +246,10 @@ func terrain(trip, i: int) -> void:
 			best = reach
 			owner = trip.faction(ti)
 	if owner >= 0 and best <= 6:
-		color = color.lerp(Color(OWNER[owner]), 0.34 * (1.0 - best / 7.0))
+		color = color.lerp(Color(OWNER[owner]), 0.22 * (1.0 - best / 7.0))
 	part(0, color, 0, -.085, 0, 1, .17, DEPTH)
 	_surface_details(trip, i, q, color)
-	if i in s.sites or i in s.guards:
+	if i in s.sites or i in s.guards or i in s.walls:
 		_shadow(0, 0, .62, .52, color)
 	# Чат 19.12: объекты на карте — деревья, камни и кусты на открытых
 	# клетках (детерминированно по номеру клетки, без пути/застройки).
@@ -276,7 +287,7 @@ func terrain(trip, i: int) -> void:
 	elif i in s.roads:
 		# Layered, muted roadbed and smaller worn centre; neighbour arms overlap.
 		part(3, "796b53", 0, .012, 0, .51, .025, .58)
-		part(3, "b59a72", 0, .023, 0, .39, .025, .46)
+		part(3, "a38a66", 0, .023, 0, .39, .025, .46)
 		for delta in [-56, -55, -54, -1, 1, 54, 55, 56]:
 			var other: int = i + delta
 			# Never infer an unvisited road or town from the visible side of the edge.
@@ -298,7 +309,7 @@ func terrain(trip, i: int) -> void:
 			for j in range(1, 4):
 				var t := j / 6.0
 				part(3, "796b53", dir.x * t, .012, dir.y * t * DEPTH, .51, .025, .58)
-				part(3, "b59a72", dir.x * t, .023, dir.y * t * DEPTH, .39, .025, .46)
+				part(3, "a38a66", dir.x * t, .023, dir.y * t * DEPTH, .39, .025, .46)
 				if (i + j) % 3 == 0:
 					part(0, "8e795f", dir.x * t + .06, .039, dir.y * t * DEPTH, .08, .012, .07)
 	elif q == 0 and (i in s.walls or (i % 7 == 1 and i not in s.sites)):
@@ -349,17 +360,20 @@ func terrain(trip, i: int) -> void:
 				)
 
 	else:
-		for j in 5:
-			part(
-				2,
-				color.lightened(.18),
-				(i * 7 + j * 13) % 41 * .02 - .4,
-				.025,
-				(i * 13 + j * 19) % 49 * .02 - .48,
-				.085,
-				.07,
-				.12
-			)
+		# Sparse low-contrast ground detail, rather than a repeated field of bright dots.
+		if i % 3 == 0:
+			for j in 2:
+				part(
+					2,
+					color.lightened(.06),
+					(i * 7 + j * 13) % 41 * .02 - .4,
+					.016,
+					(i * 13 + j * 19) % 49 * .02 - .48,
+					.055,
+					.035,
+					.07
+				)
+
 	if i in s.sites and (i not in s.taken or s.sites[i] < 3 or s.sites[i] >= 7):
 		landmark(s.sites[i], s, i)
 	if i in s.towns:
