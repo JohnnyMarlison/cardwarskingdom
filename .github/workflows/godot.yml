@@ -29,6 +29,7 @@ jobs:
           ! grep -q 'ERROR:' animation.log
       - name: Visual fog and RNG invariants
         run: |
+          trap 'cat world-visual.log | while read -r line; do echo "::error title=Visual invariants::$line"; done' ERR
           timeout 60 "$RUNNER_TEMP/godot" --headless --path godot --script res://world_visual_rng_check.gd > world-visual.log 2>&1
           cat world-visual.log
           grep -q WORLD_VISUAL_OK world-visual.log
