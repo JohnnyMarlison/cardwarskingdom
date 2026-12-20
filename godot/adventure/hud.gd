@@ -11,6 +11,7 @@ var status: Label
 var minimap
 var sidebar: VBoxContainer
 var menu: PopupPanel
+var note_visible := false
 
 
 func build(owner_hub, map) -> void:
@@ -20,6 +21,7 @@ func build(owner_hub, map) -> void:
 	theme = SkinTheme.make()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	get_viewport().size_changed.connect(_on_resize)
 	var side_frame := PanelContainer.new()
 	side_frame.name = "AdventureSidebar"
 	side_frame.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -193,9 +195,37 @@ func _bottom_bar() -> void:
 	)
 
 
+func _clear_note() -> void:
+	note_visible = false
+
+
 func _hover(text: String) -> void:
-	if hub.trip.note.is_empty():
+	if not note_visible:
 		status.text = text if not text.is_empty() else "Четыре дороги • выберите клетку карты"
+
+
+func _on_resize() -> void:
+	call_deferred("_fit_view")
+
+
+func _fit_view() -> void:
+	if not is_instance_valid(hub) or not is_instance_valid(atlas):
+		return
+	offset_left = -hub.offset.x
+	offset_right = -hub.offset.x
+	offset_top = -hub.offset.y
+	offset_bottom = -hub.offset.y
+	atlas.offset_left = -hub.offset.x
+	atlas.offset_right = -hub.offset.x - 236
+	atlas.offset_top = -hub.offset.y
+	atlas.offset_bottom = -hub.offset.y - 54
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if not is_instance_valid(menu):
+			_menu()
+			get_viewport().set_input_as_handled()
 
 
 func _select_hero(id: int) -> void:

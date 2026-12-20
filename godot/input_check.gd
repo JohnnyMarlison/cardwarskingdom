@@ -186,7 +186,9 @@ func run(scene) -> bool:
 			if not node.world.sentries.has(gate) or not node.report(gate).contains("Дозорный"):
 				return fail("T04")
 	await snapshot(scene, "pass")
-	var town_button: Button = scene.hub.screen.get_node("AdventureHUD").find_child("OpenTown")
+	var town_button: Button = scene.hub.screen.get_node("AdventureHUD").find_child(
+		"OpenTown", true, false
+	)
 	await gesture(scene, scene.panel.offset + town_button.get_global_rect().get_center())
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
