@@ -760,6 +760,8 @@ func run(scene) -> bool:
 	if "C01" in s33.army or "C01" not in s33.garrison.get(home33, []):
 		print("DIAG T33 click army=%s garrison=%s" % [s33.army, s33.garrison])
 		return fail("T33-click")
+	if not await preload("res://town_panel_check.gd").new().run(scene, snapshot):
+		return fail("town-panel-ef")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.

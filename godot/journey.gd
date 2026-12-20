@@ -1044,19 +1044,20 @@ func station(key: String, source_row := -1) -> void:
 		return
 	var to_squad: bool = key in reserve and key not in state.army
 	if source_row == 0:
+		if key not in reserve:
+			return
 		to_squad = true
 	elif source_row == 1:
-		to_squad = false
-	if to_squad:
-		if state.army.size() >= 7 and key not in state.army:
-			return
-		reserve.erase(key)
 		if key not in state.army:
-			state.army.append(key)
-	else:
-		if reserve.size() >= 7 and key not in reserve:
 			return
-		state.army.erase(key)
-		if key not in reserve:
-			reserve.append(key)
+		to_squad = false
+	var source: Array = reserve if to_squad else state.army
+	var destination: Array = state.army if to_squad else reserve
+	# Existing armies may contain repeated keys. Never erase a source unit
+	# when the destination cannot accept it (including an existing duplicate).
+	if key not in source or key in destination or destination.size() >= 7:
+		note = "Перенос невозможен: боец уже там или нет места."
+		return
+	source.erase(key)
+	destination.append(key)
 	save()

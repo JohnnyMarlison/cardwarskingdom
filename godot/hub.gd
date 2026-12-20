@@ -1366,6 +1366,11 @@ func _town(target: int = -1) -> void:
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
 	reset("Совет замка", _world)
+	# Detach the previous screen immediately so controls retain stable names
+	# when switching towns in the same frame; they remain queued for deletion.
+	for old in screen.get_children():
+		if not old.visible:
+			screen.remove_child(old)
 	_label(
 		(
 			trip.REALMS[f]
@@ -1374,7 +1379,7 @@ func _town(target: int = -1) -> void:
 		),
 		540,
 		30,
-		700,
+		340,
 		21,
 		GOLD
 	)
@@ -1443,19 +1448,20 @@ func _town(target: int = -1) -> void:
 			not local or h in s.party or s.gold < 2500
 		)
 	_box(12, 493, 884, 154, Color("542030"))
-	_icon(Art.find("H%d" % s.hero), 27, 513, 90)
-	_label(db.heroes[s.hero], 33, 604, 100, 16, GOLD)
+	_town_summary(q, f, content)
 	_ranks(q, content, local)
+	_town_switcher(q)
 	_btn("На карту", 918, 596, 328, _world)
 	_wallet()
-	_label(
-		"Перенос: клик или перетаскивание" if local else "Найм в гарнизон • герой вне города",
+	var transfer_hint := _label(
+		"Перенос: клик или перетаскивание" if local else "Найм в гарнизон • активный герой вне города",
 		761,
 		66,
 		490,
 		14,
 		MINT
 	)
+	transfer_hint.name = "TownTransferHint"
 
 
 func _wallet() -> void:
@@ -1472,34 +1478,108 @@ func _wallet() -> void:
 
 
 func _transfer(row: int, key: String) -> void:
-	if trip.town() == castle:
-		# Чат 19.12: направление переноса = строка-источник (0 — из
-		# гарнизона в отряд); смотреть сюда при «не работает перетаскивание».
-		_town_action(trip.station.bind(key, row))
-	else:
-		print("DIAG town transfer gate town=%s castle=%s key=%s" % [trip.town(), castle, key])
+	if trip.town() != castle:
+		return
+	var army: Array = trip.state.army.duplicate()
+	var reserve: Array = trip.state.get("garrison", {}).get(castle, []).duplicate()
+	trip.station(key, row)
+	var changed: bool = (
+		army != trip.state.army or reserve != trip.state.get("garrison", {}).get(castle, [])
+	)
+	_town(castle)
+	if not changed:
+		var hint := screen.get_node_or_null("TownTransferHint") as Label
+		if hint:
+			hint.text = "Перенос невозможен: боец уже там или нет места."
+
+
+func _visiting_hero(q: int) -> int:
+	var s: Dictionary = trip.state
+	if int(s.pos) == int(s.towns[q]):
+		return int(s.hero)
+	for h in s.party:
+		if int(h) != int(s.hero) and int(s.party[h].get("pos", -1)) == int(s.towns[q]):
+			return int(h)
+	return -1
+
+
+func _town_switcher(selected: int) -> void:
+	for q in trip.state.towns.size():
+		if not trip.owns(q):
+			continue
+		var button := _btn("", 920 + q * 82, 31, 76, _town.bind(q), q == selected)
+		button.name = "TownSwitch%d" % q
+		button.icon = Art.find("L0%d" % (trip.faction(q) + 1))
+		button.expand_icon = true
+		button.tooltip_text = (
+			"%s №%d%s" % [trip.REALMS[trip.faction(q)], q + 1, " • выбран" if q == selected else ""]
+		)
+
+
+func _town_summary(q: int, f: int, content: Dictionary) -> void:
+	var s: Dictionary = trip.state
+	_icon(Art.find("L0%d" % (f + 1)), 22, 504, 48)
+	_label("%s №%d" % [_realm_short(f), q + 1], 74, 500, 155, 15, GOLD)
+	_label("+%d золота / день" % trip.income(q), 74, 520, 155, 14, PALE)
+	var construction := (
+		"Строили сегодня" if s.built.get(q, 0) == s.day else "Строительство доступно"
+	)
+	if int(s.levels[q]) >= 3 and trip.district(q) >= 3:
+		construction = "Кварталы построены"
+	var info := _label(construction, 22, 552, 205, 13, MINT)
+	info.name = "TownConstructionStatus"
+	_label("Жилища %d/5 • запас:" % (2 + int(s.levels[q])), 22, 573, 210, 13, GOLD)
+	for i in 5:
+		var key: String = trip.ARMY[f][i]
+		var built: bool = i < 2 + int(s.levels[q])
+		var tile := TextureButton.new()
+		tile.name = "TownRecruit%d" % i
+		tile.position = Vector2(22 + i * 40, 596)
+		tile.size = Vector2(36, 38)
+		tile.ignore_texture_size = true
+		tile.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		tile.texture_normal = Art.card_face(key, content.cards[key])
+		tile.modulate = Color.WHITE if built else Color("62606a")
+		var stock := int(s.get("reserve", {}).get(key, 0))
+		var status := trip.recruit_status(q, i)
+		tile.tooltip_text = (
+			"%s • запас %d • 150 золота\n%s"
+			% [content.cards[key].name, stock, "Доступен" if status.is_empty() else status]
+		)
+		tile.pressed.connect(_recruit.bind(i))
+		screen.add_child(tile)
+		_label(str(stock) if built else "—", 22 + i * 40, 625, 36, 12, GOLD)
 
 
 func _ranks(q: int, content: Dictionary, local: bool) -> void:
+	var visitor := _visiting_hero(q)
+	var visitor_army: Array = []
+	if visitor == int(trip.state.hero):
+		visitor_army = trip.state.army
+	elif visitor >= 0:
+		visitor_army = trip.state.party[visitor].get("army", [])
 	for row in 2:
-		var y := 500 + row * 73
-		var army: Array = trip.state.army if row else trip.state.get("garrison", {}).get(q, [])
-		if not row:
-			# Чат 19.12: старые сохранения могли оставить бойца и в отряде,
-			# и в гарнизоне — дубль не показываем (перенос его чинит).
-			var shown: Array = []
-			for k in army:
-				if k not in trip.state.army and k not in shown:
-					shown.append(k)
-			army = shown
-		_label("Отряд" if row else "Гарнизон", 134, y + 17, 118, 18, GOLD)
-		for i in 5:
-			var x := 252 + i * 125
-			_box(x, y, 118, 67, Color("281c2e"))
+		var y := 499 + row * 73
+		var army: Array = visitor_army if row else trip.state.get("garrison", {}).get(q, [])
+		var title := "Гарнизон"
+		if row:
+			title = "Нет героя" if visitor < 0 else String(db.heroes[visitor])
+			if visitor >= 0 and not local:
+				title += " (не активен)"
+		var heading := _label(title, 235, y + 8, 145, 14, GOLD)
+		heading.name = "VisitingHeroLabel" if row else "GarrisonLabel"
+		if row and visitor >= 0:
+			_icon(Art.find("H%d" % visitor), 236, y + 29, 32)
+		elif not row:
+			_icon(Art.find("L0%d" % (trip.faction(q) + 1)), 236, y + 29, 32)
+		for i in 7:
+			var x := 376 + i * 73
+			_box(x, y, 68, 67, Color("281c2e"))
 			var slot := preload("res://rank.gd").new()
+			slot.name = "TownRank%d_%d" % [row, i]
 			slot.row = row
 			slot.position = Vector2(x, y)
-			slot.size = Vector2(118, 67)
+			slot.size = Vector2(68, 67)
 			slot.disabled = not local
 			slot.ignore_texture_size = true
 			slot.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
