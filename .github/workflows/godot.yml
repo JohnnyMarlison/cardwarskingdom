@@ -136,13 +136,27 @@ jobs:
           curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
           awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
-          trap 'tail -60 visual.log | while read -r line; do echo "::error title=Visual::$line"; done' ERR
           status=0
           timeout 420 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot -- --check-input --capture > visual.log 2>&1 || status=$?
-          if [ "$status" -ne 0 ]; then echo "::error title=Visual process::Exit status $status"; exit "$status"; fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Visual process::Exit status $status"
+            grep 'ALPHA_ASSERT_FAIL\|Mouse failed\|SCRIPT ERROR\|ERROR:' visual.log | while read -r line; do echo "::error title=Visual assertion::$line"; done || true
+            tail -100 visual.log
+            exit "$status"
+          fi
           grep -q INPUT_OK visual.log
           if grep -q 'ERROR:' visual.log; then false; fi
           for name in realm{1..3} menu setup council barracks atlas pass orchard town{0..3} book{0..19} duel campaign collection inspect reward showcase target bestiary hero equipped orbit flop rig1 rig2 rig3; do test -s "godot/$name.png"; done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Mesa-Visual-Diagnostics-${{ github.run_id }}
+          path: |
+            visual.log
+            godot/*.png
+            godot/visual_failure.json
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v5
         with:
           name: Beta-Screens

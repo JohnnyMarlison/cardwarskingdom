@@ -9,10 +9,49 @@ const RecruitCheck = preload("res://town_recruit_check.gd")
 const ServiceCheck = preload("res://town_service_check.gd")
 
 var fail_tag := ""
+var scene_ref: Variant
 
 
-func fail(tag: String) -> bool:
+func fail(tag: String, actual: Variant = null, expected: Variant = null) -> bool:
 	fail_tag = tag
+	var viewport_size := Vector2.ZERO
+	var hub_visible := false
+	var panel_visible := false
+	var chapter := -999
+	var lesson := -999
+	var hint_text := ""
+	if is_instance_valid(scene_ref):
+		viewport_size = scene_ref.get_viewport().get_visible_rect().size
+		hub_visible = scene_ref.hub.visible
+		panel_visible = scene_ref.panel.visible
+		chapter = scene_ref.game.chapter if scene_ref.game != null else -999
+		lesson = scene_ref.lesson
+		hint_text = scene_ref.hint.text if scene_ref.hint != null else ""
+	var context := {
+		"tag": tag,
+		"actual": actual,
+		"expected": expected,
+		"viewport": viewport_size,
+		"hub_visible": hub_visible,
+		"panel_visible": panel_visible,
+		"chapter": chapter,
+		"lesson": lesson,
+		"hint": hint_text
+	}
+	var details := JSON.stringify(context)
+	print("ALPHA_ASSERT_FAIL " + details)
+	if is_instance_valid(scene_ref):
+		var viewport: Viewport = scene_ref.get_viewport()
+		var image: Image = viewport.get_texture().get_image()
+		var screenshot_path := "res://visual_failure.png"
+		var screenshot_error: int = image.save_png(screenshot_path)
+		context["screenshot"] = screenshot_path
+		context["screenshot_error"] = screenshot_error
+		var report := FileAccess.open("res://visual_failure.json", FileAccess.WRITE)
+		if report != null:
+			report.store_string(JSON.stringify(context, "  "))
+			report.close()
+		print("ALPHA_FAILURE_SCREENSHOT path=%s error=%d" % [screenshot_path, screenshot_error])
 	return false
 
 
@@ -105,6 +144,7 @@ func centroid(poly: PackedVector2Array) -> Vector2:
 
 
 func run(scene) -> bool:
+	scene_ref = scene
 	await scene.get_tree().process_frame
 	if not preload("res://world_visual_check.gd").run():
 		return fail("world-visual-invariants")
