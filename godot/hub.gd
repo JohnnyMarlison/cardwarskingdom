@@ -1758,11 +1758,19 @@ func _transfer(row: int, key: String) -> void:
 	var changed: bool = (
 		army != trip.state.army or reserve != trip.state.get("garrison", {}).get(castle, [])
 	)
-	_town(castle)
-	if not changed:
+	_route_diag_stage("town-transfer-refresh-scheduled target=%d changed=%s" % [castle, changed])
+	call_deferred("_refresh_town_after_transfer", castle, not changed)
+
+
+func _refresh_town_after_transfer(target: int, rejected: bool) -> void:
+	await get_tree().process_frame
+	_route_diag_stage("town-transfer-refresh-begin")
+	_town(target)
+	if rejected:
 		var hint := screen.get_node_or_null("TownTransferHint") as Label
 		if hint:
 			hint.text = "Перенос невозможен: боец уже там или нет места."
+	_route_diag_stage("town-transfer-refresh-end")
 
 
 func _visiting_hero(q: int) -> int:
