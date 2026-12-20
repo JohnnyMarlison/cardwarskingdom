@@ -16,7 +16,7 @@ jobs:
       - name: Lint JCK scripts
         run: |
           python -m pip install --quiet gdtoolkit
-          gdlint godot/jck_rules.gd godot/jck_check.gd godot/jck_duel.gd godot/grimoire.gd godot/faction_matrix_check.gd
+          gdlint godot/jck_rules.gd godot/jck_check.gd godot/jck_duel.gd godot/grimoire.gd godot/faction_matrix_check.gd godot/journey.gd godot/journey_alpha_check.gd
       - name: Run JCK headless checks
         run: |
           set +e
@@ -35,6 +35,15 @@ jobs:
           echo "::notice title=Faction matrix::$(grep -E 'FACTION_(PAIR|MATRIX)' faction.log | tr '\n' ' | ')"
           if [ "$status" -ne 0 ] || ! grep -q FACTION_MATRIX_OK faction.log || grep -q 'ERROR:\|FAIL' faction.log; then
             echo "::error title=Faction matrix::$(tail -c 6000 faction.log | tr '\n' ' | ')"
+            exit 1
+          fi
+      - name: Strategic AI and campaign end-state checks
+        run: |
+          status=0
+          timeout 120 "$RUNNER_TEMP/godot" --headless --path godot --script res://journey_alpha_check.gd > journey-alpha.log 2>&1 || status=$?
+          cat journey-alpha.log
+          if [ "$status" -ne 0 ] || ! grep -q JOURNEY_ALPHA_OK journey-alpha.log || grep -q 'ERROR:\|FAIL' journey-alpha.log; then
+            echo "::error title=Journey Alpha::$(tail -c 6000 journey-alpha.log | tr '\n' ' | ')"
             exit 1
           fi
       - name: JCK duel scene (visual build, headless bot duel)

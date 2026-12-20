@@ -84,6 +84,7 @@ func setup(profile: Save) -> void:
 		trip.file = ""
 	trip.load_game()
 	db = model.db
+	trip.configure_content(db)
 	layer = 5
 	add_child(village)
 	village.build(get_parent())
@@ -187,7 +188,10 @@ func home() -> void:
 	# появляется лишь при незавершённом матче Путешествия; остальные режимы
 	# (Путь к чемпиону, Пробный бой, Полевой альбом, Импорт) вырезаны.
 	var rows := [
-		["Продолжить", _resume, not trip.state.is_empty()],
+		[
+			"Продолжить", _resume,
+			not trip.state.is_empty() and String(trip.state.get("outcome", "")).is_empty()
+		],
 		["Новая игра", _expedition, true],
 		["Тренировка • 4 действия", begin.bind(0, true), true],
 		["Бестиарий", _bestiary.bind(0), true],
@@ -1050,6 +1054,9 @@ func _expedition() -> void:
 
 
 func _journey_battle_results(won: bool, player_lost: Array, enemy_lost: Array) -> void:
+	if not String(trip.state.get("outcome", "")).is_empty():
+		_game_over()
+		return
 	reset("Победа!" if won else "Поражение")
 	_box(120, 112, 1040, 436, Color("192b40"))
 	_label("БИТВА ЗАВЕРШЕНА", 160, 140, 900, 24, GOLD)
@@ -1060,6 +1067,24 @@ func _journey_battle_results(won: bool, player_lost: Array, enemy_lost: Array) -
 	_label("Последствия уже применены к карте.", 160, 358, 950, 18, MINT)
 	var next := _btn("Продолжить", 430, 460, 420, _after_journey_battle.bind(won), true)
 	next.name = "BattleResultContinue"
+
+
+func _game_over() -> void:
+	var outcome: String = String(trip.state.get("outcome", ""))
+	if outcome.is_empty():
+		return
+	var won := outcome == "victory"
+	reset("Итоги партии • победа" if won else "Итоги партии • поражение")
+	_box(120, 130, 1040, 430, Color("192b40"))
+	_label("ПОБЕДА" if won else "ПОРАЖЕНИЕ", 180, 172, 920, 42, GOLD)
+	_label(
+		"Вы разбили героя противника и завершили поход на день %d." % int(trip.state.day)
+		if won else "Армия героя уничтожена на день %d." % int(trip.state.day),
+		180, 250, 920, 26, MINT
+	)
+	_label("Партия окончена. Ресурсы и потери больше не изменяются.", 180, 318, 920, 22, PALE)
+	_btn("Новая партия", 300, 430, 300, _choose_realm, true)
+	_btn("Главное меню", 680, 430, 300, home)
 
 
 func _battle_casualties(ids: Array) -> String:
@@ -1286,6 +1311,9 @@ func _dismiss(dialog: Node) -> void:
 
 
 func _world() -> void:
+	if not trip.state.is_empty() and not String(trip.state.get("outcome", "")).is_empty():
+		_game_over()
+		return
 	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
 	if mt >= 0 and mt in trip.state.party:
 		_exchange()  # H12: встреча героев — сразу экран обмена

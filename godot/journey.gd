@@ -1,6 +1,8 @@
 # gdlint: disable=max-public-methods,max-returns,max-file-lines
 extends RefCounted
 ## Four independent approach roads. Only the guarded passes lead into the common vault.
+const BattleRules = preload("res://jck_rules.gd")
+const RulesBook = preload("res://grimoire.gd")
 const GIFTS = [
 	"500 золота",
 	"4 дерева",
@@ -64,6 +66,11 @@ var battle_serial := 0
 var active_battle_token := ""
 var file := "user://expedition4.cfg"
 var note := ""
+var battle_content: Dictionary = {}
+
+
+func configure_content(db: Dictionary) -> void:
+	battle_content = db
 
 
 func cell(i: int) -> Vector2i:
@@ -109,6 +116,30 @@ func start(
 		"bot_f": foe,
 		"bot_hero": bot_hero if bot_hero in range(3) else -1,
 		"bot_gift": bot_gift if bot_gift in range(8) else -1,
+		"bot_ai": {
+			"faction": foe,
+			"home": BASE[foe],
+			"pos": BASE[foe],
+			"army": ARMY[foe].slice(0, 2),
+			"towns": [BASE[foe]],
+			"levels": {},
+			"districts": {},
+			"built": {},
+			"reserve": {},
+		"taken": [BASE[foe]],
+		"seen": {},
+		"gold": 10000,
+			"wood": 4,
+			"ore": 4,
+			"rare": [4, 4, 4, 4],
+			"moves": 800,
+			"xp": 0,
+			"atk": 0,
+			"def": 0,
+			"traits": [0, 0, 0, 0],
+			"skills": []
+		},
+		"outcome": "",
 		"day": 1,
 		"moves": 800,
 		"gold": 10000,
@@ -131,6 +162,23 @@ func start(
 		"def": 0,
 		"meet": -1
 	}
+	state.bot_ai.levels[BASE[foe]] = 0
+	state.bot_ai.skills = _roll_skills(2)
+	for slot in 2:
+		var initial_unit: String = ARMY[foe][slot]
+		state.bot_ai.reserve[initial_unit] = int(state.bot_ai.reserve.get(initial_unit, 0)) + 1
+	match bot_gift:
+		0:
+			state.bot_ai.gold += 500
+		1:
+			state.bot_ai.wood += 4
+		2:
+			state.bot_ai.ore += 4
+		3, 4, 5, 6:
+			state.bot_ai.rare[bot_gift - 3] += 2
+		7:
+			var bot_relic: int = randi_range(0, 3)
+			state.bot_ai.traits[bot_relic] += 1
 	if gift == 0:
 		state.gold += 500
 	elif gift == 1:
@@ -280,6 +328,38 @@ func load_game() -> void:
 			state.skills = _roll_skills(2)
 		if not state.is_empty() and not state.has("reserve"):
 			state.reserve = {}
+		if not state.is_empty() and not state.has("outcome"):
+			state.outcome = ""
+		if not state.is_empty() and not state.has("bot_ai"):
+			var foe: int = int(state.get("bot_f", -1))
+			if foe in range(4):
+				state.bot_ai = {
+					"faction": foe, "home": BASE[foe], "pos": int(state.get("bot", BASE[foe])),
+					"army": ARMY[foe].slice(0, 2), "towns": [BASE[foe]],
+					"levels": {}, "districts": {}, "built": {}, "reserve": {},
+					"taken": [BASE[foe]], "gold": 10000, "wood": 4, "ore": 4,
+					"rare": [4, 4, 4, 4], "moves": 800, "xp": 0, "atk": 0,
+					"def": 0, "traits": [0, 0, 0, 0], "skills": []
+				}
+				state.bot_ai.levels[BASE[foe]] = 0
+				state.bot_ai.skills = _roll_skills(2)
+				for slot in 2:
+					var unit: String = ARMY[foe][slot]
+					state.bot_ai.reserve[unit] = 1
+				var old_gift: int = int(state.get("bot_gift", -1))
+				if old_gift == 0:
+					state.bot_ai.gold += 500
+				elif old_gift == 1:
+					state.bot_ai.wood += 4
+				elif old_gift == 2:
+					state.bot_ai.ore += 4
+				elif old_gift in range(3, 7):
+					state.bot_ai.rare[old_gift - 3] += 2
+				elif old_gift == 7:
+					var old_relic: int = randi_range(0, 3)
+					state.bot_ai.traits[old_relic] += 1
+			else:
+				state.bot_ai = {}
 		pending = state.get("pending", -1)
 		if not state.is_empty():
 			_prepare_grid()
@@ -310,7 +390,12 @@ func route(a: int, b: int) -> Array:
 
 
 func rest() -> void:
-	if pending >= 0:
+	if pending >= 0 or state.is_empty() or not String(state.get("outcome", "")).is_empty():
+		return
+	if state.army.is_empty():
+		state.outcome = "defeat"
+		note = "Поражение: герой остался без армии."
+		save()
 		return
 	var before: int = week()
 	state.day += 1
@@ -336,13 +421,305 @@ func rest() -> void:
 		note = "Новая неделя. Запасы пополнены."
 	else:
 		note = "Новый день. Доход получен."
-	if state.bot >= 0 and not state.army.is_empty():
-		for id in route(state.bot, state.pos).slice(0, 3):
-			if id == state.pos:
-				pending = state.bot
-				break
-			state.bot = id
+	_bot_day()
+	if pending < 0 and state.army.is_empty():
+		state.outcome = "defeat"
+		note = "Поражение: армия уничтожена."
 	save()
+
+
+func _bot_day() -> void:
+	var enemy: Dictionary = state.get("bot_ai", {})
+	if enemy.is_empty() or int(state.get("bot", -1)) < 0 or not battle_content.has("cards"):
+		return
+	_bot_economy(enemy)
+	_bot_develop_and_recruit(enemy)
+	_bot_move(enemy)
+	state.bot_ai = enemy
+
+
+func _bot_economy(enemy: Dictionary) -> void:
+	for town_id in enemy.towns:
+		var tier: int = int(enemy.districts.get(town_id, 0))
+		enemy.gold = int(enemy.gold) + [150, 250, 400, 650][tier]
+		if "trade" in enemy.skills:
+			enemy.gold = int(enemy.gold) + 50
+	for site_id in enemy.taken:
+		match int(state.sites.get(site_id, -1)):
+			1:
+				enemy.wood = int(enemy.wood) + 1
+			2:
+				enemy.ore = int(enemy.ore) + 1
+			7, 8, 9, 10:
+				var rare: Array = enemy.rare
+				rare[int(state.sites[site_id]) - 7] = int(rare[int(state.sites[site_id]) - 7]) + 1
+			11:
+				enemy.gold = int(enemy.gold) + 100
+	if bool(enemy.get("academy_pending", false)) and int(enemy.gold) >= 1000:
+		enemy.gold = int(enemy.gold) - 1000
+		enemy.atk = int(enemy.atk) + 1
+		enemy.erase("academy_pending")
+	if week() > 1 and posmod(int(state.day) - 1, 7) == 0:
+		for town_id in enemy.towns:
+			var slots: int = 2 + int(enemy.levels.get(town_id, 0))
+			for slot in slots:
+				var unit: String = ARMY[int(enemy.faction)][slot]
+				enemy.reserve[unit] = int(enemy.reserve.get(unit, 0)) + 1
+
+
+func _bot_price(enemy: Dictionary, economy: bool, tier: int) -> Array:
+	if economy:
+		var price_e: Array = price_at(0, true, tier)
+		return [price_e[0], price_e[1], price_e[2], true]
+	var faction_id: int = int(enemy.faction)
+	var rare_discount := tier == 2 and int(enemy.rare[faction_id]) > 0
+	return [100 if rare_discount else 200, 1, 1, rare_discount]
+
+
+func _bot_develop_and_recruit(enemy: Dictionary) -> void:
+	var home: int = int(enemy.home)
+	var level: int = int(enemy.levels.get(home, 0))
+	var did_build := false
+	if level < 3:
+		var cost := _bot_price(enemy, false, level)
+		if int(enemy.gold) >= cost[0] and int(enemy.wood) >= cost[1] and int(enemy.ore) >= cost[2]:
+			enemy.gold = int(enemy.gold) - cost[0]
+			enemy.wood = int(enemy.wood) - cost[1]
+			enemy.ore = int(enemy.ore) - cost[2]
+			if bool(cost[3]):
+				enemy.rare[int(enemy.faction)] = int(enemy.rare[int(enemy.faction)]) - 1
+			enemy.levels[home] = level + 1
+			var new_unit: String = ARMY[int(enemy.faction)][2 + level]
+			enemy.reserve[new_unit] = int(enemy.reserve.get(new_unit, 0)) + 1
+			did_build = true
+	elif int(enemy.districts.get(home, 0)) < 3:
+		var district_level: int = int(enemy.districts.get(home, 0))
+		if district_level <= level:
+			var cost_e := price_at(0, true, district_level)
+			if int(enemy.gold) >= cost_e[0] and int(enemy.wood) >= cost_e[1] and int(enemy.ore) >= cost_e[2]:
+				enemy.gold = int(enemy.gold) - cost_e[0]
+				enemy.wood = int(enemy.wood) - cost_e[1]
+				enemy.ore = int(enemy.ore) - cost_e[2]
+				enemy.districts[home] = district_level + 1
+				did_build = true
+	# Identical unit price, reserve, and seven-creature cap as player recruitment.
+	if not did_build and enemy.army.size() < 7 and int(enemy.gold) >= RECRUIT_COST:
+		var max_slot: int = 2 + int(enemy.levels.get(home, 0))
+		for slot in max_slot:
+			var key: String = ARMY[int(enemy.faction)][slot]
+			if int(enemy.reserve.get(key, 0)) <= 0 or key in enemy.army:
+				continue
+			enemy.reserve[key] = int(enemy.reserve[key]) - 1
+			enemy.gold = int(enemy.gold) - RECRUIT_COST
+			enemy.army.append(key)
+			break
+
+
+func _bot_move(enemy: Dictionary) -> void:
+	if enemy.army.is_empty():
+		return
+	# Pursue the visible active hero; do not read hidden party positions.
+	var target: int = int(state.pos)
+	_bot_reveal(enemy, int(enemy.pos))
+	if int(enemy.pos) == target:
+		state.bot = target
+		pending = target
+		state["pending_cost"] = 0
+		state["bot_encounter"] = true
+		return
+	var path: Array = route(int(enemy.pos), target)
+	if path.is_empty():
+		return
+	var remaining := 900 if "endur" in enemy.skills else 800
+	var steps := 0
+	while (
+		not path.is_empty() and steps < 200 and remaining > 0
+		and String(state.get("outcome", "")).is_empty()
+	):
+		var next: int = int(path.pop_front())
+		var cost := _bot_step_cost(enemy, next, int(enemy.pos))
+		if cost > remaining:
+			break
+		remaining -= cost
+		enemy.moves = remaining
+		if next == int(state.pos):
+			enemy.pos = next
+			state.bot = next
+			pending = next
+			state["pending_cost"] = 0
+			state["bot_encounter"] = true
+			return
+		if state.guards.has(next):
+			var result := _simulate_rules_battle(
+				enemy.army, state.guards[next], int(state.day) * 97 + next, enemy
+			)
+			var enemy_dead: Array = result.get("attacker_dead", [])
+			var guard_dead: Array = result.get("defender_dead", [])
+			for fallen in enemy_dead:
+				enemy.army.erase(fallen)
+			if not bool(result.get("won", false)):
+				for fallen in guard_dead:
+					state.guards[next].erase(fallen)
+				enemy.pos = int(enemy.home)
+				state.bot = int(enemy.pos)
+				return
+			state.guards.erase(next)
+			_bot_gain_experience(enemy, 50)
+		var defended_town: int = state.towns.find(next)
+		if (
+			defended_town >= 0 and next in state.taken
+			and state.get("garrison", {}).get(defended_town, []).size() > 0
+		):
+			var garrison: Array = state.garrison[defended_town]
+			var siege := _simulate_rules_battle(
+				enemy.army, garrison, int(state.day) * 193 + next, enemy
+			)
+			for fallen in siege.get("attacker_dead", []):
+				enemy.army.erase(fallen)
+			if not bool(siege.won):
+				for fallen in siege.get("defender_dead", []):
+					garrison.erase(fallen)
+				state.garrison[defended_town] = garrison
+				enemy.pos = int(enemy.home)
+				state.bot = int(enemy.pos)
+				return
+			state.garrison[defended_town] = []
+			_bot_gain_experience(enemy, 50)
+		if next in state.sites and next not in enemy.taken:
+			_bot_capture_site(enemy, next)
+		_bot_reveal(enemy, next)
+		enemy.pos = next
+		state.bot = next
+		steps += 1
+		path = route(int(enemy.pos), target)
+
+
+func _bot_reveal(enemy: Dictionary, position: int) -> void:
+	if not enemy.has("seen"):
+		enemy.seen = {}
+	var radius := 4 if "vision" in enemy.skills else 3
+	var center := cell(position)
+	for x in range(maxi(0, center.x - radius), mini(W, center.x + radius + 1)):
+		for y in range(maxi(0, center.y - radius), mini(W, center.y + radius + 1)):
+			if center.distance_squared_to(Vector2i(x, y)) <= radius * radius + 1:
+				enemy.seen[x + y * W] = true
+
+
+func _bot_gain_experience(enemy: Dictionary, amount: int) -> void:
+	var old_xp: int = int(enemy.xp)
+	var new_xp: int = old_xp + amount
+	enemy.xp = new_xp
+	var level_gains: int = new_xp / 100 - old_xp / 100
+	enemy.atk = int(enemy.atk) + level_gains
+
+
+func _bot_step_cost(enemy: Dictionary, step: int, previous: int) -> int:
+	var base: int = 141 if cell(step).distance_squared_to(cell(previous)) == 2 else 100
+	if step in state.roads:
+		return base / 2
+	var army: Array = enemy.army
+	var foreign := 0
+	for unit in army:
+		if native_zone(String(unit)) != zone(step):
+			foreign += 1
+	var cost := base * (2 * army.size() + foreign) / (2 * army.size()) if foreign > 0 else base
+	if "path" in enemy.skills:
+		cost = cost * 3 / 4
+	return cost
+
+
+func _bot_capture_site(enemy: Dictionary, id: int) -> void:
+	enemy.taken.append(id)
+	var kind: int = int(state.sites[id])
+	match kind:
+		0:
+			if id not in enemy.towns:
+				enemy.towns.append(id)
+				enemy.levels[id] = 0
+			state.taken.erase(id)
+			state.factions[state.towns.find(id)] = int(enemy.faction)
+			if state.has("guards"):
+				state.guards.erase(id)
+		1:
+			enemy.wood = int(enemy.wood) + 3
+		2:
+			enemy.ore = int(enemy.ore) + 3
+		3:
+			enemy.traits[3] = int(enemy.traits[3]) + 1
+		4:
+			enemy.gold = int(enemy.gold) + 350
+		5:
+			var relic: int = int(state.loot.get(id, 0))
+			var relic_value: int = int(state.values.get(id, 0))
+			enemy.traits[relic] = int(enemy.traits[relic]) + (2 if relic_value >= 25000 else 1)
+		6:
+			enemy.gold = int(enemy.gold) + maxi(25, roundi(float(state.values.get(id, 5000)) / 50.0))
+		11:
+			enemy.gold = int(enemy.gold) + 100
+		12:
+			enemy.atk = int(enemy.atk) + 2
+		13:
+			enemy.def = int(enemy.def) + 1
+		15:
+			if int(enemy.gold) >= 1000:
+				enemy.gold = int(enemy.gold) - 1000
+				enemy.atk = int(enemy.atk) + 1
+			else:
+				enemy.academy_pending = true
+		16:
+			enemy.atk = int(enemy.atk) + 1
+		17:
+			var bank: String = ARMY[int(enemy.faction)][3]
+			for copy in 2:
+				if enemy.army.size() < 7:
+					enemy.army.append(bank)
+				else:
+					enemy.reserve[bank] = int(enemy.reserve.get(bank, 0)) + 1
+		18:
+			pass
+
+
+func _simulate_rules_battle(
+	attacker: Array, defender: Array, seed_value: int, attacker_hero: Dictionary
+) -> Dictionary:
+	if battle_content.is_empty() or attacker.is_empty() or defender.is_empty():
+		return {"won": false, "attacker_dead": attacker.duplicate(), "defender_dead": []}
+	var content: Dictionary = battle_content.duplicate(true)
+	for key in content.cards:
+		var card: Dictionary = content.cards[key]
+		if int(card.get("hp", 0)) > 0:
+			card.cost = ceili(float(card.cost) / 2.0)
+			card.hp = 7 + 2 * int(card.hp)
+			card.atk = maxi(2, int(card.atk))
+	RulesBook.install(content)
+	var level := 7
+	content.stages[level][4] = " ".join(defender + ["SP01", "SP06", "SP02"])
+	var rules = BattleRules.new(
+		content, seed_value, level, 0, attacker + ["SP02", "SP06", "SP01"]
+	)
+	for side_id in 2:
+		var side: Dictionary = rules.sides[side_id]
+		var team: Array = attacker if side_id == 0 else defender
+		side.roster = team.duplicate()
+		side.hand = team.duplicate() + ["SP02", "SP06", "SP01"]
+		side.deployed = true
+	rules.started = true
+	rules.round_limit = 80
+	rules.traits = attacker_hero.get("traits", [0, 0, 0, 0]).duplicate()
+	rules.hero_atk = int(attacker_hero.get("atk", 0))
+	rules.hero_def = int(attacker_hero.get("def", 0))
+	var loops := 0
+	while rules.winner == -1 and loops < 2400:
+		rules.bot()
+		loops += 1
+	var attacker_dead: Array = rules.sides[0].discard.duplicate()
+	var defender_dead: Array = rules.sides[1].discard.duplicate()
+	return {
+		"won": rules.winner == 0,
+		"attacker_dead": attacker_dead,
+		"defender_dead": defender_dead,
+		"steps": loops
+	}
 
 
 func owns(q: int) -> bool:
@@ -743,7 +1120,10 @@ func step_cost(step: int, prev: int) -> int:
 
 
 func move(id: int) -> void:
-	if pending >= 0 or id not in state.seen:
+	if (
+		pending >= 0 or not String(state.get("outcome", "")).is_empty()
+		or id not in state.seen
+	):
 		return
 	note = ""
 	for step in route(state.pos, id):
@@ -777,6 +1157,8 @@ func reveal(id: int) -> void:
 func arrive(id: int) -> void:
 	reveal(id)
 	state.pos = id
+	if state.has("bot_ai"):
+		state.bot_ai.taken.erase(id)
 	# H12 (кодекс-H12): встреча с другим героем партии — обмен войсками и
 	# артефактами; очки движения не передаются. Шаг на клетку встречного.
 	state["meet"] = -1
@@ -791,6 +1173,14 @@ func arrive(id: int) -> void:
 	var n: int = state.loot.get(id, 0)
 	match state.sites[id]:
 		0:
+			# Enemy castles change owner exactly once when the player occupies them.
+			var town_index: int = state.towns.find(id)
+			if town_index >= 0:
+				state.factions[town_index] = int(state.home)
+				var bot_towns: Array = state.get("bot_ai", {}).get("towns", [])
+				bot_towns.erase(id)
+				if state.has("bot_ai"):
+					state.bot_ai.towns = bot_towns
 			# MQ03 (опрос): здания/запасы переходят, найм — со следующего дня.
 			if not state.has("hire_from"):
 				state.hire_from = {}
@@ -880,7 +1270,7 @@ func arrive(id: int) -> void:
 
 
 func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
-	if pending < 0:
+	if pending < 0 or not String(state.get("outcome", "")).is_empty():
 		return
 	for key in dead:
 		state.army.erase(key)
@@ -888,23 +1278,37 @@ func resolve(won: bool, dead: Array = [], foe_dead: Array = []) -> void:
 	pending = -1
 	active_battle_token = ""
 	state["pending_cost"] = 0
+	state.erase("bot_encounter")
 	if won:
 		if id == state.bot:
 			state.bot = -1
+			state.bot_ai.defeated = true
+			state.guards.erase(id)
+			arrive(id)
+			var town_index: int = state.towns.find(id)
+			if town_index >= 0:
+				state.factions[town_index] = int(state.home)
+				state.bot_ai.towns.erase(id)
+			state.outcome = "victory"
+			note = "Победа! Герой противника разбит."
 		else:
 			state.guards.erase(id)
 			arrive(id)
 	else:
-		# M07 (§9, ответы-M07): охрана сохраняет урон между заходами — потери
-		# соперника вычитаются; прорыв «забегами» = охрана кончилась. Босс
-		# (state.bot) дерётся свежим отрядом — его потери не накапливаем.
+		# Neutral garrisons retain casualties between attempts.
 		if id != state.bot and id in state.guards:
 			for key in foe_dead:
 				state.guards[id].erase(key)
 			if state.guards[id].is_empty():
 				state.guards.erase(id)
+		elif id == state.bot:
+			for key in foe_dead:
+				state.bot_ai.army.erase(key)
 		state.pos = BASE[state.home]
 		note = "Отступление. Погибших можно нанять в замке."
+	if state.army.is_empty() and String(state.get("outcome", "")).is_empty():
+		state.outcome = "defeat"
+		note = "Поражение: армия уничтожена."
 	save()
 
 
@@ -1014,11 +1418,21 @@ func battle_request(db: Dictionary) -> Dictionary:
 	if pending == state.bot and f not in range(ARMY.size()):
 		return {}
 	var foes: Array = (
-		ARMY[f].duplicate() if pending == state.bot else state.guards[pending].duplicate()
+		state.bot_ai.get("army", ARMY[f]).duplicate()
+		if pending == state.bot else state.guards[pending].duplicate()
 	)
-	if pending == state.bot and int(state.get("bot_gift", -1)) in range(8):
-		foes.push_front(ARMY[f][2])
+	if pending == state.bot and foes.is_empty():
+		return {}
 	var allies: Array = state.army.duplicate()
+	var enemy_modifiers: Dictionary = {
+		"traits": [0, 0, 0, 0], "atk": 0, "def": 0
+	}
+	if pending == state.bot:
+		enemy_modifiers = {
+			"traits": state.get("bot_ai", {}).get("traits", [0, 0, 0, 0]).duplicate(),
+			"atk": int(state.get("bot_ai", {}).get("atk", 0)),
+			"def": int(state.get("bot_ai", {}).get("def", 0)),
+		}
 	if allies.size() > 7 or foes.is_empty() or foes.size() > 7:
 		return {}
 	for key in allies + foes:
@@ -1034,6 +1448,7 @@ func battle_request(db: Dictionary) -> Dictionary:
 			"traits": state.traits.duplicate(), "atk": int(state.get("atk", 0)),
 			"def": int(state.get("def", 0)),
 		},
+		"enemy_modifiers": enemy_modifiers,
 	}
 
 
@@ -1099,7 +1514,7 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 		return null
 	var level := 7 if request.bot else 1 + mini(3, zone(pending))
 	var content := db.duplicate(true)
-	preload("res://grimoire.gd").install(content)
+	RulesBook.install(content)
 	var troops: Array = request.enemy_army.duplicate()
 	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02"])
 	var rival: String = "Соперник"
@@ -1109,7 +1524,7 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 		if bh in range(names.size()):
 			rival = String(names[bh])
 	content.stages[level][0] = rival if request.bot else "Охрана"
-	var game := preload("res://jck_rules.gd").new(
+	var game := BattleRules.new(
 		content, int(request.battle_seed), level, int(request.hero),
 		request.player_army + ["SP02", "SP06", "SP01"]
 	)
@@ -1127,6 +1542,9 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 	game.traits = request.hero_modifiers.traits.duplicate()
 	game.hero_atk = int(request.hero_modifiers.atk)
 	game.hero_def = int(request.hero_modifiers.def)
+	game.enemy_traits = request.enemy_modifiers.traits.duplicate()
+	game.enemy_hero_atk = int(request.enemy_modifiers.atk)
+	game.enemy_hero_def = int(request.enemy_modifiers.def)
 	return game
 
 

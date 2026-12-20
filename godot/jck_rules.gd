@@ -100,8 +100,11 @@ var phase := 1
 var rush := false
 var round_limit := 0      # совместимость: journey.gd (встречи на карте)
 var traits := [0, 0, 0, 0]  # реликты маршрута [сила, hp, магия, энергия] — journey.gd
-var hero_atk := 0  # личные атака/защита героя — прямые % (P01, чат 18.12)
+var hero_atk := 0  # player hero attack/defense modifiers (P01)
 var hero_def := 0
+var enemy_traits := [0, 0, 0, 0]
+var enemy_hero_atk := 0
+var enemy_hero_def := 0
 var rng := RandomNumberGenerator.new()
 var serial := 0
 var last_action := "end"
@@ -276,8 +279,8 @@ func unit_at(p: int, lane: int) -> Variant:
 
 func power(u: Dictionary) -> int:
 	var atk: int = int(u.atk) + int(u.temp) - int(int(u.get("weak", 0)) > 0)
-	if int(u.side) == 0:
-		atk += int(traits[0])  # реликт маршрута: сила только у игрока (battle.gd)
+	var strength: int = int(traits[0] if int(u.side) == 0 else enemy_traits[0])
+	atk += strength
 	if int(u.land) == 0 and u.suit == "C":
 		atk += 1
 	return maxi(0, atk)
@@ -330,7 +333,7 @@ func _begin_turn(p: int) -> void:
 	var side: Dictionary = sides[p]
 	side.energy = mini(
 		MAX_ENERGY,
-		START_ENERGY + int(side.turns) + (int(traits[3]) if p == 0 else 0)
+		START_ENERGY + int(side.turns) + int(traits[3] if p == 0 else enemy_traits[3])
 	)
 	side.turns = int(side.turns) + 1
 	side.counter = COUNTER_BUDGET
@@ -399,15 +402,16 @@ func _damage(
 		)
 		return 0
 	var dealt := amount
-	if int(target.side) == 1:
-		# атакует игрок: урон × (100 + атака героя)/100 (P01, чат 18.12)
-		dealt = dealt * (100 + hero_atk) / 100
+	var attacker_side: int = 1 - int(target.side)
+	var attack_modifier: int = hero_atk if attacker_side == 0 else enemy_hero_atk
+	if attack_modifier != 0:
+		dealt = dealt * (100 + attack_modifier) / 100
 	if kind == "physical" and not aimed:
 		# Книжная меткость (чат батча): игнорирует броню цели.
 		dealt = dealt * (100 - int(target.get("def", 0))) / 100
-	if int(target.side) == 0:
-		# игрок получает: урон × (100 − защита героя)/100 (P01, чат 18.12)
-		dealt = dealt * (100 - hero_def) / 100
+	var defense_modifier: int = hero_def if int(target.side) == 0 else enemy_hero_def
+	if defense_modifier != 0:
+		dealt = dealt * (100 - defense_modifier) / 100
 	# Броня/мудрость (battle.gd _hit): −1 урона, меткость игнорирует.
 	var protected_hit: bool = (
 		int(target.get("armor", 0)) > 0
@@ -746,10 +750,10 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"atk": int(c.atk),
 		"base_atk": int(c.atk),
 		"attack_cost": int(c.cost),
-		"magic": magic_for(key, c) + (int(traits[2]) if p == 0 else 0),
+		"magic": magic_for(key, c) + int(traits[2] if p == 0 else enemy_traits[2]),
 		"temp": 0,
-		"hp": int(c.hp) + (2 * int(traits[1]) if p == 0 else 0),
-		"cap": int(c.hp) + (2 * int(traits[1]) if p == 0 else 0),
+		"hp": int(c.hp) + 2 * int(traits[1] if p == 0 else enemy_traits[1]),
+		"cap": int(c.hp) + 2 * int(traits[1] if p == 0 else enemy_traits[1]),
 		"def": int(c.get("def", 0)),
 		"tired": key not in RUSH,
 		"shield": key in SHIELD_SPAWN,

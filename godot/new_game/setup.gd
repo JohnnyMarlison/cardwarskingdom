@@ -41,7 +41,10 @@ func build(owner_hub) -> void:
 	var title := _label("✦   ПОДГОТОВКА ПАРТИИ   ✦", 26, "e5bd68")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_line.add_child(title)
-	if not hub.trip.state.is_empty():
+	if (
+		not hub.trip.state.is_empty()
+		and String(hub.trip.state.get("outcome", "")).is_empty()
+	):
 		var resume := _button("Продолжить · день %d" % int(hub.trip.state.get("day", 1)))
 		resume.tooltip_text = "Вернуться к сохранённому путешествию"
 		resume.pressed.connect(hub._resume)

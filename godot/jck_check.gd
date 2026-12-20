@@ -46,6 +46,7 @@ func _init() -> void:
 	_test_ai_duel()
 	_test_turn_deploy_and_unknown_card()
 	_test_status_stack_interaction()
+	_test_enemy_hero_modifiers()
 	_test_ai_taunt_target()
 	if fails == 0:
 		print("JCK_OK")
@@ -674,6 +675,27 @@ func _test_status_stack_interaction() -> void:
 	Book.tick(u)
 	check(not bool(u.tired), "H/I haste overrides slow action lock on the same tick")
 	check(int(u.slow) == 1 and int(u.haste) == 1, "H/I slow and haste durations tick together")
+
+
+func _test_enemy_hero_modifiers() -> void:
+	var g = battle([], [], 23)
+	g.enemy_traits = [2, 1, 1, 1]
+	g.enemy_hero_atk = 50
+	g.enemy_hero_def = 20
+	g._spawn(1, "S01", 0)
+	var foe: Dictionary = g.sides[1].row[0]
+	check(int(foe.hp) == int(g.cards["S01"].hp) + 2, "K enemy vitality artifact changes deployed HP")
+	check(g.power(foe) == int(foe.atk) + 2, "K enemy strength artifact changes attack")
+	g._spawn(0, "C01", 0)
+	var ally: Dictionary = g.sides[0].row[0]
+	ally.hp = 100
+	ally.cap = 100
+	var ally_hp: int = int(ally.hp)
+	g._damage(ally, 10, "direct")
+	check(ally_hp - int(ally.hp) == 15, "K enemy hero attack applies to incoming damage")
+	var foe_hp: int = int(foe.hp)
+	g._damage(foe, 10, "direct")
+	check(foe_hp - int(foe.hp) == 8, "K enemy hero defense mitigates incoming damage")
 
 
 func _test_ai_taunt_target() -> void:
