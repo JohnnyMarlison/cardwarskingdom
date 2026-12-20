@@ -25,7 +25,10 @@ jobs:
           timeout 90 "$GODOT" --headless --path godot --script res://alpha_transition_check.gd > "$RUNNER_TEMP/alpha.log" 2>&1
           grep -q ALPHA_TRANSITION_OK "$RUNNER_TEMP/alpha.log"
           ! grep -q 'ERROR:' "$RUNNER_TEMP/alpha.log"
-          timeout 300 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot -- --alpha-route --capture > "$RUNNER_TEMP/alpha.log" 2>&1
+          status=0
+          timeout 300 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot -- --alpha-route --capture > "$RUNNER_TEMP/alpha.log" 2>&1 || status=$?
+          echo "::notice title=Alpha process::Exit status $status"
+          if [ "$status" -ne 0 ]; then echo "::error title=Alpha process::Exit status $status"; exit "$status"; fi
           grep -q ALPHA_ROUTE_OK "$RUNNER_TEMP/alpha.log"
           ! grep -q 'SCRIPT ERROR\|ERROR:' "$RUNNER_TEMP/alpha.log"
           for f in menu setup map town recruit encounter battle deployment result return; do test -s "godot/alpha_$f.png"; done
