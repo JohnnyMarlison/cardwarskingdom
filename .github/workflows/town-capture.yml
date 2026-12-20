@@ -32,11 +32,13 @@ jobs:
           grep -q INPUT_OK "$RUNNER_TEMP/town.log"
           ! grep -q 'ERROR:' "$RUNNER_TEMP/town.log"
           test -s godot/construction_hall.png && test -s godot/construction_confirm.png
+          test -s godot/construction_blocked.png
       - name: Save actual game screenshots
         run: |
           mkdir -p screenshots/town
           cp godot/construction_hall.png screenshots/town/03_construction.png
           cp godot/construction_confirm.png screenshots/town/04_confirmation.png
+          cp godot/construction_blocked.png screenshots/town/05_unavailable.png
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f screenshots/town/*.png

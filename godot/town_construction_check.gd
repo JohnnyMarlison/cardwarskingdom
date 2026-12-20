@@ -109,6 +109,26 @@ func run(scene, snapshot: Callable) -> bool:
 	await scene.get_tree().process_frame
 	if trip.state != before_dialog:
 		return false
+	trip.state.gold = 0
+	trip.state.wood = 0
+	trip.state.ore = 0
+	trip.state.built[q] = trip.state.day
+	hub._building_dialog(q, false, 2)
+	await scene.get_tree().process_frame
+	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
+	if dialog == null or not dialog.get_ok_button().disabled:
+		return false
+	var reasons: Label = dialog.find_child("BuildingRequirements", true, false)
+	if (
+		reasons == null
+		or not reasons.text.contains("не хватает")
+		or not reasons.text.contains("Лимит")
+	):
+		return false
+	await snapshot.call(scene, "construction_blocked")
+	dialog.canceled.emit()
+	await scene.get_tree().process_frame
+	trip.state = before_dialog.duplicate(true)
 	hub._building_dialog(q, false, 2)
 	await scene.get_tree().process_frame
 	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
@@ -149,7 +169,7 @@ func run(scene, snapshot: Callable) -> bool:
 	hub._building_dialog(q, false, 2)
 	await scene.get_tree().process_frame
 	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
-	dialog.confirmed.emit()
+	dialog.get_ok_button().pressed.emit()
 	dialog.confirmed.emit()
 	await scene.get_tree().process_frame
 	if trip.state.levels[q] != 1 or trip.state.gold != 9800:
