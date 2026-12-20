@@ -14,11 +14,16 @@ var giant: Node2D
 var status: Label
 var outlines := false
 var silhouettes := false
+var dan_guide: Node2D
 
 
 func _ready() -> void:
 	dan = Dan.new()
 	add_actor(dan, Vector2(-5, 270), 0.36)
+	dan_guide = preload("res://production/corn_final_pair/dan_guide.gd").new()
+	dan_guide.rig = dan
+	dan_guide.visible = false
+	dan.rig_root.add_child(dan_guide)
 	knight = Knight.new()
 	add_actor(knight, Vector2(345,525), 0.55)
 	centaur = Centaur.new()
@@ -26,7 +31,8 @@ func _ready() -> void:
 	ronin = Ronin.new()
 	add_actor(ronin, Vector2(825,525), 0.75)
 	giant = Giant.new()
-	add_actor(giant, Vector2(1080,525), 0.85)
+	add_actor(giant, Vector2(1060,525), 0.75)
+	giant.scale.x = -0.75
 	add_label("CORN FACTION  /  FIVE CREATURE LAB", Vector2(30, 17), 24, Color("f6dc9e"))
 	add_label("ОБЩАЯ ЛИНИЯ ЗЕМЛИ  •  МАСШТАБ УСЛОВНЫЙ, НЕ ИГРОВОЙ", Vector2(30, 53), 14, Color("b4c99c"))
 	for i in 5:
@@ -84,11 +90,12 @@ func action(name: String) -> void:
 
 func toggle_skeleton() -> void:
 	outlines = not outlines
+	dan_guide.visible = outlines
 	knight.skeleton = outlines
 	centaur.skeleton = outlines
 	ronin.skeleton = outlines
 	giant.skeleton = outlines
-	status.text = "СУСТАВЫ: 4 НОВЫХ ПРОТОТИПА" if outlines else "СУСТАВЫ: ВЫКЛ"
+	status.text = "СУСТАВЫ: СХЕМЫ, НЕ SKELETON2D" if outlines else "СУСТАВЫ: ВЫКЛ"
 
 
 func toggle_silhouette() -> void:
