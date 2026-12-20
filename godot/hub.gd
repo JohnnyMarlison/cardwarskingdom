@@ -1686,6 +1686,9 @@ func _fort() -> void:
 	var homes: Array = Town.HOMES[f]
 	var count: int = mini(homes.size(), trip.ARMY[f].size())
 	_label("Жилища замка • отстройка и найм", 42, 87, 760, 17, GOLD)
+	var rows := maxi(1, ceili(count / 2.0))
+	var card_height := mini(137, floori((435.0 - (rows - 1) * 10) / rows))
+	var compact := card_height < 130
 	for i in count:
 		var key: String = trip.ARMY[f][i]
 		var creature: Dictionary = content.cards[key]
@@ -1694,8 +1697,8 @@ func _fort() -> void:
 		var x := 48 + (i % 2) * 592
 		if i == count - 1 and count % 2 == 1:
 			x = 344
-		var y := 118 + int(i / 2) * 147
-		_box(x, y, 566, 137, Color("18304a" if built else "202331"))
+		var y := 118 + int(i / 2) * (card_height + 10)
+		_box(x, y, 566, card_height, Color("18304a" if built else "202331"))
 		var glyph := HouseGlyph.new()
 		glyph.faction = f
 		glyph.built = built
@@ -1704,24 +1707,27 @@ func _fort() -> void:
 		glyph.size = Vector2(34, 34)
 		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		screen.add_child(glyph)
-		_icon(Art.card_face(key, creature), x + 47, y + 24, 95)
-		_label(String(homes[i]), x + 148, y + 8, 402, 17, GOLD)
-		_label(String(creature.name), x + 148, y + 31, 402, 16)
+		_icon(Art.card_face(key, creature), x + 47, y + (12 if compact else 24), 75 if compact else 95)
+		_label(String(homes[i]), x + 148, y + (2 if compact else 8), 402, 17, GOLD)
+		_label(String(creature.name), x + 148, y + (20 if compact else 31), 402, 16)
 		_label(
 			"Атака %d • Здоровье %d • Энергия %d" % [creature.atk, creature.hp, creature.cost],
-			x + 148, y + 54, 402, 15, MINT
+			x + 148, y + (38 if compact else 54), 402, 15, MINT
 		)
 		var desc := "Запас: %d • %d золота" % [stock, trip.RECRUIT_COST]
 		if not built:
 			desc = "Не построено • требуется строительство"
-		_label(desc, x + 148, y + 77, 402, 15, GOLD if built else Color("b8aab2"))
+		_label(desc, x + 148, y + (57 if compact else 77), 402, 15, GOLD if built else Color("b8aab2"))
 		var reason := trip.recruit_status(q, i)
-		_label("Доступно" if reason.is_empty() else reason, x + 148, y + 100, 402, 13, MINT)
+		_label(
+			"Доступно" if reason.is_empty() else reason,
+			x + 148, y + (75 if compact else 100), 402, 13, MINT
+		)
 		var card := Button.new()
 		card.name = "FortDwelling%d" % i
 		card.flat = true
 		card.position = Vector2(x, y)
-		card.size = Vector2(566, 137)
+		card.size = Vector2(566, card_height)
 		card.tooltip_text = "%s • %s
 ПКМ: сведения о существе" % [homes[i], creature.name]
 		card.pressed.connect(_recruit.bind(i, true) if built else _council)

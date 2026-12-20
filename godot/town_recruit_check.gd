@@ -79,7 +79,25 @@ func run(scene, snapshot: Callable) -> bool:
 	if s.reserve[remote_key] != 0:
 		print("RECRUIT_FAIL_73")
 		return false
+	# A visiting hero with a full army recruits to the local garrison.
+	s.pos = s.towns[q]
+	hub.castle = q
+	s.army = ["N01", "N02", "N03", "N04", "N05", "N06", "N07"]
+	var fallback_key: String = trip.ARMY[0][2]
+	s.reserve[fallback_key] = 1
+	var full_army: Array = s.army.duplicate()
+	hub._recruit(2)
+	await scene.get_tree().process_frame
+	dest = hub.screen.get_node_or_null("RecruitDestination")
+	button = hub.screen.get_node_or_null("RecruitConfirm")
+	if dest == null or dest.text != "Найм в гарнизон" or button == null or button.disabled:
+		return false
+	button.pressed.emit()
+	await scene.get_tree().process_frame
+	if s.army != full_army or s.garrison[q] != [fallback_key] or s.gold != 550:
+		return false
 	# Stale availability and capacity checks must not spend or transfer anything.
+	hub.castle = other
 	var key2: String = trip.ARMY[1][1]
 	s.reserve[key2] = 1
 	hub._recruit(1)
