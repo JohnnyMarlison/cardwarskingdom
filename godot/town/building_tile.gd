@@ -90,6 +90,33 @@ func _draw() -> void:
 	else:
 		for i in building:
 			draw_rect(Rect2(base.position.x + i * 9, base.position.y - 7, 5, 7), wall)
+	if not economy:
+		match building:
+			0:  # Stable: paired doors and a low rail.
+				draw_line(Vector2(center - 30, 85), Vector2(center - 30, 68), dark, 3)
+				draw_line(Vector2(center - 30, 72), Vector2(center + 30, 72), dark, 2)
+			1:  # Kennels: three small roof peaks.
+				for n in 3:
+					var cx := center + (n - 1) * 20
+					draw_colored_polygon(
+						PackedVector2Array(
+							[Vector2(cx - 10, 75), Vector2(cx, 63), Vector2(cx + 10, 75)]
+						),
+						roof
+					)
+					draw_rect(Rect2(cx - 4, 75, 8, 10), dark)
+			2:  # Archery range target.
+				draw_circle(Vector2(center + 40, 69), 12, wall)
+				draw_circle(Vector2(center + 40, 69), 8, roof)
+				draw_circle(Vector2(center + 40, 69), 3, Color("ffe7a0"))
+			3:  # Burrow: round entrance and earthen mound.
+				draw_circle(Vector2(center, 73), 12, dark)
+				draw_arc(Vector2(center, 73), 14, PI, TAU, 18, wall, 3)
+			4:  # Forge: chimney, sparks and anvil.
+				draw_rect(Rect2(center + 25, peak - 9, 8, 29), dark)
+				draw_circle(Vector2(center + 29, peak - 13), 3, Color("ffe7a0"))
+				draw_rect(Rect2(center - 45, 76, 22, 6), dark)
+				draw_rect(Rect2(center - 38, 82, 8, 4), dark)
 	if not built:
 		draw_rect(Rect2(5, 5, size.x - 10, 98), Color("11131a55"))
 	draw_line(Vector2(5, 103), Vector2(size.x - 5, 103), Color("d0a35c"), 1)

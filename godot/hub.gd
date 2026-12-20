@@ -12,6 +12,7 @@ const Save = preload("res://campaign.gd")
 const ResIcons = preload("res://res_icons.gd")
 const Lot = preload("res://lot.gd")
 const BuildingTile = preload("res://town/building_tile.gd")
+const TownSkin = preload("res://new_game/theme.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
 const MINT = Color("bbd69c")
@@ -1726,9 +1727,7 @@ func _building_name(q: int, economy: bool, index: int) -> String:
 
 func _building_description(q: int, economy: bool, index: int) -> String:
 	if economy:
-		# The trade skill is included in the same way as journey.income().
-		var bonus := 50 if trip.knows("trade") else 0
-		return "Доход города станет %d золота в день." % ([250, 400, 650][index] + bonus)
+		return "Базовый доход ступени: %d золота/день; навыки отдельно." % [250, 400, 650][index]
 	var key: String = trip.ARMY[trip.faction(q)][index]
 	return "Открывает жилище: %s. При строительстве запас +1." % db.cards[key].name
 
@@ -1792,17 +1791,23 @@ func _building_dialog(q: int, economy: bool, index: int) -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "BuildingConfirmationDialog"
 	dialog.title = "Строительство • " + _building_name(q, economy, index)
-	dialog.theme = preload("res://new_game/theme.gd").make()
+	var dialog_theme := TownSkin.make()
+	dialog_theme.set_stylebox(
+		"panel", "Window", TownSkin.box("101f35", "d6ae69", 2)
+	)
+	dialog.theme = dialog_theme
 	dialog.ok_button_text = "Построить"
 	dialog.cancel_button_text = "Отмена"
-	dialog.min_size = Vector2i(700, 470)
+	dialog.min_size = Vector2i(700, 400)
 	add_child(dialog)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
+	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	dialog.add_child(body)
 	var portrait = BuildingTile.new()
-	portrait.custom_minimum_size = Vector2(224, 171)
-	portrait.size = Vector2(224, 171)
+	portrait.custom_minimum_size = Vector2(200, 171)
+	portrait.size = Vector2(200, 171)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	portrait.faction = trip.faction(q)
 	portrait.building = index
 	portrait.economy = economy
@@ -1854,11 +1859,12 @@ func _building_dialog(q: int, economy: bool, index: int) -> void:
 			costs.text += "\nРедкий ресурс: 1 / %d / %d" % [s.rare[f], s.rare[f] - 1]
 	details.add_child(costs)
 	var can_build: bool = info.next and info.reasons.is_empty() and not info.built
+	dialog.set_meta("quoted_cost", info.cost.duplicate())
 	dialog.get_ok_button().disabled = not can_build
 	dialog.confirmed.connect(_confirm_build.bind(q, economy, index, dialog))
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
-	dialog.popup_centered()
+	dialog.popup_centered(Vector2i(700, 430))
 
 
 func _confirm_build(q: int, economy: bool, index: int, dialog: ConfirmationDialog) -> void:
@@ -1867,7 +1873,12 @@ func _confirm_build(q: int, economy: bool, index: int, dialog: ConfirmationDialo
 	dialog.set_meta("used", true)
 	var valid := q == castle and trip.owns(q)
 	var info: Dictionary = trip.build_preview(q, economy, index) if valid else {}
-	if not valid or not info.get("next", false) or not info.get("reasons", []).is_empty():
+	if (
+		not valid
+		or not info.get("next", false)
+		or not info.get("reasons", []).is_empty()
+		or info.get("cost", []) != dialog.get_meta("quoted_cost", [])
+	):
 		dialog.queue_free()
 		_council()
 		message.text = "Строительство недоступно: состояние города изменилось."

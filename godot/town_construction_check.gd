@@ -79,6 +79,8 @@ func run(scene, snapshot: Callable) -> bool:
 	var dialog: ConfirmationDialog = hub.get_node_or_null("BuildingConfirmationDialog")
 	if dialog == null or dialog.get_ok_button().disabled or trip.state != before_dialog:
 		return false
+	if dialog.size.y > scene.get_window().size.y or dialog.position.y < 0:
+		return false
 	await snapshot.call(scene, "construction_confirm")
 	dialog.canceled.emit()
 	await scene.get_tree().process_frame
@@ -94,6 +96,20 @@ func run(scene, snapshot: Callable) -> bool:
 	if trip.state != before_stale:
 		return false
 	trip.state.gold = 10000
+	# The discounted last dwelling changes price if the rare resource disappears;
+	# an old confirmation must not silently charge the new price.
+	trip.state.levels[q] = 2
+	trip.state.rare[trip.faction(q)] = 1
+	hub._building_dialog(q, false, 4)
+	await scene.get_tree().process_frame
+	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
+	trip.state.rare[trip.faction(q)] = 0
+	var changed_quote: Dictionary = trip.state.duplicate(true)
+	dialog.confirmed.emit()
+	await scene.get_tree().process_frame
+	if trip.state != changed_quote:
+		return false
+	trip.state.levels[q] = 0
 	hub._building_dialog(q, false, 2)
 	await scene.get_tree().process_frame
 	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
