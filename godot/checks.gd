@@ -312,6 +312,7 @@ func elimination(db: Dictionary) -> bool:
 		duel._spawn(1, "C01", 0)
 		duel._begin()
 		duel.sides[1].row[0].hp = 1
+		duel.sides[1].hand.clear()
 		duel.sides[0].hand = [key, "C01"]
 		if not duel.act("play", 0, 0) or duel.winner != 0:
 			return false

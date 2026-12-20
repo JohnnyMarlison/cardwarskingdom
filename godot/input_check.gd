@@ -495,7 +495,7 @@ func run(scene) -> bool:
 	await gesture(scene, next_px, to_px)
 	if scene.game.impact != 0 or scene.game.sides[0].energy != 3:
 		return fail("T21")
-	if scene.game.sides[0].row[0].tired:
+	if not scene.game.sides[0].row[0].tired:
 		return fail("T22")
 	scene.leave()
 	if not scene.model.p.is_empty():

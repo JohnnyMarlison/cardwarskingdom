@@ -1,6 +1,6 @@
 # Alpha 0.1.0 — Checkpoint 4 audit: Phase M Save and Load
 
-**Status: INCOMPLETE — the scratch-only process harness has not yet executed successfully.** Local Godot is unavailable, but remote Godot 4.4.1 CI is working. On run `50686862780`, earlier Journey Alpha assertions failed before the workflow reached `Cross-process campaign save/load smoke test`; therefore this checkpoint is not passed and the harness has not demonstrated a real process restart.
+**Status: PARTIAL — isolated cross-process smoke passes; full persistence acceptance remains open.** Local Godot is unavailable, but remote Godot 4.4.1 CI is working. In run `50687448666` on `c1fff39`, the `Cross-process campaign save/load smoke test` step passed after the strategic Journey checks. This confirms the scratch-profile writer/resume/verify/corrupt stages execute in separate processes; it does not prove legacy-fixture coverage, UI-driven continue/finish, battle checkpoint semantics, or full campaign persistence acceptance.
 
 ## Changes in this checkpoint
 
@@ -15,7 +15,8 @@
 - `bash -n tools/check_journey_process_save.sh` — passed.
 - `git diff --check` — passed.
 - `PYTHONPATH=. .venv/bin/python -m pytest -q` — **138 passed**. These Python tests are not evidence for the Godot Journey runtime.
-- Godot 4.4.1 process-boundary harness — **not reached** in `50686862780`: the preceding strategic Journey audit raised a script error, causing dependent steps (including the process runner) to skip. Thus there is still no evidence that separate writer/resume/verify/corrupt-file processes ran.
+- Godot 4.4.1 cross-process harness step — **PASSED** in run `50687448666` on `c1fff39`; process restart/reload/continuation and corrupted-profile isolation ran against an explicit temporary scratch path. It did not use or alter the user's save profile.
+- Save-load smoke success is not a manual campaign playtest or proof of all legacy/current-save compatibility requirements.
 - Local `godot`/`godot4` is still unavailable; remote Actions is the supported runtime verification path.
 
 ## Still required before passing Checkpoint 4
