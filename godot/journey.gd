@@ -42,6 +42,7 @@ const SKILLS = {
 	"vision": ["Зоркость", "радиус разведки +1"],
 	"trade": ["Торговля", "+50 золота в день"]
 }
+const RECRUIT_COST := 150
 const ARMY = [
 	["C02", "C01", "C04", "C03", "C06"],
 	["S03", "S01", "S02", "S04", "S05"],
@@ -544,7 +545,9 @@ func pick_skill(id: String) -> bool:
 
 
 func recruit_status(q: int, i: int) -> String:
-	if not owns(q) or pending >= 0 or i < 0 or i > 4:
+	if not owns(q) or pending >= 0 or i < 0:
+		return "Недоступно"
+	if i >= ARMY[faction(q)].size():
 		return "Недоступно"
 	if state.day < int(state.get("hire_from", {}).get(state.towns[q], 0)):
 		return "Найм со следующего дня"
@@ -561,7 +564,7 @@ func recruit_status(q: int, i: int) -> String:
 		return "В отряде"
 	if int(state.get("reserve", {}).get(k, 0)) <= 0:
 		return "Нет запаса — пополнение в понедельник"
-	if state.gold < 150:
+	if state.gold < RECRUIT_COST:
 		return "Недостаточно золота"
 	if (q != town() or state.army.size() >= 7) and reserve.size() >= 7:
 		return "Гарнизон заполнен"
@@ -587,7 +590,7 @@ func hire(i: int, target: int = -1) -> void:
 			state.garrison[q] = []
 		state.garrison[q].append(k)
 		note = "Боец в гарнизоне."
-	state.gold -= 150
+	state.gold -= RECRUIT_COST
 	save()
 
 

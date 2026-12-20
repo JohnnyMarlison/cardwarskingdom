@@ -1592,130 +1592,139 @@ func _ranks(q: int, content: Dictionary, local: bool) -> void:
 				slot.pressed.connect(_transfer.bind(row, k))
 
 
-func _recruit(j: int) -> void:
+func _recruit(j: int, from_fort := false) -> void:
 	var q := castle
+	if not trip.owns(q):
+		_world()
+		return
 	var f := trip.faction(q)
-	reset("Палата найма", _town.bind(q))
+	var homes: Array = Town.HOMES[f]
+	if j < 0 or j >= mini(homes.size(), trip.ARMY[f].size()):
+		return
+	var back := _fort if from_fort else _town.bind(q)
+	reset("Палата найма", back)
+	for old in screen.get_children():
+		if not old.visible:
+			screen.remove_child(old)
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
-	var homes: Array = Town.HOMES[f]
-	# Чат батча (HoMM3): жилище открывает окно найма СВОЕГО уникального
-	# существа, а не всех существ фракции.
+	var key: String = trip.ARMY[f][j]
+	var creature: Dictionary = content.cards[key]
+	var s := trip.state
+	var built: bool = j < 2 + int(s.levels[q])
+	var stock: int = int(s.get("reserve", {}).get(key, 0))
+	var reason: String = trip.recruit_status(q, j)
+	var local := trip.town() == q
+	var to_hero: bool = local and s.army.size() < 7
+	_box(42, 100, 1196, 478, Color("19283c"))
+	_label(homes[j], 64, 116, 1100, 23, GOLD)
+	_icon(Art.card_face(key, creature), 88, 166, 250)
+	_label(String(creature.name), 390, 164, 700, 24, GOLD)
 	_label(
-		homes[j] + " • " + trip.REALMS[f],
-		42,
-		96,
-		760,
-		17,
-		Color(Town.LIGHT[f])
+		"Атака %d  •  Здоровье %d  •  Энергия %d" % [creature.atk, creature.hp, creature.cost],
+		390, 208, 720, 18
 	)
-	var built_n: int = 2 + int(trip.state.levels[q])
-	for i in 5:
-		if i != j:
-			continue
-		var k: String = trip.ARMY[f][i]
-		var c: Dictionary = content.cards[k]
-		var x := 524  # одно жилище — карта по центру (окно своего существа)
-		var built: bool = i < built_n
-		_box(x, 134, 232, 408, Color("593042"))
-		# Верхняя полоса — имя жилища; не построено — приглушено.
-		_box(x, 134, 232, 30, Color(Town.TILE[f]) if built else Color("2e2a33"))
-		_label(
-			homes[i],
-			x + 12,
-			137,
-			212,
-			16,
-			Color.WHITE if built else Color("8a8494")
-		)
-		_label(c.name, x + 12, 170, 215, 18, GOLD)
-		_icon(Art.card_face(k, c), x + 27, 207, 163)
-		_label(
-			"HP %d   АТК %d   Магия %d" % [c.hp, c.atk, Rules.magic_for(k, c)], x + 13, 379, 211, 15
-		)
-		var status := trip.recruit_status(q, i)
-		var action := _town_action.bind(trip.hire.bind(i, q))
-		var btn: Button
-		if not built:
-			# Чат батча-10: непостроенное жилище — своё окно; переход в Зал
-			# строительства занимает место «Нанять» (кнопка не дублируется).
-			btn = _btn("В Зал строительства", x + 12, 466, 208, _council, true)
-		else:
-			btn = _btn(
-				"Нанять • 150" if status == "" else "Недоступно",
-				x + 12,
-				466,
-				208,
-				action,
-				status == ""
-			)
-			btn.disabled = status != ""
-		var shown := status
-		if shown == "":
-			shown = "Доступен • запас %d" % int(trip.state.get("reserve", {}).get(k, 0))
-		_label(shown, x + 12, 410, 211, 13, MINT).autowrap_mode = (
-			TextServer.AUTOWRAP_WORD_SMART
-		)
-		# HoMM3: недельный рост жилища (понедельник) виден всегда.
-		_label(
-			"Жилище построено • рост в понедельник"
-			if built
-			else "Жилище не построено",
-			x + 12,
-			440,
-			211,
-			12,
-			MINT if built else Color("8a8494")
-		)
-	_label(
-		"Найм в отряд" if trip.town() == q and trip.state.army.size() < 7 else "Найм в гарнизон",
-		42,
-		581,
-		516,
-		21,
-		GOLD
+	var ability := _label(String(creature.get("text", "")), 390, 244, 720, 16, MINT)
+	ability.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ability.size.y = 50
+	_label("Запас: %d" % stock, 390, 306, 400, 19, GOLD)
+	_label("Количество: 1 • единичный найм", 390, 337, 700, 17)
+	_label("Стоимость: %d золота" % trip.RECRUIT_COST, 390, 370, 600, 18, GOLD)
+	_label("После найма: %d золота" % (int(s.gold) - trip.RECRUIT_COST), 390, 400, 700, 17)
+	var destination := _label(
+		"Найм в отряд" if to_hero else "Найм в гарнизон", 390, 433, 700, 18, GOLD
 	)
-	_btn("Зал строительства", 870, 580, 345, _council)
+	destination.name = "RecruitDestination"
+	var recipient := String(db.heroes[s.hero]) if to_hero else ("Гарнизон города №%d" % (q + 1))
+	_label("Получатель: " + recipient, 390, 458, 700, 15, MINT)
+	var status := _label("Доступен" if reason.is_empty() else reason, 390, 490, 700, 16, MINT)
+	status.name = "RecruitStatus"
+	if built:
+		var hire := _btn(
+			"Нанять • %d" % trip.RECRUIT_COST, 390, 523, 250, _hire_from_window.bind(q, j), true
+		)
+		hire.name = "RecruitConfirm"
+		hire.disabled = not reason.is_empty()
+	else:
+		_btn("В Зал строительства", 390, 523, 250, _council, true)
+	_btn("Зал строительства", 870, 595, 345, _council)
 	_wallet()
 
 
+func _hire_from_window(q: int, index: int) -> void:
+	var button := screen.get_node_or_null("RecruitConfirm") as Button
+	if not is_instance_valid(button) or button.disabled:
+		return
+	button.disabled = true
+	if q != castle or not trip.owns(q) or not trip.recruit_status(q, index).is_empty():
+		var status := screen.get_node_or_null("RecruitStatus") as Label
+		if status:
+			status.text = "Условия изменились: обновите окно найма."
+		return
+	trip.hire(index, q)
+	_town(q)
+
+
+func _fort_input(event: InputEvent, key: String) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_beast(key, _fort, "Боец отряда")
+
+
 func _fort() -> void:
-	# Чат батча (HoMM3): Форт — сводка «общее количество возможных существ
-	# отстройки и найма» по жилищам замка.
 	var q := castle
+	if not trip.owns(q):
+		_world()
+		return
 	var s := trip.state
 	var f := trip.faction(q)
 	reset("Форт • сводка", _town.bind(q))
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
 	var homes: Array = Town.HOMES[f]
-	var built_n: int = 2 + int(s.levels[q])
-	var buildable: int = 0
-	var hireable: int = 0
-	_label("Жилища замка • отстройка и найм", 42, 96, 760, 17, GOLD)
-	for i in 5:
-		var k: String = trip.ARMY[f][i]
-		var c: Dictionary = content.cards[k]
-		var built: bool = i < built_n
-		var pool: int = int(s.get("reserve", {}).get(k, 0))
-		var y := 140 + i * 76
-		_box(42, y, 700, 66, Color("282137" if built else "1d1a26"))
-		# Чат 20.12: в форте не было иллюстраций существ — каждая строка
-		# жилища получает модельный рендер слева, подписи сдвинуты вправо.
-		_icon(Art.card_face(k, c), 50, y + 5, 56)
-		_label("%d. %s" % [i + 1, homes[i]], 118, y + 8, 460, 16, GOLD if built else Color("8a8494"))
-		var state_line := ("запас %d" % pool) if built else "жилище не построено"
-		_label(c.name + " • " + state_line, 118, y + 34, 560, 15, MINT if built else Color("8a8494"))
-		if built:
-			hireable += pool
-		else:
-			buildable += 1
-	_label(
-		"Отстройка: ещё %d жилищ (существа откроются после постройки)" % buildable,
-		42, 530, 760, 17, GOLD
-	)
-	_label("Нанять сейчас: %d существ в запасе построенных жилищ" % hireable, 42, 558, 760, 17, MINT)
-	_btn("К совету замка", 870, 580, 345, _council)
+	var count: int = mini(homes.size(), trip.ARMY[f].size())
+	_label("Жилища замка • отстройка и найм", 42, 87, 760, 17, GOLD)
+	for i in count:
+		var key: String = trip.ARMY[f][i]
+		var creature: Dictionary = content.cards[key]
+		var built: bool = i < 2 + int(s.levels[q])
+		var stock: int = int(s.get("reserve", {}).get(key, 0))
+		var x := 48 + (i % 2) * 592
+		if i == count - 1 and count % 2 == 1:
+			x = 344
+		var y := 118 + int(i / 2) * 147
+		_box(x, y, 566, 137, Color("18304a" if built else "202331"))
+		var glyph := HouseGlyph.new()
+		glyph.faction = f
+		glyph.built = built
+		glyph.seed = i
+		glyph.position = Vector2(x + 10, y + 8)
+		glyph.size = Vector2(34, 34)
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		screen.add_child(glyph)
+		_icon(Art.card_face(key, creature), x + 47, y + 24, 95)
+		_label(String(homes[i]), x + 148, y + 8, 402, 17, GOLD)
+		_label(String(creature.name), x + 148, y + 31, 402, 16)
+		_label(
+			"Атака %d • Здоровье %d • Энергия %d" % [creature.atk, creature.hp, creature.cost],
+			x + 148, y + 54, 402, 15, MINT
+		)
+		var desc := "Запас: %d • %d золота" % [stock, trip.RECRUIT_COST]
+		if not built:
+			desc = "Не построено • требуется строительство"
+		_label(desc, x + 148, y + 77, 402, 15, GOLD if built else Color("b8aab2"))
+		var reason := trip.recruit_status(q, i)
+		_label("Доступно" if reason.is_empty() else reason, x + 148, y + 100, 402, 13, MINT)
+		var card := Button.new()
+		card.name = "FortDwelling%d" % i
+		card.flat = true
+		card.position = Vector2(x, y)
+		card.size = Vector2(566, 137)
+		card.tooltip_text = "%s • %s
+ПКМ: сведения о существе" % [homes[i], creature.name]
+		card.pressed.connect(_recruit.bind(i, true) if built else _council)
+		card.gui_input.connect(_fort_input.bind(key))
+		screen.add_child(card)
+	_btn("К залу строительства", 870, 588, 345, _council)
 	_wallet()
 
 

@@ -1,10 +1,11 @@
-# gdlint: disable=max-returns
+# gdlint: disable=max-returns,max-file-lines
 extends RefCounted
 const Atlas = preload("res://atlas.gd")
 const Rank = preload("res://rank.gd")
 const Lot = preload("res://lot.gd")
 const TownPanelCheck = preload("res://town_panel_check.gd")
 const ConstructionCheck = preload("res://town_construction_check.gd")
+const RecruitCheck = preload("res://town_recruit_check.gd")
 
 var fail_tag := ""
 
@@ -201,6 +202,8 @@ func run(scene) -> bool:
 		return await TownPanelCheck.new().run(scene, snapshot)
 	if "--town-build-only" in OS.get_cmdline_user_args():
 		return await ConstructionCheck.new().run(scene, snapshot)
+	if "--town-recruit-only" in OS.get_cmdline_user_args():
+		return await RecruitCheck.new().run(scene, snapshot)
 	# Zoom keeps the world coordinate under the pointer when not clamped at a world edge.
 	map03.focus = Vector2.ONE * 27.5
 	map03.pan(Vector2.ZERO)
@@ -278,7 +281,10 @@ func run(scene) -> bool:
 	# → окно жилища III → «Нанять» (635,485).
 	await gesture(scene, scene.panel.offset + Vector2(1042, 602))
 	await gesture(scene, scene.panel.offset + Vector2(643, 284))
-	await gesture(scene, scene.panel.offset + Vector2(635, 485))
+	var hire07 = scene.hub.screen.get_node_or_null("RecruitConfirm")
+	if hire07 == null:
+		return fail("T07-hire-button")
+	await gesture(scene, scene.panel.offset + hire07.get_global_rect().get_center())
 	if trip.state.army.size() != 3:
 		return fail("T07")
 	await gesture(scene, scene.panel.offset + Vector2(562, 606))
@@ -781,6 +787,8 @@ func run(scene) -> bool:
 		return fail("town-panel-ef")
 	if not await ConstructionCheck.new().run(scene, snapshot):
 		return fail("town-construction-gh")
+	if not await RecruitCheck.new().run(scene, snapshot):
+		return fail("town-recruit-ij")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
