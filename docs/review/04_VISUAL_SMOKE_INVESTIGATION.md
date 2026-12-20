@@ -2,7 +2,7 @@
 
 ## Current result
 
-**FAILED / ROOT CAUSE NOT YET ESTABLISHED.** The Mesa test actually ran under Godot 4.4.1/Xvfb; this is not a skipped or missing runtime. The scene job was green, but the separate Mesa visual-smoke job failed on commit `9c27560`.
+**Mesa visual-smoke PASSED on `7a6ec25`; full Godot 3D replay FAILED at campaign balance.** The Mesa test ran under Godot 4.4.1/Xvfb, not skipped. The prior `!is_inside_tree()` error is resolved in the Mesa job by deferring the town UI refresh outside drag-release dispatch. Campaign acceptance remains blocked separately.
 
 - Run: [`50684251259`](https://github.com/JohnnyMarlison/cardwarskingdom/actions/runs/50684251259)
 - Exact commit: `9c27560694b9897381802786fa787946e30caba8`
@@ -49,19 +49,19 @@ The workflow uploaded artifact `Mesa-Visual-Diagnostics-50684251259` (artifact I
 
 | Field | Current evidence |
 |---|---|
-| Exact assertion/failure | Godot `Condition "!is_inside_tree()" is true. Returning: Transform2D()` during gesture 51 |
-| Expected vs actual | Visual route should finish with exit 0 / `INPUT_OK` and no engine errors; actual Mesa job failed with engine errors |
-| Scene/UI state | The earlier run reached the live-match gesture route; exact gesture-51 scene state remains unavailable pending step summary |
+| Exact assertion/failure | Historical Mesa error: Godot `Condition "!is_inside_tree()" is true. Returning: Transform2D()` during gesture 51; not reproduced in Mesa check on `7a6ec25` |
+| Expected vs actual | `visual-smoke` on `7a6ec25` passed and uploaded artifacts; full Godot workflow failed separately at native campaign balance |
+| Scene/UI state | Gesture 51/T32 enters town/hero transfer; `7a6ec25` visual smoke passed after deferred redraw |
 | Renderer / viewport | Mesa software GL under Xvfb; requested input run uses 1680×720 in the shared workflow and screenshot plan includes multiple menu/board states |
-| Parent visibility / canvas layers | Not yet proven at the exact failing call; do not infer from prior startup messages |
-| Screenshot before/at error | Artifact upload confirmed; local artifact download blocked. New run summary/artifact is pending. |
-| Primary root cause | **OPEN** |
-| Fix | **Not yet established**; instrumentation commit is diagnostic only |
-| Regression test | Existing Mesa workflow itself, unchanged assertions; a passing rerun at the fixed code is required |
+| Parent visibility / canvas layers | Not proven at exact prior call; avoid inferring from startup messages |
+| Screenshot before/at error | `7a6ec25` visual-smoke uploaded artifacts successfully; artifact content not inspected here |
+| Primary root cause | Synchronous town screen rebuild during drag release was the callback path implicated by stage markers; one-frame deferred refresh correlates with Mesa pass |
+| Fix | Defer the post-transfer town refresh by a process frame; Mesa regression job passed on `7a6ec25` |
+| Regression test | Mesa `visual-smoke` check passed on `7a6ec25`; the overall scene/campaign gate is still failed |
 
 ## Required next action
 
-1. Baseline `bc78d97` is complete; its run `50684958906` failed Mesa and annotations prove the scan executes, but no stack/caller is exposed and the root remains unknown. On `3fc28fb`, run `50685509798` found a GDScript parse error before the Mesa gate: `jck_duel.gd:556` could not infer `source_blocked`, so Mouse walkthrough timed out at 124 and later scene checks were skipped. The separate Mesa job status was still in progress at last API poll.
-2. On `cdb5373` through `78dafa4`, Mouse walkthrough passed and Mesa reached gesture 51/T32 (“hero meeting and transfer”). Evidence: hub visible, panel hidden, chapter 4, lesson 0; 44 Controls enumerated; input pushes and frames completed. The error stage advanced from T33 town-frame to `T33 drag-release-push-begin` on `78dafa4`. Source path: `Rank._drop_data()` emits `transfer`, `Hub._transfer()` updates the model, then synchronously calls `_town(castle)` while release is being dispatched; this tears down the drag controls mid-input. The GDScript call-stack marker is empty, but the callback path and event stage strongly support this root cause. Local code now defers the town refresh by a process frame after transfer and keeps the rejected-transfer hint; CI validation is pending. Error assertions remain enabled.
-3. Once the actual caller is known, add a narrow regression assertion and repair that source. Do not remove the error detector, increase timeout as a workaround, force UI state, or claim a pass when the process lacks `INPUT_OK`.
-4. Push only to `arena/8d63dd10-cardwarskingdom`; rerun the complete Godot 3D workflow and confirm Mesa `visual-smoke` success plus required screenshots.
+1. Prior trace narrowed the Mesa issue to `T33 drag-release-push-begin` on `78dafa4`. `Rank._drop_data()` emitted `transfer`; `Hub._transfer()` updated the model and synchronously called `_town(castle)` during release dispatch, detaching the dragged controls. Deferring that refresh by one process frame in `7a6ec25` correlated with a passing Mesa visual-smoke job and uploaded artifacts. Do not remove error assertions.
+2. Investigate and fix the independent campaign balance blocker `Stage locked 4 hero 1`; latest summary is `[1, 0, 0]` wins in 100 level-5 trials. The local Ice King rush-cadence experiment is unvalidated and must not be treated as an acceptance pass.
+3. Rerun the complete Godot 3D and JCK workflows. Track Mesa, campaign balance, Python sandbox skips, save/load smoke, and Windows build separately. Maintain no release-readiness claim until open checkpoints, persistence, and gameplay smoke/playthrough are independently accepted.
+4. Push only to `arena/8d63dd10-cardwarskingdom`; preserve error detection and do not force UI state or weaken thresholds as a workaround.

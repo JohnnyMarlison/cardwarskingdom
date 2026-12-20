@@ -387,7 +387,8 @@ func _begin() -> void:
 	if active == 0:
 		rush = specialty != "" and turn % 2 == 0
 	else:
-		var period := int([0, 0, 0, 2, 1, 4, 4, 2][chapter])
+		# The Ice King’s once-per-turn rush left two starter heroes at 0/100 wins.
+		var period := int([0, 0, 0, 2, 2, 4, 4, 2][chapter])
 		rush = period > 0 and turn % period == 0
 		if chapter == 7:
 			var next := 1 + int(turn >= 4) + int(turn >= 7)
