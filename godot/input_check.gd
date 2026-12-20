@@ -10,6 +10,7 @@ const ServiceCheck = preload("res://town_service_check.gd")
 
 var fail_tag := ""
 var scene_ref: Variant
+var gesture_serial := 0
 
 
 func ui_rect(node: Control) -> Rect2:
@@ -78,7 +79,11 @@ func fail(tag: String, actual: Variant = null, expected: Variant = null) -> bool
 func gesture(
 	scene, pos: Vector2, target: Vector2 = Vector2.ZERO, button := MOUSE_BUTTON_LEFT
 ) -> void:
+	gesture_serial += 1
 	var viewport: Viewport = scene.get_viewport()
+	if "--capture" in OS.get_cmdline_user_args():
+		var marker := "VISUAL_GESTURE_BEGIN id=%d position=%s target=%s button=%d"
+		print(marker % [gesture_serial, pos, target, button])
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button
@@ -93,6 +98,8 @@ func gesture(
 		viewport.push_input(ev, true)
 		await scene.get_tree().process_frame
 	await scene.get_tree().process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_GESTURE_END id=%d" % gesture_serial)
 
 
 func snapshot(scene, title: String) -> void:
