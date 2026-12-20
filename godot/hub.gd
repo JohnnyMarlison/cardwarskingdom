@@ -1522,7 +1522,7 @@ func _town_summary(q: int, f: int, content: Dictionary) -> void:
 	_label("%s №%d" % [_realm_short(f), q + 1], 74, 500, 155, 15, GOLD)
 	_label("+%d золота / день" % trip.income(q), 74, 520, 155, 14, PALE)
 	var construction := (
-		"Строили сегодня" if s.built.get(q, 0) == s.day else "Строительство доступно"
+		"Строили сегодня" if s.built.get(q, 0) == s.day else "Лимит дня свободен"
 	)
 	if int(s.levels[q]) >= 3 and trip.district(q) >= 3:
 		construction = "Кварталы построены"

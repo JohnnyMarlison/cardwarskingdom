@@ -1,8 +1,9 @@
-# gdlint: disable=max-returns,max-file-lines
+# gdlint: disable=max-returns
 extends RefCounted
 const Atlas = preload("res://atlas.gd")
 const Rank = preload("res://rank.gd")
 const Lot = preload("res://lot.gd")
+const TownPanelCheck = preload("res://town_panel_check.gd")
 
 var fail_tag := ""
 
@@ -195,6 +196,8 @@ func run(scene) -> bool:
 		return fail("T03-minimap")
 	map03.center_on(hero_pos03)
 	await snapshot(scene, "atlas")
+	if "--town-only" in OS.get_cmdline_user_args():
+		return await TownPanelCheck.new().run(scene, snapshot)
 	# Zoom keeps the world coordinate under the pointer when not clamped at a world edge.
 	map03.focus = Vector2.ONE * 27.5
 	map03.pan(Vector2.ZERO)
@@ -282,11 +285,9 @@ func run(scene) -> bool:
 	# бестиарий и окно героя снимаем напрямую, showcase открываем вызовом.
 	scene.hub._bestiary(0)
 	await scene.get_tree().process_frame
-	print("QA_CAPTURE_bestiary")
 	await snapshot(scene, "bestiary")
 	scene.hub._hero()
 	await scene.get_tree().process_frame
-	print("QA_CAPTURE_hero")
 	await snapshot(scene, "hero")
 	scene.hub.home()
 	await scene.get_tree().process_frame
@@ -294,7 +295,6 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return fail("T09")
-	print("QA_CAPTURE_showcase")
 	await snapshot(scene, "showcase")
 	for biome in [1, 2, 3]:
 		scene.border.grow(scene, biome)
@@ -303,7 +303,6 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
 	if not scene.hub.visible:
 		return fail("T10")
-	print("QA_CAPTURE_preview")
 	await snapshot(scene, "preview")
 	await gesture(scene, scene.panel.offset + Vector2(650, 605))
 	if scene.hub.visible:
@@ -311,7 +310,6 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(89, 542))
 	if not scene.hub.visible:
 		return fail("T12")
-	print("QA_CAPTURE_flop")
 	await snapshot(scene, "flop")
 	await gesture(scene, scene.panel.offset + Vector2(630, 624))
 	if scene.hub.visible:
@@ -334,7 +332,6 @@ func run(scene) -> bool:
 		await scene.get_tree().process_frame
 	if not scene.guide.ghost or scene.guide.cost != 1:
 		return fail("T15")
-	print("QA_CAPTURE_drag")
 	await snapshot(scene, "drag")
 	press.position = from_px
 	press.pressed = false
@@ -346,7 +343,6 @@ func run(scene) -> bool:
 	await gesture(scene, from_px, moved, MOUSE_BUTTON_MIDDLE)
 	if scene.hub.visible or absf(scene.angle) < 1:
 		return fail("T17")
-	print("QA_CAPTURE_orbit")
 	await snapshot(scene, "orbit")
 	await gesture(scene, moved, from_px, MOUSE_BUTTON_MIDDLE)
 	for lane in [2, 1, 3, 0]:
@@ -359,13 +355,11 @@ func run(scene) -> bool:
 		if lane != 0:
 			await snapshot(scene, "rig%d" % lane)
 			await gesture(scene, scene.panel.offset + Vector2(712, 611))
-	print("QA_CAPTURE_equipped")
 	await snapshot(scene, "equipped")
 	await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	if scene.hub.visible:
 		return fail("T19")
 	await gesture(scene, from_px)
-	print("QA_CAPTURE_target")
 	await snapshot(scene, "target")
 	await gesture(scene, scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3))
 	if scene.game.impact != 2 or scene.game.sides[0].energy != 4:
@@ -388,7 +382,6 @@ func run(scene) -> bool:
 	ally = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var enemy: Vector2 = scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
-	print("QA_CAPTURE_duel")
 	await snapshot(scene, "duel")
 	await gesture(scene, scene.panel.offset + Vector2(1190, 640))
 	await gesture(scene, ally, enemy)
@@ -407,7 +400,6 @@ func run(scene) -> bool:
 	scene.hub.model.start(0)
 	scene.hub.campaign()
 	await scene.get_tree().process_frame
-	print("QA_CAPTURE_campaign")
 	await snapshot(scene, "campaign")
 	scene.hub.begin(0, false)
 	await scene.get_tree().process_frame
@@ -432,25 +424,20 @@ func run(scene) -> bool:
 	scene.refresh()
 	if scene.model.p.wins != 1 or scene.model.p.stage != 1:
 		return fail("T27")
-	print("QA_CAPTURE_reward")
 	await snapshot(scene, "reward")
 	await gesture(scene, scene.panel.offset + Vector2(230, 526))
 	await gesture(scene, scene.panel.offset + Vector2(190, 599))
-	print("QA_CAPTURE_collection")
 	await snapshot(scene, "collection")
 	await gesture(scene, scene.panel.offset + Vector2(145, 621))
-	print("QA_CAPTURE_team")
 	await snapshot(scene, "team")
 	await gesture(scene, scene.panel.offset + Vector2(134, 575))
 	await gesture(scene, scene.panel.offset + Vector2(445, 184))
-	print("QA_CAPTURE_inspect")
 	await snapshot(scene, "inspect")
 	var ok_final: bool = (
 		scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50
 	)
 	if not ok_final:
 		return fail("T28-final")
-	print("TOWN_QA_STAGE_29")
 	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
 	# encounter(), лимит раундов, призыв, победа → trip.resolve().
 	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
@@ -506,7 +493,6 @@ func run(scene) -> bool:
 			)
 		)
 		return fail("T29-resolve")
-	print("TOWN_QA_STAGE_30")
 	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
 	# «В бой!»; бой стартует только по кнопке.
 	var g2: int = m_trip.GATE[1]
@@ -557,7 +543,6 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if m_trip.pending != -1:
 		return fail("T30-resolve")
-	print("TOWN_QA_STAGE_31")
 	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
 	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
 	# библиотека по уровню; статы и опыт живут в матче.
@@ -618,7 +603,6 @@ func run(scene) -> bool:
 	t31.arrive(oid31)
 	if int(s31.get("atk", 0)) != atk_l + 4:
 		return fail("T31-camp")
-	print("TOWN_QA_STAGE_32")
 	# T32 (H12, кодекс-H12): встреча героев — обмен войсками и артефактами
 	# через экран; очки движения не передаются.
 	var t32 = scene.hub.trip
@@ -673,7 +657,6 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + done_btn.get_global_rect().get_center())
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
-	print("TOWN_QA_STAGE_33")
 	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
 	# гарнизон ↔ отряд как у игрока — настоящий drag мышью и обратно клик
 	# по слоту; боец обязан переехать в обе стороны.
@@ -780,9 +763,8 @@ func run(scene) -> bool:
 	if "C01" in s33.army or "C01" not in s33.garrison.get(home33, []):
 		print("DIAG T33 click army=%s garrison=%s" % [s33.army, s33.garrison])
 		return fail("T33-click")
-	if not await preload("res://town_panel_check.gd").new().run(scene, snapshot):
+	if not await TownPanelCheck.new().run(scene, snapshot):
 		return fail("town-panel-ef")
-	print("TOWN_QA_STAGE_34")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
@@ -831,7 +813,6 @@ func run(scene) -> bool:
 			await scene.get_tree().process_frame
 			if find_button(scene, pname) == null:
 				return fail("T34-back")
-	print("TOWN_QA_STAGE_35")
 	# T35 (чат 19.12): город — кнопки правой колонки, хуллы панорамы,
 	# рынок и таверна: каждый триггер должен сработать и вернуть назад.
 	var t35 = scene.hub.trip
@@ -944,7 +925,6 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T35-map-world")
-	print("TOWN_QA_STAGE_36")
 	# T36 (чат 19.12): главное меню — ИИ обходит безопасные пункты; Тренировка,
 	# Новая игра и Выход проверяются визуальным смоуком (разрушительные).
 	scene.hub.home()

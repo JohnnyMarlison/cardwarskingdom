@@ -1,0 +1,36 @@
+name: Capture town management
+on:
+  push:
+    paths: [TOWN-VISUAL-CAPTURE]
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run isolated town scenarios under Mesa
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          trap 'tail -60 "$RUNNER_TEMP/town.log" | while read -r line; do echo "::error title=Town::$line"; done' ERR
+          timeout 300 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot -- --check-input --capture --town-only > "$RUNNER_TEMP/town.log" 2>&1
+          grep -q INPUT_OK "$RUNNER_TEMP/town.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/town.log"
+          test -s godot/town_local_ef.png && test -s godot/town_remote_ef.png
+      - name: Save actual game screenshots
+        run: |
+          mkdir -p screenshots/town
+          cp godot/town_local_ef.png screenshots/town/01_local.png
+          cp godot/town_remote_ef.png screenshots/town/02_remote.png
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f screenshots/town/*.png
+          git rm --cached -q TOWN-VISUAL-CAPTURE
+          git commit -m "Capture town management from Godot [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
