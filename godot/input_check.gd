@@ -12,6 +12,25 @@ var fail_tag := ""
 var scene_ref: Variant
 
 
+func ui_rect(node: Control) -> Rect2:
+	if not is_instance_valid(node):
+		push_error("VISUAL_LAYOUT_ASSERT expected=valid_control actual=invalid")
+		return Rect2()
+	if not node.is_inside_tree():
+		var parent := node.get_parent()
+		var parent_path := str(parent.get_path()) if parent != null else "<none>"
+		var format := (
+			"VISUAL_LAYOUT_ASSERT expected=is_inside_tree:true actual:false path=%s class=%s "
+			+ "parent=%s visible=%s position=%s size=%s"
+		)
+		var diagnostic := format % [
+			node.get_path(), node.get_class(), parent_path, node.visible, node.position, node.size
+		]
+		push_error(diagnostic)
+		return Rect2(node.position, node.size)
+	return node.get_global_rect()
+
+
 func fail(tag: String, actual: Variant = null, expected: Variant = null) -> bool:
 	fail_tag = tag
 	var viewport_size := Vector2.ZERO
@@ -173,18 +192,18 @@ func run(scene) -> bool:
 		return fail("T01-invalid-faction")
 	setup.rows[1].selectors[0]._pick(-1)
 	var city = setup.rows[0].selectors[0]
-	await gesture(scene, scene.panel.offset + city.next.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(city.next).get_center())
 	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
 		return fail("T01")
-	await gesture(scene, scene.panel.offset + city.previous.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(city.previous).get_center())
 	var hero = setup.rows[0].selectors[1]
-	await gesture(scene, scene.panel.offset + hero.next.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(hero.next).get_center())
 	setup._show_page(true)
 	if scene.hub.leader != 1 or scene.hub.trip.state.day != 21:
 		return fail("T01-map-state")
 	setup._show_page(false)
 	await snapshot(scene, "setup")
-	await gesture(scene, scene.panel.offset + setup.start_button.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(setup.start_button).get_center())
 	if not is_instance_valid(setup.modal) or scene.hub.trip.state.day != 21:
 		return fail("T01-confirm")
 	setup._cancel()
@@ -204,7 +223,7 @@ func run(scene) -> bool:
 	var hero_cell := Vector2(scene.hub.trip.cell(scene.hub.trip.state.pos)) + Vector2.ONE * 0.5
 	var inspect_pos: Vector2 = (
 		scene.panel.offset
-		+ map03.get_global_rect().position
+		+ ui_rect(map03).position
 		+ map03.size * 0.5
 		+ (hero_cell - map03.focus) * map03.scale_px
 	)
@@ -233,7 +252,7 @@ func run(scene) -> bool:
 	var mini03: Control = hud03.minimap
 	var hero_pos03: int = scene.hub.trip.state.pos
 	var before_focus03: Vector2 = map03.focus
-	var mini_origin03: Vector2 = scene.panel.offset + mini03.get_global_rect().position
+	var mini_origin03: Vector2 = scene.panel.offset + ui_rect(mini03).position
 	await gesture(scene, mini_origin03 + mini03.size * Vector2(0.8, 0.8))
 	if map03.focus == before_focus03 or scene.hub.trip.state.pos != hero_pos03:
 		return fail("T03-minimap")
@@ -286,7 +305,7 @@ func run(scene) -> bool:
 	var town_button: Button = scene.hub.screen.get_node("AdventureHUD").find_child(
 		"OpenTown", true, false
 	)
-	await gesture(scene, scene.panel.offset + town_button.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(town_button).get_center())
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
 	await snapshot(scene, "council")
@@ -313,13 +332,13 @@ func run(scene) -> bool:
 		var button06: Button = scene.hub.screen.get_node_or_null(name06)
 		if button06 == null or button06.disabled:
 			return fail("T06-" + name06)
-		await gesture(scene, scene.panel.offset + button06.get_global_rect().get_center())
+		await gesture(scene, scene.panel.offset + ui_rect(button06).get_center())
 	if not scene.hub.trip.market_built() or scene.hub.trip.state.gold != 9700:
 		return fail("T06-market")
 	if scene.hub.trip.state.wood != 1:
 		return fail("T06-wood")
 	var back06 := find_button(scene, "‹ Назад")
-	await gesture(scene, scene.panel.offset + back06.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(back06).get_center())
 	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
 	await snapshot(scene, "barracks")
 	# Чат батча: жилище открывает окно СВОЕГО существа — существо I уже в
@@ -331,7 +350,7 @@ func run(scene) -> bool:
 	var hire07 = scene.hub.screen.get_node_or_null("RecruitConfirm")
 	if hire07 == null:
 		return fail("T07-hire-button")
-	await gesture(scene, scene.panel.offset + hire07.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(hire07).get_center())
 	if trip.state.army.size() != 3:
 		return fail("T07")
 	await gesture(scene, scene.panel.offset + Vector2(562, 606))
@@ -582,7 +601,7 @@ func run(scene) -> bool:
 		return fail("T30-panel")
 	# hub — CanvasLayer с offset: get_global_rect() в координатах слоя,
 	# к вьюпорту добавляем panel.offset (== hub.offset), как все жесты теста.
-	await gesture(scene, scene.panel.offset + cancel_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(cancel_btn).get_center())
 	if m_trip.pending != -1 or not scene.hub.visible:
 		print("DIAG T30 cancel pending=%s hub=%s" % [m_trip.pending, scene.hub.visible])
 		return fail("T30-cancel")
@@ -595,7 +614,7 @@ func run(scene) -> bool:
 			start_btn = node
 	if start_btn == null:
 		return fail("T30-panel2")
-	await gesture(scene, scene.panel.offset + start_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(start_btn).get_center())
 	await scene.get_tree().process_frame
 	if (
 		scene.hub.visible
@@ -646,7 +665,7 @@ func run(scene) -> bool:
 			arena_btn = node
 	if arena_btn == null:
 		return fail("T31-panel")
-	await gesture(scene, scene.panel.offset + arena_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(arena_btn).get_center())
 	if int(s31.get("atk", 0)) != atk0 + 2 or int(s31.get("arena_pending", -1)) != -1:
 		return fail("T31-arena")
 	s31.xp = 0
@@ -672,7 +691,7 @@ func run(scene) -> bool:
 			ac_btn = node
 	if ac_btn == null:
 		return fail("T31-academy-panel")
-	await gesture(scene, scene.panel.offset + ac_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(ac_btn).get_center())
 	if int(s31.gold) != 1000 or int(s31.get("atk", 0)) != atk_l + 3:
 		return fail("T31-academy")
 	s31.sites[oid31] = 16
@@ -711,7 +730,7 @@ func run(scene) -> bool:
 			swap_btn = node
 	if swap_btn == null:
 		return fail("T32-swap-panel")
-	await gesture(scene, scene.panel.offset + swap_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(swap_btn).get_center())
 	if s32.army != ["C02"] or s32.party[other32]["army"] != ["S01", "C01"]:
 		return fail("T32-swap")
 	if int(s32.moves) != moves32:
@@ -722,7 +741,7 @@ func run(scene) -> bool:
 			relic_btn = node
 	if relic_btn == null:
 		return fail("T32-relic-panel")
-	await gesture(scene, scene.panel.offset + relic_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(relic_btn).get_center())
 	if int(s32.traits[0]) != 0 or int(s32.party[other32]["traits"][0]) != 1:
 		return fail("T32-relic")
 	var done_btn: Button = null
@@ -731,7 +750,7 @@ func run(scene) -> bool:
 			done_btn = node
 	if done_btn == null:
 		return fail("T32-done-panel")
-	await gesture(scene, scene.panel.offset + done_btn.get_global_rect().get_center())
+	await gesture(scene, scene.panel.offset + ui_rect(done_btn).get_center())
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
 	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
@@ -804,8 +823,8 @@ func run(scene) -> bool:
 	if g_slot.disabled:
 		print("DIAG T33 disabled (remote) town=%s castle=%s" % [t33.town(), scene.hub.castle])
 		return fail("T33-disabled")
-	var frm33: Vector2 = off + g_slot.get_global_rect().get_center()
-	var to33: Vector2 = off + s_slot.get_global_rect().get_center()
+	var frm33: Vector2 = off + ui_rect(g_slot).get_center()
+	var to33: Vector2 = off + ui_rect(s_slot).get_center()
 	await drag(scene, frm33, to33)
 	await scene.get_tree().process_frame
 	if "C01" not in s33.army or "C01" in s33.garrison.get(home33, []):
@@ -814,8 +833,8 @@ func run(scene) -> bool:
 			(
 				"DIAG T33 rects g=%s s=%s frm=%s to=%s vis=%s"
 				% [
-					g_slot.get_global_rect(),
-					s_slot.get_global_rect(),
+					ui_rect(g_slot),
+					ui_rect(s_slot),
 					frm33,
 					to33,
 					scene.hub.visible,
@@ -835,7 +854,7 @@ func run(scene) -> bool:
 	if s_back == null or g_back == null:
 		print("DIAG T33 back slots s=%s g=%s" % [s_back != null, g_back != null])
 		return fail("T33-back-slots")
-	await gesture(scene, off + s_back.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(s_back).get_center())
 	await scene.get_tree().process_frame
 	if "C01" in s33.army or "C01" not in s33.garrison.get(home33, []):
 		print("DIAG T33 click army=%s garrison=%s" % [s33.army, s33.garrison])
@@ -882,7 +901,7 @@ func run(scene) -> bool:
 				print("DIAG T34 page=%s picks=0" % pname)
 				return fail("T34-picks")
 			var pick: Button = picks[0] if first_last == 0 else picks[picks.size() - 1]
-			await gesture(scene, off + pick.get_global_rect().get_center())
+			await gesture(scene, off + ui_rect(pick).get_center())
 			await scene.get_tree().process_frame
 			if find_button(scene, pname) != null:
 				print("DIAG T34 page=%s после клика осталась страница (осмотр не открылся)" % pname)
@@ -890,7 +909,7 @@ func run(scene) -> bool:
 			var back34 := find_button(scene, "‹ Назад")
 			if back34 == null:
 				return fail("T34-back-missing")
-			await gesture(scene, off + back34.get_global_rect().get_center())
+			await gesture(scene, off + ui_rect(back34).get_center())
 			await scene.get_tree().process_frame
 			if find_button(scene, pname) == null:
 				return fail("T34-back")
@@ -913,7 +932,7 @@ func run(scene) -> bool:
 		if b35 == null:
 			print("DIAG T35 кнопка %s не найдена" % pair35[0])
 			return fail("T35-btn")
-		await gesture(scene, off + b35.get_global_rect().get_center())
+		await gesture(scene, off + ui_rect(b35).get_center())
 		await scene.get_tree().process_frame
 		var opened35: bool = find_label(scene, String(pair35[1])) != null
 		if not opened35 and pair35[1] == "Найм в отряд":
@@ -925,7 +944,7 @@ func run(scene) -> bool:
 		var back35 := find_button(scene, "‹ Назад")
 		if back35 == null:
 			return fail("T35-back-missing")
-		await gesture(scene, off + back35.get_global_rect().get_center())
+		await gesture(scene, off + ui_rect(back35).get_center())
 		await scene.get_tree().process_frame
 		if find_button(scene, "Таверна") == null:
 			return fail("T35-back")
@@ -945,7 +964,7 @@ func run(scene) -> bool:
 	if find_label(scene, "Жилища замка • отстройка и найм") == null:
 		return fail("T35-keep-lot")
 	var back35b := find_button(scene, "‹ Назад")
-	await gesture(scene, off + back35b.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(back35b).get_center())
 	await scene.get_tree().process_frame
 	# после возврата экран пересобран — старые view/town queue_free,
 	# перезахватываем (иначе доступ к HOMES на freed-объекте — SCRIPT ERROR)
@@ -969,7 +988,7 @@ func run(scene) -> bool:
 	if find_label(scene, "Найм в отряд") == null and find_label(scene, "Найм в гарнизон") == null:
 		return fail("T35-home-lot")
 	var back35c := find_button(scene, "‹ Назад")
-	await gesture(scene, off + back35c.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(back35c).get_center())
 	await scene.get_tree().process_frame
 	if find_button(scene, "Таверна") == null:
 		return fail("T35-home-lot-back")
@@ -978,12 +997,12 @@ func run(scene) -> bool:
 		var entry35 := find_button(scene, service35)
 		if entry35 == null:
 			return fail("T35-service-entry")
-		await gesture(scene, off + entry35.get_global_rect().get_center())
+		await gesture(scene, off + ui_rect(entry35).get_center())
 		await scene.get_tree().process_frame
 		if find_label(scene, service35) == null:
 			return fail("T35-service-open")
 		var service_back := find_button(scene, "‹ Назад")
-		await gesture(scene, off + service_back.get_global_rect().get_center())
+		await gesture(scene, off + ui_rect(service_back).get_center())
 		await scene.get_tree().process_frame
 		if find_button(scene, "Таверна") == null:
 			return fail("T35-service-back")
@@ -991,7 +1010,7 @@ func run(scene) -> bool:
 	var map35 := find_button(scene, "На карту")
 	if map35 == null:
 		return fail("T35-map")
-	await gesture(scene, off + map35.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(map35).get_center())
 	await scene.get_tree().process_frame
 	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T35-map-world")
@@ -1002,7 +1021,7 @@ func run(scene) -> bool:
 	var b36 := find_button(scene, "Продолжить")
 	if b36 == null:
 		return fail("T36-resume-missing")
-	await gesture(scene, off + b36.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(b36).get_center())
 	await scene.get_tree().process_frame
 	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T36-resume")
@@ -1011,12 +1030,12 @@ func run(scene) -> bool:
 	b36 = find_button(scene, "Бестиарий")
 	if b36 == null:
 		return fail("T36-bestiary-missing")
-	await gesture(scene, off + b36.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(b36).get_center())
 	await scene.get_tree().process_frame
 	if find_button(scene, String(scene.hub.BESTIARY[0][0])) == null:
 		return fail("T36-bestiary")
 	var back36 := find_button(scene, "‹ Назад")
-	await gesture(scene, off + back36.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(back36).get_center())
 	await scene.get_tree().process_frame
 	if find_button(scene, "Бестиарий") == null:
 		return fail("T36-menu-back")
@@ -1024,19 +1043,19 @@ func run(scene) -> bool:
 	b36 = find_button(scene, "Настройки и правила")
 	if b36 == null:
 		return fail("T36-options-missing")
-	await gesture(scene, off + b36.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(b36).get_center())
 	await scene.get_tree().process_frame
 	var snd := find_button(scene, "Звук:", true)
 	if snd == null:
 		return fail("T36-sound-missing")
 	var snd0 := String(snd.text)
-	await gesture(scene, off + snd.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(snd).get_center())
 	await scene.get_tree().process_frame
 	var snd2 := find_button(scene, "Звук:", true)
 	if snd2 == null or String(snd2.text) == snd0:
 		print("DIAG T36 sound %s → %s" % [snd0, snd2.text if snd2 else "null"])
 		return fail("T36-sound")
-	await gesture(scene, off + snd2.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(snd2).get_center())
 	await scene.get_tree().process_frame
 	var snd3 := find_button(scene, "Звук:", true)
 	if snd3 == null or String(snd3.text) != snd0:
@@ -1044,7 +1063,7 @@ func run(scene) -> bool:
 	back36 = find_button(scene, "‹ Назад")
 	if back36 == null:
 		return fail("T36-options-back-missing")
-	await gesture(scene, off + back36.get_global_rect().get_center())
+	await gesture(scene, off + ui_rect(back36).get_center())
 	await scene.get_tree().process_frame
 	if find_button(scene, "Бестиарий") == null:
 		return fail("T36-options-back")
