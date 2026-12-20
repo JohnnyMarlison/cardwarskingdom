@@ -174,6 +174,16 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if map03.inspect.visible or not map03.tooltip_text.is_empty():
 		return fail("T03-dismiss")
+	# Minimap clicks and drags move only the camera, not the active hero.
+	var hud03 = scene.hub.screen.get_node("AdventureHUD")
+	var mini03: Control = hud03.minimap
+	var hero_pos03: int = scene.hub.trip.state.pos
+	var before_focus03: Vector2 = map03.focus
+	var mini_origin03: Vector2 = scene.panel.offset + mini03.get_global_rect().position
+	await gesture(scene, mini_origin03 + mini03.size * Vector2(0.8, 0.8))
+	if map03.focus == before_focus03 or scene.hub.trip.state.pos != hero_pos03:
+		return fail("T03-minimap")
+	map03.center_on(hero_pos03)
 	await snapshot(scene, "atlas")
 	var trip = scene.hub.trip
 	var gate: int = trip.GATE[0]

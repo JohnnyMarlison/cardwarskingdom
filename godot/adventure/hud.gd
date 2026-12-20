@@ -276,9 +276,18 @@ func _menu() -> void:
 	menu.add_child(list)
 	_add_command(list, "Продолжить", "Закрыть меню", menu.hide)
 	_add_command(list, "Новое путешествие", "Подготовка новой игры", hub._choose_realm)
+	_add_command(
+		list, "Уволить героя", "Армия и артефакты героя будут потеряны", _dismiss_from_menu
+	)
+	list.get_child(-1).disabled = hub.trip.state.party.size() <= 1
 	_add_command(list, "Главное меню", "Вернуться в главное меню", hub.home)
 	menu.popup_hide.connect(menu.queue_free)
 	menu.popup_centered()
+
+
+func _dismiss_from_menu() -> void:
+	menu.hide()
+	hub._confirm_dismiss()
 
 
 func _add_command(parent: Node, text: String, hint: String, action: Callable) -> void:

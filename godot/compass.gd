@@ -5,6 +5,7 @@ const COLORS = Map.COLORS
 const GOLD = Map.GOLD
 const INK = Color("100e20")
 var atlas: Map
+var terrain: ImageTexture
 
 
 func _square() -> Rect2:
@@ -36,17 +37,18 @@ func _draw() -> void:
 	var mini := _square()
 	var unit := mini.size.x / Trip.W
 	draw_rect(mini, INK)
-	for i in s.seen:
-		draw_rect(
-			Rect2(mini.position + Vector2(trip.cell(i)) * unit, Vector2.ONE * (unit + .3)),
-			Color(COLORS[trip.zone(i)])
-		)
-	for i in s.roads:
-		if i in s.seen:
-			draw_rect(
-				Rect2(mini.position + Vector2(trip.cell(i)) * unit, Vector2.ONE * unit),
-				Color("d9b976")
-			)
+	if terrain == null:
+		var image := Image.create(Trip.W, Trip.W, false, Image.FORMAT_RGBA8)
+		image.fill(INK)
+		for i in s.seen:
+			var p: Vector2i = trip.cell(i)
+			image.set_pixelv(p, Color(COLORS[trip.zone(i)]))
+		for i in s.roads:
+			if i in s.seen:
+				image.set_pixelv(trip.cell(i), Color("d9b976"))
+		terrain = ImageTexture.create_from_image(image)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	draw_texture_rect(terrain, mini, false)
 	for id in s.towns + Trip.GATE:
 		if id in s.seen:
 			draw_circle(
