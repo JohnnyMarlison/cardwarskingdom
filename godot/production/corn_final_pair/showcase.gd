@@ -31,8 +31,8 @@ func _ready() -> void:
 	ronin = Ronin.new()
 	add_actor(ronin, Vector2(825,525), 0.75)
 	giant = Giant.new()
-	add_actor(giant, Vector2(1060,525), 0.75)
-	giant.scale.x = -0.75
+	add_actor(giant, Vector2(1045,525), 0.65)
+	giant.scale.x = -0.65
 	add_label("CORN FACTION  /  FIVE CREATURE LAB", Vector2(30, 17), 24, Color("f6dc9e"))
 	add_label("ОБЩАЯ ЛИНИЯ ЗЕМЛИ  •  МАСШТАБ УСЛОВНЫЙ, НЕ ИГРОВОЙ", Vector2(30, 53), 14, Color("b4c99c"))
 	for i in 5:
