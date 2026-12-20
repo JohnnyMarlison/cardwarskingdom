@@ -1345,10 +1345,12 @@ func _world() -> void:
 	show()
 	village.visible = false
 	village.frame(false)
+	_route_diag_stage("world-clear-begin")
 	for child in screen.get_children():
 		child.hide()
 		screen.remove_child(child)
 		child.queue_free()
+	_route_diag_stage("world-clear-end")
 	var s := trip.state
 	var expedition := db.duplicate(true)
 	Rules.Book.install(expedition)
@@ -1359,18 +1361,23 @@ func _world() -> void:
 	map.position = -offset
 	map.size = get_viewport().get_visible_rect().size - Vector2(236, 54)
 	map.clip_contents = true
+	_route_diag_stage("world-map-add-begin")
 	screen.add_child(map)
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map.offset_left = -offset.x
 	map.offset_top = -offset.y
 	map.offset_right = -offset.x - 236
 	map.offset_bottom = -offset.y - 54
+	_route_diag_stage("world-map-center-begin")
 	map.center_on(s.pos)
+	_route_diag_stage("world-map-center-end")
 	map.travel.connect(_march)
 	map.open_city.connect(_town)
 	var hud := preload("res://adventure/hud.gd").new()
 	screen.add_child(hud)
+	_route_diag_stage("world-hud-build-begin")
 	hud.build(self, map)
+	_route_diag_stage("world-hud-build-end")
 	hud.offset_left = -offset.x
 	hud.offset_top = -offset.y
 	hud.offset_right = -offset.x
