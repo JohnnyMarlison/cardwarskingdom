@@ -43,6 +43,9 @@ func run(scene, snapshot: Callable) -> bool:
 	visit = _visible_node(hub.screen, "VisitingHeroLabel")
 	if visit == null or not visit.text.begins_with(String(hub.db.heroes[inactive])):
 		return false
+	var income: Label = _visible_node(hub.screen, "TownIncome")
+	if income == null or income.text != "+%d золота / день" % trip.income(remote):
+		return false
 	var local_rank = _visible_node(hub.screen, "TownRank1_0")
 	var remote_rank = _visible_node(hub.screen, "TownRank0_0")
 	if local_rank == null or remote_rank == null:
@@ -67,6 +70,22 @@ func run(scene, snapshot: Callable) -> bool:
 	s.garrison[remote] = []
 	s.reserve[recruit] = 1
 	var gold: int = s.gold
+	s.gold = 149
+	var no_money: Dictionary = s.duplicate(true)
+	trip.hire(0, remote)
+	if s != no_money:
+		return false
+	s.gold = gold
+	s.garrison[remote] = ["C01", "C02", "C03", "C04", "C05", "N01", "N02"]
+	# Ensure the chosen recruit is not already in the destination.
+	s.garrison[remote].erase(recruit)
+	while s.garrison[remote].size() < 7:
+		s.garrison[remote].append("N03")
+	var full_garrison: Dictionary = s.duplicate(true)
+	trip.hire(0, remote)
+	if s != full_garrison:
+		return false
+	s.garrison[remote] = []
 	trip.hire(0, remote)
 	if s.gold != gold - 150 or s.reserve[recruit] != 0:
 		return false

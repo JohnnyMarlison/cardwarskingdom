@@ -1516,7 +1516,8 @@ func _town_summary(q: int, f: int, content: Dictionary) -> void:
 	var s: Dictionary = trip.state
 	_icon(Art.find("L0%d" % (f + 1)), 22, 504, 48)
 	_label("%s №%d" % [_realm_short(f), q + 1], 74, 500, 155, 15, GOLD)
-	_label("+%d золота / день" % trip.income(q), 74, 520, 155, 14, PALE)
+	var income_label := _label("+%d золота / день" % trip.income(q), 74, 520, 155, 14, PALE)
+	income_label.name = "TownIncome"
 	var construction := (
 		"Строили сегодня" if s.built.get(q, 0) == s.day else "Лимит дня свободен"
 	)

@@ -378,17 +378,13 @@ func start_match(chapter: int, training: bool) -> void:
 		region = hub.trip.zone(hub.trip.pending)
 		if region > 3:
 			region = hub.trip.state.home
-	print("QA_MATCH_PRE_BORDER")
 	border.grow(self, region)
-	print("QA_MATCH_POST_BORDER")
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][chapter])
 	hub.hide()
 	panel.show()
-	print("QA_MATCH_PRE_REFRESH")
 	refresh()
-	print("QA_MATCH_POST_REFRESH")
 	if sandbox:
 		_sandbox_hud()
 		_announce("Песочница: ИИ против ИИ", false)
