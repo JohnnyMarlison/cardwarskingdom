@@ -1259,6 +1259,7 @@ func _world() -> void:
 	village.frame(false)
 	for child in screen.get_children():
 		child.hide()
+		screen.remove_child(child)
 		child.queue_free()
 	var s := trip.state
 	var expedition := db.duplicate(true)
