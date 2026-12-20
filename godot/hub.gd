@@ -1233,29 +1233,30 @@ func _exchange() -> void:
 	_btn("Готово", 540, 646, 200, _meet_done, true)
 
 
+func _route_diag_stage(stage: String) -> void:
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE hero-transfer-ui " + stage)
+
+
 func _swap(to_other: bool, index: int) -> void:
 	trip.exchange(to_other, index)
-	call_deferred("_refresh_exchange_after_input")
+	_route_diag_stage("exchange-refresh-begin")
+	_exchange()
+	_route_diag_stage("exchange-refresh-end")
 
 
 func _relic(slot: int, to_other: bool) -> void:
 	trip.exchange_relic(slot, to_other)
-	call_deferred("_refresh_exchange_after_input")
-
-
-func _refresh_exchange_after_input() -> void:
-	await get_tree().process_frame
+	_route_diag_stage("relic-refresh-begin")
 	_exchange()
+	_route_diag_stage("relic-refresh-end")
 
 
 func _meet_done() -> void:
 	trip.meet_done()
-	call_deferred("_refresh_world_after_input")
-
-
-func _refresh_world_after_input() -> void:
-	await get_tree().process_frame
+	_route_diag_stage("world-refresh-begin")
 	_world()
+	_route_diag_stage("world-refresh-end")
 
 
 func _level_screen() -> void:
