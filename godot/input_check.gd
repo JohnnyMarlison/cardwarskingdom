@@ -6,6 +6,7 @@ const Lot = preload("res://lot.gd")
 const TownPanelCheck = preload("res://town_panel_check.gd")
 const ConstructionCheck = preload("res://town_construction_check.gd")
 const RecruitCheck = preload("res://town_recruit_check.gd")
+const ServiceCheck = preload("res://town_service_check.gd")
 
 var fail_tag := ""
 
@@ -202,6 +203,8 @@ func run(scene) -> bool:
 		return await TownPanelCheck.new().run(scene, snapshot)
 	if "--town-build-only" in OS.get_cmdline_user_args():
 		return await ConstructionCheck.new().run(scene, snapshot)
+	if "--town-service-only" in OS.get_cmdline_user_args():
+		return await ServiceCheck.new().run(scene, snapshot)
 	if "--town-recruit-only" in OS.get_cmdline_user_args():
 		return await RecruitCheck.new().run(scene, snapshot)
 	# Zoom keeps the world coordinate under the pointer when not clamped at a world edge.
@@ -789,6 +792,8 @@ func run(scene) -> bool:
 		return fail("town-construction-gh")
 	if not await RecruitCheck.new().run(scene, snapshot):
 		return fail("town-recruit-ij")
+	if not await ServiceCheck.new().run(scene, snapshot):
+		return fail("town-services-k")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.

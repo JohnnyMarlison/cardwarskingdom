@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines
+# gdlint: disable=max-file-lines,max-returns
 extends CanvasLayer
 ## Campaign screens. The scene owns the profile and receives battle requests.
 signal launch(chapter: int, practice: bool)
@@ -1426,25 +1426,11 @@ func _town(target: int = -1) -> void:
 	_btn("Форт • сводка", 1086, 198, 160, _fort)
 	# Чат батча (HoMM3): окно найма — своё жилище (существа фракции не все).
 	_btn("Найм • жилище I", 918, 249, 328, _recruit.bind(0))
-	if trip.market_built():
-		_label("Рынок • 100 золота", 920, 297, 325, 17, GOLD)
-		for j in 2:
-			var trade := _town_action.bind(trip.trade.bind(["wood", "ore"][j]))
-			_btn(["Дерево", "Руда"][j], 918 + j * 168, 327, 160, trade).disabled = (
-				not local or s.gold < 100
-			)
-	else:
-		# Чат батча: Рынок — отдельная постройка, сначала отстройка за ресурсы.
-		_label("Рынок • не построен", 920, 297, 325, 17, Color("8a8494"))
-		var build_market := _town_action.bind(trip.build_market)
-		_btn("Построить • 500з 3д 3р", 918, 327, 328, build_market).disabled = (
-			not local or s.gold < 500 or s.wood < 3 or s.ore < 3
-		)
-	_label("Таверна • 2500 золота", 920, 382, 328, 20, GOLD)
-	for h in 3:
-		_btn(db.heroes[h], 918, 423 + h * 48, 328, _town_action.bind(trip.select.bind(h))).disabled = (
-			not local or h in s.party or s.gold < 2500
-		)
+	_label("Городские службы", 920, 299, 328, 18, GOLD)
+	var market_button := _btn("Рынок", 918, 335, 328, _market)
+	market_button.name = "TownMarket"
+	var tavern_button := _btn("Таверна", 918, 390, 328, _tavern)
+	tavern_button.name = "TownTavern"
 	_box(12, 493, 884, 154, Color("542030"))
 	_town_summary(q, f, content)
 	_ranks(q, content, local)
@@ -1460,6 +1446,146 @@ func _town(target: int = -1) -> void:
 		MINT
 	)
 	transfer_hint.name = "TownTransferHint"
+
+
+func _service_reset(title: String) -> void:
+	reset(title, _town.bind(castle))
+	for old in screen.get_children():
+		if not old.visible:
+			screen.remove_child(old)
+
+
+func _market_reason(q: int, building: bool) -> String:
+	if not trip.owns(q) or castle != q:
+		return "Город недоступен"
+	if trip.town() != q:
+		return "Для торговли и постройки герой должен быть в этом городе"
+	if building:
+		if trip.market_built():
+			return "Рынок уже построен"
+		if trip.pending >= 0:
+			return "Действие недоступно во время встречи"
+		if trip.state.gold < 500 or trip.state.wood < 3 or trip.state.ore < 3:
+			return "Недостаточно ресурсов для постройки"
+	else:
+		if not trip.market_built():
+			return "Сначала постройте рынок"
+		if trip.state.gold < 100:
+			return "Недостаточно золота"
+	return ""
+
+
+func _market() -> void:
+	var q := castle
+	if not trip.owns(q):
+		_world()
+		return
+	_service_reset("Рынок")
+	_box(60, 111, 1160, 467, Color("302527"))
+	_label("Торговая лавка • %s №%d" % [_realm_short(trip.faction(q)), q + 1], 90, 129, 950, 23, GOLD)
+	var built: bool = trip.market_built()
+	var reason := _market_reason(q, not built)
+	var status := _label("Рынок открыт" if reason.is_empty() else reason, 90, 180, 1030, 17, MINT)
+	status.name = "MarketStatus"
+	if not built:
+		_label("Постройка: 500 золота • 3 дерева • 3 руды", 90, 239, 1000, 20)
+		var build := _btn("Построить рынок", 90, 300, 300, _market_build.bind(q), true)
+		build.name = "MarketBuild"
+		build.disabled = not reason.is_empty()
+	else:
+		for j in 2:
+			var resource: String = ["wood", "ore"][j]
+			var x := 90 + j * 500
+			_box(x, 231, 454, 235, Color("44352e"))
+			_label(["Дерево", "Руда"][j], x + 24, 245, 390, 23, GOLD)
+			_label("Количество: 1 • Цена: 100 золота", x + 24, 292, 410, 17)
+			_label("После покупки: %d золота" % (int(trip.state.gold) - 100), x + 24, 327, 410, 16, MINT)
+			var buy := _btn("Купить 1", x + 24, 388, 210, _market_buy.bind(q, resource), true)
+			buy.name = "MarketBuy%d" % j
+			buy.disabled = not reason.is_empty()
+	_wallet()
+
+
+func _market_build(q: int) -> void:
+	var button := screen.get_node_or_null("MarketBuild") as Button
+	if button == null or button.disabled:
+		return
+	button.disabled = true
+	if _market_reason(q, true).is_empty():
+		trip.build_market()
+	_market()
+
+
+func _market_buy(q: int, resource: String) -> void:
+	var index := ["wood", "ore"].find(resource)
+	if index < 0:
+		return
+	var button := screen.get_node_or_null("MarketBuy%d" % index) as Button
+	if button == null or button.disabled:
+		return
+	button.disabled = true
+	if _market_reason(q, false).is_empty():
+		trip.trade(resource)
+	_market()
+
+
+func _tavern_reason(q: int, hero: int) -> String:
+	if castle != q or not trip.owns(q):
+		return "Город недоступен"
+	if trip.town() != q:
+		return "Герой должен находиться в этом городе"
+	if trip.pending >= 0:
+		return "Действие недоступно во время встречи"
+	if hero in trip.state.party:
+		return "Герой уже нанят"
+	if trip.state.gold < 2500:
+		return "Недостаточно золота"
+	return ""
+
+
+func _tavern(selected: int = -1) -> void:
+	var q := castle
+	if not trip.owns(q):
+		_world()
+		return
+	_service_reset("Таверна")
+	_box(60, 111, 1160, 467, Color("302527"))
+	_label("Герои • %s №%d" % [_realm_short(trip.faction(q)), q + 1], 90, 126, 900, 22, GOLD)
+	for h in 3:
+		var x := 90 + h * 365
+		_box(x, 175, 340, 239, Color("44352e" if h != selected else "6a4b32"))
+		_icon(Art.find("H%d" % h), x + 17, 194, 100)
+		_label(String(db.heroes[h]), x + 128, 197, 200, 18, GOLD)
+		_label("2500 золота", x + 128, 232, 200, 16)
+		var reason := _tavern_reason(q, h)
+		var state_label := _label("Доступен" if reason.is_empty() else reason, x + 17, 305, 306, 14, MINT)
+		state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		state_label.size.y = 45
+		var choose := _btn("Выбрать", x + 17, 355, 306, _tavern.bind(h), h == selected)
+		choose.name = "TavernHero%d" % h
+	if selected in range(3):
+		var reason := _tavern_reason(q, selected)
+		var caption := "%s • 2500 золота • %s" % [
+			db.heroes[selected], "Доступен" if reason.is_empty() else reason
+		]
+		var info := _label(caption, 90, 449, 820, 17, GOLD)
+		info.name = "TavernStatus"
+		var hire := _btn("Нанять героя", 90, 502, 300, _tavern_hire.bind(q, selected), true)
+		hire.name = "TavernConfirm"
+		hire.disabled = not reason.is_empty()
+	else:
+		_label("Выберите героя для осмотра", 90, 460, 800, 18, MINT)
+	_wallet()
+
+
+func _tavern_hire(q: int, hero: int) -> void:
+	var button := screen.get_node_or_null("TavernConfirm") as Button
+	if button == null or button.disabled:
+		return
+	button.disabled = true
+	if hero in range(3) and _tavern_reason(q, hero).is_empty():
+		trip.select(hero)
+	_town(q)
 
 
 func _wallet() -> void:
