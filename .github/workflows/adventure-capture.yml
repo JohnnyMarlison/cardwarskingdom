@@ -1,0 +1,35 @@
+name: Capture adventure map
+on:
+  push:
+    paths: [WORLD-VISUAL-CAPTURE]
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Render isolated adventure walkthrough
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          timeout 420 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot -- --check-input --capture > "$RUNNER_TEMP/visual.log" 2>&1
+          grep -q INPUT_OK "$RUNNER_TEMP/visual.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/visual.log"
+          test -s godot/atlas.png && test -s godot/pass.png
+      - name: Save actual screenshots to this branch
+        run: |
+          mkdir -p screenshots/adventure
+          cp godot/atlas.png screenshots/adventure/01_adventure.png
+          cp godot/pass.png screenshots/adventure/02_pass.png
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f screenshots/adventure/01_adventure.png screenshots/adventure/02_pass.png
+          git rm --cached -q WORLD-VISUAL-CAPTURE
+          git commit -m "Capture adventure world from Godot [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
