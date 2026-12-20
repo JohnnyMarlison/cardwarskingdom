@@ -82,8 +82,15 @@ func gesture(
 	gesture_serial += 1
 	var viewport: Viewport = scene.get_viewport()
 	if "--capture" in OS.get_cmdline_user_args():
-		var marker := "VISUAL_GESTURE_BEGIN id=%d position=%s target=%s button=%d"
-		print(marker % [gesture_serial, pos, target, button])
+		var stack: Array = get_stack()
+		var caller: Dictionary = stack[1] if stack.size() > 1 else {}
+		var marker := (
+			"VISUAL_GESTURE_BEGIN id=%d position=%s target=%s button=%d caller=%s:%s"
+		)
+		print(
+			marker
+			% [gesture_serial, pos, target, button, caller.get("function", "?"), caller.get("line", -1)]
+		)
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button
