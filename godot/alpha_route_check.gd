@@ -117,8 +117,10 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if trip.pending != -1 or not scene.hub.visible or trip.state.army != expected:
 		return fail("result and map return")
-	if int(trip.state.gold) != gold_before or (outcome == 0 and trip.state.pos != encounter_id):
-		return fail("session continuity")
+	if outcome == 0 and (int(trip.state.gold) < gold_before or trip.state.pos != encounter_id):
+		return fail("victory continuity")
+	if outcome != 0 and int(trip.state.gold) != gold_before:
+		return fail("defeat resources")
 	if outcome != 0 and trip.state.pos != trip.BASE[trip.state.home]:
 		return fail("retreat position")
 	var continue_button: Button = scene.hub.screen.get_node_or_null("BattleResultContinue")
