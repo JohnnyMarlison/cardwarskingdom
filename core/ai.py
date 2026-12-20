@@ -22,7 +22,10 @@ def _play_candidates(battle):
         d = cards[k]
         if not battle.round and not cheap(k):
             continue
-        if d["cost"] > a.energy:
+        # На нулевом раунде дешёвые карты играются бесплатно (act обнуляет
+        # цену), энергия ещё 0 — без этого ИИ не делает первый ход и матч
+        # зависает, если opening не сыгран снаружи (аудит ИИ-против-ИИ).
+        if battle.round and d["cost"] > a.energy:
             continue
         best = None  # (score, j)
         for j in range(4):
