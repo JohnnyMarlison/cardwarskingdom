@@ -34,7 +34,7 @@ func _ready() -> void:
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(illustration)
 	label(String(info.name), Vector2(10, 177), Vector2(180, 24), 14, Color("ffe6a0"), true)
-	label(String(info.text), Vector2(12, 202), Vector2(176, 42), 12, Color("f5e8ce"), false)
+	label(String(info.text), Vector2(12, 202), Vector2(176, 44), 11, Color("f5e8ce"), false)
 	label(String(info.type).to_upper(), Vector2(12, 248), Vector2(176, 16), 11, Color("b6d29a"), true)
 	var number := label(str(info.cost), Vector2(8, 4), Vector2(30, 28), 20, Color("fff7db"), true)
 	number.name = "Cost"

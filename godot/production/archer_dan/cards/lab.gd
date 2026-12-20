@@ -70,7 +70,8 @@ func button(value: String, rect: Rect2, callback: Callable) -> Button:
 func build_ui() -> void:
 	var background := ColorRect.new()
 	background.color = Color("111c18")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.position = Vector2(-50, -50)
+	background.size = Vector2(1600, 1000)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	panel(Rect2(18, 16, 1329, 61), Color("253a2b"), Color("ad965c"))
@@ -127,16 +128,17 @@ func build_preview() -> void:
 	add_child(preview)
 	var shade := ColorRect.new()
 	shade.color = Color(0.02, 0.04, 0.025, 0.88)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.position = Vector2(-50, -50)
+	shade.size = Vector2(1600, 1000)
 	preview.add_child(shade)
 	preview_info = Label.new()
-	preview_info.position = Vector2(710, 245)
+	preview_info.position = Vector2(820, 220)
 	preview_info.size = Vector2(400, 220)
 	preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	preview_info.add_theme_font_size_override("font_size", 19)
 	preview.add_child(preview_info)
 	var close := Button.new()
-	close.position = Vector2(710, 475)
+	close.position = Vector2(820, 490)
 	close.size = Vector2(180, 40)
 	close.text = "Закрыть  [Esc]"
 	close.pressed.connect(func(): preview.visible = false)
@@ -197,7 +199,7 @@ func refresh() -> void:
 		var unit = g.unit_at(0, lane)
 		var label := "ЛИНИЯ %d\nПУСТО" % (lane + 1)
 		if unit:
-			label = "ЛИНИЯ %d  •  %s\nHP %d/%d   ATK %d\nМеткость %d  Броня %d\nЗемля %s" % [lane + 1, unit.key, unit.hp, unit.cap, g.power(unit), unit.aim, unit.armor, "CORN" if unit.land == 0 else "—"]
+			label = "ЛИНИЯ %d  •  %s\nHP %d/%d   ATK %d\nМетк. %d  Броня %d\nЗемля %s" % [lane + 1, unit.key, unit.hp, unit.cap, g.power(unit), unit.aim, unit.armor, "CORN" if unit.land == 0 else "—"]
 		target_buttons[lane].text = label
 	for i in card_nodes.size():
 		card_nodes[i].chosen = state.selected == i
