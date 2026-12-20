@@ -1781,7 +1781,10 @@ func _council() -> void:
 			screen.add_child(tile)
 			if economy and index < 2:
 				_label("→", 273 + index * 240, 180 + row * 261, 24, 18, GOLD)
-	_label("Одна постройка в день на замок • выберите здание для осмотра", 48, 580, 1140, 16)
+	var status := _label(
+		"Одна постройка в день на замок • выберите здание для осмотра", 48, 580, 1140, 16
+	)
+	status.name = "ConstructionStatus"
 	_wallet()
 
 
@@ -1887,13 +1890,22 @@ func _confirm_build(q: int, economy: bool, index: int, dialog: ConfirmationDialo
 		or not info.get("reasons", []).is_empty()
 		or info.get("cost", []) != dialog.get_meta("quoted_cost", [])
 	):
+		var reason := "Выбран другой город или ступень."
+		if valid and not info.get("reasons", []).is_empty():
+			reason = "; ".join(info.reasons)
+		elif valid and info.get("cost", []) != dialog.get_meta("quoted_cost", []):
+			reason = "Стоимость изменилась; проверьте её ещё раз."
 		dialog.queue_free()
 		_council()
-		message.text = "Строительство недоступно: состояние города изменилось."
+		var failure := screen.get_node_or_null("ConstructionStatus") as Label
+		if failure:
+			failure.text = "Не построено: " + reason
 		return
 	var tier: int = trip.district(q) if economy else int(trip.state.levels[q])
 	trip.build(q, economy)
 	var new_tier: int = trip.district(q) if economy else int(trip.state.levels[q])
 	dialog.queue_free()
 	_council()
-	message.text = trip.note if new_tier == tier + 1 else "Постройка не выполнена."
+	var result := screen.get_node_or_null("ConstructionStatus") as Label
+	if result:
+		result.text = trip.note if new_tier == tier + 1 else "Постройка не выполнена."
