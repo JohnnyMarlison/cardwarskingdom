@@ -889,10 +889,23 @@ func run(scene) -> bool:
 	if g_slot.disabled:
 		print("DIAG T33 disabled (remote) town=%s castle=%s" % [t33.town(), scene.hub.castle])
 		return fail("T33-disabled")
+	if "--capture" in OS.get_cmdline_user_args():
+		print(
+			"VISUAL_DIAG_STAGE T33 slots-found g=%s s=%s"
+			% [g_slot.is_inside_tree(), s_slot.is_inside_tree()]
+		)
+		print("VISUAL_DIAG_STAGE T33 ui-rects-begin")
 	var frm33: Vector2 = off + ui_rect(g_slot).get_center()
 	var to33: Vector2 = off + ui_rect(s_slot).get_center()
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 ui-rects-end")
+		print("VISUAL_DIAG_STAGE T33 drag-begin")
 	await drag(scene, frm33, to33)
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-end")
 	await scene.get_tree().process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-frame-end")
 	if "C01" not in s33.army or "C01" in s33.garrison.get(home33, []):
 		print("DIAG T33 drag army=%s garrison=%s" % [s33.army, s33.garrison])
 		print(
