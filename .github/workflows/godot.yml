@@ -138,15 +138,33 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           status=0
           timeout 420 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot -- --check-input --capture > visual.log 2>&1 || status=$?
+          failures=0
           if [ "$status" -ne 0 ]; then
-            echo "::error title=Visual process::Exit status $status"
+            echo "VISUAL_ASSERT test_id=VISUAL-000 expected=process_exit_0 actual=$status"
+            echo "::error title=Visual process::VISUAL-000 expected exit 0, actual $status"
+            failures=$((failures + 1))
+          fi
+          if ! grep -q INPUT_OK visual.log; then
+            echo "VISUAL_ASSERT test_id=VISUAL-000 expected=INPUT_OK actual=missing"
+            echo "::error title=Visual assertion::VISUAL-000 expected INPUT_OK, actual missing"
+            failures=$((failures + 1))
+          fi
+          if grep -q 'ERROR:' visual.log; then
+            grep 'ERROR:' visual.log | while read -r line; do echo "::error title=Godot error::$line"; done
+            failures=$((failures + 1))
+          fi
+          for name in realm{1..3} menu setup council barracks atlas pass orchard town{0..3} book{0..19} duel campaign collection inspect reward showcase target bestiary hero equipped orbit flop rig1 rig2 rig3; do
+            if [ ! -s "godot/$name.png" ]; then
+              echo "VISUAL_ASSERT test_id=VISUAL-SCREENSHOT-$name expected=nonempty_png actual=missing"
+              echo "::error title=Visual screenshot::VISUAL-SCREENSHOT-$name expected nonempty PNG, actual missing"
+              failures=$((failures + 1))
+            fi
+          done
+          if [ "$failures" -gt 0 ]; then
             grep 'ALPHA_ASSERT_FAIL\|Mouse failed\|SCRIPT ERROR\|ERROR:' visual.log | while read -r line; do echo "::error title=Visual assertion::$line"; done || true
             tail -100 visual.log
-            exit "$status"
+            exit 1
           fi
-          grep -q INPUT_OK visual.log
-          if grep -q 'ERROR:' visual.log; then false; fi
-          for name in realm{1..3} menu setup council barracks atlas pass orchard town{0..3} book{0..19} duel campaign collection inspect reward showcase target bestiary hero equipped orbit flop rig1 rig2 rig3; do test -s "godot/$name.png"; done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
