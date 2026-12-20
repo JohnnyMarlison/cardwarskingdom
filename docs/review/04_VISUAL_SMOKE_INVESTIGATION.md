@@ -61,7 +61,7 @@ The workflow uploaded artifact `Mesa-Visual-Diagnostics-50684251259` (artifact I
 
 ## Required next action
 
-1. Baseline `bc78d97` is now complete; the latest run is `50684958906` and its annotations prove the scan executes, but no stack/caller is exposed and the root remains unknown.
-2. The next instrumented source change adds a compact GDScript call-stack frame list and emits the gesture-to-scan sequence as bounded GitHub annotations (avoiding the artifact host). Run that diagnostic on CI before changing gameplay behavior.
+1. Baseline `bc78d97` is complete; its run `50684958906` failed Mesa and annotations prove the scan executes, but no stack/caller is exposed and the root remains unknown. New committed overlay `3fc28fb` has not completed Mesa at the latest snapshot because its Mouse walkthrough timed out first in the scene job.
+2. Current uncommitted workflow-only changes add bounded failing-assertion/tail annotations for JCK and Mouse walkthrough timeouts. If committed, use the next run to obtain exact test failure context; no gameplay behavior change is justified until a failure source is known.
 3. Once the actual caller is known, add a narrow regression assertion and repair that source. Do not remove the error detector, increase timeout as a workaround, force UI state, or claim a pass when the process lacks `INPUT_OK`.
 4. Push only to `arena/8d63dd10-cardwarskingdom`; rerun the complete Godot 3D workflow and confirm Mesa `visual-smoke` success plus required screenshots.

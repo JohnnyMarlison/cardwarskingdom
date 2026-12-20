@@ -40,7 +40,11 @@ jobs:
           trap '{ grep -E "Mouse failed|DIAG T2[6-9]|DIAG T3|SCRIPT ERROR|Parse Error|Invalid call|Cannot |nonexistent|Attempt to|Failed loading|At: res" input.log || tail -30 input.log; } | while read -r line; do echo "::error title=Input::$line"; done' ERR
           status=0
           timeout 90 "$RUNNER_TEMP/godot" --headless --resolution 1680x720 --path godot -- --check-input >input.log 2>&1 || status=$?
-          if [ "$status" -ne 0 ]; then echo "::error title=Input process::Exit status $status"; exit "$status"; fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Input process::Exit status $status"
+            tail -40 input.log | while IFS= read -r line; do echo "::error title=Input tail::$line"; done
+            exit "$status"
+          fi
           grep -q INPUT_OK input.log
           if grep -q 'ERROR:' input.log; then false; fi
       - name: Native campaign and balance

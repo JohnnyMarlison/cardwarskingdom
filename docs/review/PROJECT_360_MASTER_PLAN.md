@@ -3,7 +3,7 @@
 **Каноническое полное ТЗ:** [`docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md`](../tasks/PROJECT%20360%C2%B0%20AUDIT,%20GAMEPLAY%20REVIEW%20&%20ALPHA%20COMPLETION%20PREPARATION.md). Это 2,341-строчный исходный мастер-план; он сохранён без сокращения. Этот файл — его индекс исполнения, а не замена ТЗ.
 
 **Рабочая ветка:** `arena/8d63dd10-cardwarskingdom`
-**HEAD на момент этого отчёта:** `bc78d97` (`Expose Mesa trace lines in check annotations`).
+**Последний CI-tested HEAD на момент этого отчёта:** `3fc28fb` (`Start PROJECT 360 audit and integrate Alpha checkpoint tests`); workflow failure-summary edits below are still uncommitted.
 **Область текущего старта:** разделы 00–05. Ни весь 360° review, ни Alpha 0.1.0 не объявляются завершёнными.
 
 ## Ограничения проекта

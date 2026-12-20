@@ -24,7 +24,10 @@ jobs:
           code=$?
           cat jck.log
           if [ "$code" -ne 0 ] || ! grep -q JCK_OK jck.log || grep -q 'FAIL' jck.log || grep -q 'ERROR:' jck.log; then
-            echo "::error title=JCK::$(tail -c 6000 jck.log | tr '\n' ' | ')"
+            echo 'JCK failure diagnostics (assertions/errors, then bounded log tail):'
+            { grep -E 'FAIL|ERROR:|SCRIPT ERROR|Parse Error|Assertion failed|JCK_FAIL' jck.log | tail -40 || true; tail -40 jck.log; } | awk '!seen[$0]++' | while IFS= read -r line; do
+              echo "::error title=JCK failure::$line"
+            done
             exit 1
           fi
       - name: Four faction encounter matrix
