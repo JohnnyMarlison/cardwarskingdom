@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `7a6ec25`, lint, headless checks, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed. JCK duel/native campaign again failed the campaign balance walkthrough at `Stage locked 4 hero 1`; the earlier `foes[0]` crash is absent from surfaced diagnostics, but the duel did not pass the balance gate. CP3 remains partial. Mouse walkthrough and Mesa visual-smoke passed; deferring town refresh resolved the Mesa render error. Level-5 balance remains `[1, 0, 0]` wins over 100 trials. Local Ice King rush-cadence experiment pending CI.
+- On `eb7dffa`, lint, headless checks, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed. JCK duel/native campaign again failed at stage 5 (`Stage locked 4 hero 0`); the earlier `foes[0]` crash is absent from surfaced diagnostics, but duel acceptance failed. CP3 remains partial. Mouse walkthrough and Mesa visual-smoke passed; deferred town refresh continues to address the Mesa error. The Ice King cadence experiment produced zero stage-5 wins in 100 trials and is being reverted. Python sandbox and post-balance Godot steps were skipped.
 
 ## Acceptance evidence still required
 
