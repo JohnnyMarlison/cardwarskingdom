@@ -213,10 +213,16 @@ func targeting(db: Dictionary) -> bool:
 	var victim: Dictionary = g.sides[1].row[2]
 	var before: int = victim.hp
 	a.hand = ["SP01"]
-	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.energy != 3:
+	var energy_before_spell: int = int(a.energy)
+	var spell_cost: int = int(g.cards["SP01"].cost)
+	if (
+		not g.act("play", 0, 2)
+		or victim.hp != before - 4
+		or int(a.energy) != energy_before_spell - spell_cost
+	):
 		push_error(
-			"TARGETING_FAIL spell damage hp=%s expected=%s energy=%s"
-			% [victim.hp, before - 4, a.energy]
+			"TARGETING_FAIL spell damage hp=%s expected=%s energy=%s expected_energy=%s"
+			% [victim.hp, before - 4, a.energy, energy_before_spell - spell_cost]
 		)
 		return false
 	g.turn = 15

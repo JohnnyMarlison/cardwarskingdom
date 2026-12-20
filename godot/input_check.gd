@@ -98,6 +98,10 @@ func gesture(
 					"%s:%s:%s" % [frame.get("source", "?"), frame.get("function", "?"), frame.get("line", -1)]
 				)
 			print("VISUAL_GESTURE_CALL_STACK " + JSON.stringify(frame_names))
+			print(
+				"VISUAL_DIAG_STAGE state hub=%s panel=%s chapter=%s lesson=%s"
+				% [scene.hub.visible, scene.panel.visible, scene.game.chapter, scene.lesson]
+			)
 			print("VISUAL_DIAG_STAGE control-enumeration-begin")
 			var controls: Array = scene.get_tree().root.find_children("*", "Control", true, false)
 			print("VISUAL_DIAG_STAGE control-enumeration-end count=%d" % controls.size())
@@ -120,7 +124,11 @@ func gesture(
 		await scene.get_tree().process_frame
 		if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
 			print("VISUAL_DIAG_STAGE input-frame-end pressed=%s" % pressed)
+	if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE settle-frame-begin")
 	await scene.get_tree().process_frame
+	if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE settle-frame-end")
 	if "--capture" in OS.get_cmdline_user_args():
 		print("VISUAL_GESTURE_END id=%d" % gesture_serial)
 
