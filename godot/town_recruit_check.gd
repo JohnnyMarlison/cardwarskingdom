@@ -7,7 +7,7 @@ func run(scene, snapshot: Callable) -> bool:
 	var trip = hub.trip
 	var saved: Dictionary = trip.state.duplicate(true)
 	var saved_pending: int = trip.pending
-	var s := trip.state
+	var s: Dictionary = trip.state
 	var q: int = int(s.home)
 	var other: int = (q + 1) % s.towns.size()
 	s.taken = [s.towns[q], s.towns[other]]
