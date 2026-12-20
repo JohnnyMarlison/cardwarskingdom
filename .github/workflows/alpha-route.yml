@@ -30,7 +30,7 @@ jobs:
           echo "::notice title=Alpha process::Exit status $status"
           if [ "$status" -ne 0 ]; then
             echo "::error title=Alpha process::Exit status $status"
-            tail -100 "$RUNNER_TEMP/alpha.log" | while IFS= read -r line; do echo "::error title=Alpha detail::$line"; done
+            echo "::error title=Alpha full log base64::$(base64 -w0 "$RUNNER_TEMP/alpha.log")"
             exit "$status"
           fi
           grep -q ALPHA_ROUTE_OK "$RUNNER_TEMP/alpha.log"
