@@ -96,6 +96,19 @@ func run(scene, snapshot: Callable) -> bool:
 	await scene.get_tree().process_frame
 	if s.army != full_army or s.garrison[q] != [fallback_key] or s.gold != 550:
 		return false
+	# The recipient shown at opening must not silently change before confirmation.
+	s.army = []
+	s.reserve[key] = 1
+	hub._recruit(0)
+	await scene.get_tree().process_frame
+	button = hub.screen.get_node_or_null("RecruitConfirm")
+	s.pos = s.towns[other]
+	before = s.duplicate(true)
+	button.pressed.emit()
+	await scene.get_tree().process_frame
+	if s != before:
+		print("RECRUIT_FAIL_RECIPIENT")
+		return false
 	# Stale availability and capacity checks must not spend or transfer anything.
 	hub.castle = other
 	var key2: String = trip.ARMY[1][1]

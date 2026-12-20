@@ -1641,7 +1641,8 @@ func _recruit(j: int, from_fort := false) -> void:
 	status.name = "RecruitStatus"
 	if built:
 		var hire := _btn(
-			"Нанять • %d" % trip.RECRUIT_COST, 390, 523, 250, _hire_from_window.bind(q, j), true
+			"Нанять • %d" % trip.RECRUIT_COST, 390, 523, 250,
+			_hire_from_window.bind(q, j, key, to_hero, s.hero), true
 		)
 		hire.name = "RecruitConfirm"
 		hire.disabled = not reason.is_empty()
@@ -1651,12 +1652,18 @@ func _recruit(j: int, from_fort := false) -> void:
 	_wallet()
 
 
-func _hire_from_window(q: int, index: int) -> void:
+func _hire_from_window(q: int, index: int, key: String, to_hero: bool, hero: int) -> void:
 	var button := screen.get_node_or_null("RecruitConfirm") as Button
 	if not is_instance_valid(button) or button.disabled:
 		return
 	button.disabled = true
+	var current_hero: bool = trip.town() == q and trip.state.army.size() < 7
+	var changed: bool = current_hero != to_hero or (to_hero and trip.state.hero != hero)
 	if q != castle or not trip.owns(q) or not trip.recruit_status(q, index).is_empty():
+		changed = true
+	elif trip.ARMY[trip.faction(q)][index] != key:
+		changed = true
+	if changed:
 		var status := screen.get_node_or_null("RecruitStatus") as Label
 		if status:
 			status.text = "Условия изменились: обновите окно найма."
