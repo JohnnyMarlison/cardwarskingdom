@@ -1372,15 +1372,11 @@ func _town(target: int = -1) -> void:
 		if not old.visible:
 			screen.remove_child(old)
 	_label(
-		(
-			trip.REALMS[f]
-			+ " №%d • " % (q + 1)
-			+ ("Герой в городе" if local else "Удалённое управление")
-		),
+		"%s №%d • %s" % [_realm_short(f), q + 1, "герой в городе" if local else "удалённо"],
 		540,
 		30,
-		340,
-		21,
+		365,
+		17,
 		GOLD
 	)
 	_box(10, 90, 886, 401, Color("702539"))
@@ -1455,10 +1451,10 @@ func _town(target: int = -1) -> void:
 	_wallet()
 	var transfer_hint := _label(
 		"Перенос: клик или перетаскивание" if local else "Найм в гарнизон • активный герой вне города",
-		761,
-		66,
-		490,
-		14,
+		540,
+		58,
+		365,
+		13,
 		MINT
 	)
 	transfer_hint.name = "TownTransferHint"
