@@ -217,7 +217,6 @@ func home() -> void:
 
 
 func _quit_game() -> void:
-	print("VISUAL_DIAG QUIT_GAME")
 	if model.dirty:
 		reset("Прогресс не записан", home)
 		_btn("Выйти без сохранения", 410, 330, 440, get_tree().quit)
@@ -1103,7 +1102,6 @@ func _march(id: int) -> void:
 
 
 func _cancel_encounter() -> void:
-	print("VISUAL_DIAG CANCEL_ENCOUNTER")
 	trip.cancel()
 	_world()
 
