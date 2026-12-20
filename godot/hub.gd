@@ -1678,6 +1678,9 @@ func _fort() -> void:
 	var s := trip.state
 	var f := trip.faction(q)
 	reset("Форт • сводка", _town.bind(q))
+	for old in screen.get_children():
+		if not old.visible:
+			screen.remove_child(old)
 	var content := db.duplicate(true)
 	Rules.Book.install(content)
 	var homes: Array = Town.HOMES[f]
