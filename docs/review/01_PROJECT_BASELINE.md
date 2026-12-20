@@ -3,7 +3,7 @@
 ## Repository snapshot
 
 - Branch: `arena/8d63dd10-cardwarskingdom` (active; branch name fixed).
-- Latest completed CI source at snapshot: `908a4d3` (`Fix discovered campaign and faction-check syntax issues`). The next working-tree correction is to explicit Godot types and one campaign test's town-slot index; see run evidence below.
+- Latest completed CI source at snapshot: `2d9d52b` (`Fix campaign battle types and strategic audit indices`). Current uncommitted audit correction fixes two failed CP3 assertions; CI evidence is pending.
 - Base/task movement: `b10bc14` → `4971a0b` (fast-forward adding the full PROJECT 360° task) → `9c27560` (fix parser failure) → `13ccc25` (Mesa context instrumentation) → `bc78d97` (export selected trace lines in GitHub annotations).
 - The newest ten commits at this point are `bc78d97`, `13ccc25`, `9c27560`, `4971a0b`, `b10bc14`, `d90f2e1`, `5aac575`, `021e7bd`, `789d536`, `58315b1`.
 - Working tree is **not clean**. The 360° source task is committed. The PHASE D–M changes, save-process test harness and audit reports were committed together at `3fc28fb` and therefore are exercised by its newly triggered CI. A separate pre-existing untracked Windows HUD ZIP remains intentionally untouched.
@@ -48,6 +48,9 @@
 | `50686862780` / `908a4d3` | JCK rules **FAILED after partial success** | JCK checks passed; 320/320 faction matrix passed (wins `[110,53,41,116]`, zero round-limit/hang/error, max 323 steps, max turn 47). Strategic Journey then emitted `Invalid access ... 'districts'` at `journey_alpha_check.gd:270`; its final marker still printed, so the workflow correctly failed. Save-process and later tests were skipped. Check `156404825530`. |
 | `50686862762` / `908a4d3` | Godot 3D replay **FAILED** | Replay, animation, and fog/RNG passed. Mouse revealed `battle.gd` type-inference errors at lines 106 (`filler_index`) and 147 (`index`) which cascaded into input script compilation failure. Mesa also failed, but root cause remains unknown. Check `156404825860` for scene; visual job `156404825458`. |
 | `50686862804` / `908a4d3` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
+| `50687147767` / `2d9d52b` | JCK rules **FAILED after new assertions** | JCK, 100-seed map audit, and 320-game matrix passed. Journey strategy assertions reported `garrison=false` and hero-damage test failure; scratch save-process step was skipped. No personal profile was used. Check `156405740017`. |
+| `50687147754` / `2d9d52b` | Godot 3D replay **FAILED** | Replay/fog passed; Mouse walkthrough exited 1 during match-route diagnostics without a surfaced assertion in annotations. Mesa failed again; no root-cause trace surfaced. Checks `156405740302` and `156405740226`. |
+| `50687147823` / `2d9d52b` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
 
 The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`. Godot runtime was therefore **restored via CI** at that commit; local runtime remains unavailable. Instrumentation at `13ccc25`/`bc78d97` did not close Mesa: repeated scan messages are visible via check annotations, but output omits the call stack and failure root. The subsequent `3fc28fb` tests exposed a new headless JCK failure and an input walkthrough timeout; targeted workflow log excerpts are now being added so the next CI run reports exact failing assertions without requiring external artifact hosts.
 

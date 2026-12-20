@@ -275,7 +275,7 @@ func audit_strategic_features(raw: Dictionary) -> void:
 	trip.hire(2, 0)
 	var garrison: Array = trip.state.get("garrison", {}).get(0, [])
 	var hire_ok: bool = new_unit in garrison and new_unit not in trip.state.army
-	trip.state.pos = home
+	trip.state.pos = Journey.BASE[0]
 	trip.station(new_unit, 0)
 	var stationed_ok: bool = new_unit in trip.state.army and new_unit not in trip.state.garrison[0]
 	trip.station(new_unit, 1)
@@ -370,7 +370,7 @@ func audit_strategic_features(raw: Dictionary) -> void:
 	var target_defense: Dictionary = defense_test.sides[0].row[0]
 	defense_test._damage(target_defense, 10, "direct")
 	check(int(target_default.hp) - int(target_attack.hp) == 2
-		and int(target_defense.hp) - (int(defense_test.cards["C01"].hp)) == 8,
+		and int(defense_test.cards["C01"].hp) - int(target_defense.hp) == 8,
 		"C3 hero attack and defense modifiers change actual resolved damage")
 	var xp_trip = Journey.new()
 	xp_trip.file = ""

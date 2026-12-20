@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- The same run reached the strategic audit, where `journey_alpha_check.gd:270` raised `Invalid access ... 'districts'` on the local city-tier check. The workflow failed and later process-save checks were skipped. It printed `JOURNEY_ALPHA_OK` despite this engine error, so that marker alone is not acceptable evidence. The test was using the map tile ID where the API expects town slot index; a local correction now uses town slot `0` and town index for the captured town. This correction awaits CI.
+- On `2d9d52b` the same map/matrix evidence repeated and Journey ran without engine errors. Two assertions failed: garrison transfer because the test positioned the hero at the wrong town tile before `station()`, and hero-defense damage because the test subtracted HP in the wrong direction. Local corrections now place the hero at `Journey.BASE[0]` and compare `starting_hp - resolved_hp`; these are test-harness corrections awaiting CI. The workflow skipped the subsequent save-process step.
 
 ## Acceptance evidence still required
 

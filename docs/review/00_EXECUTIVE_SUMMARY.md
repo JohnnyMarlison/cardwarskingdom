@@ -19,7 +19,7 @@
 13. **Что требует балансировки?** 48 игр проверены по завершению, не являются широким баланс-анализом. 320 seed matrix из uncommitted source ещё не выполнена.
 14. **Что мешает завершить матч?** Нет воспроизводимого обычного UI/перезапуска/терминального end-to-end и user confirmation; visual gate красный.
 15. **Что нужно для Alpha?** Закрыть P0 матрицы и blockers; подтвердить save/reload/rewards; пройти faction/full-match routes; исправить Mesa; собрать exact-HEAD Windows release candidate; получить человеческий плейтест и подтверждение пользователя.
-16. **Что воспроизводится на последнем проверенном коммите?** На `908a4d3` 100-seed карты и полная 320 encounter matrix прошли; strategic audit выявил ошибку town-slot индекса в тесте, а Mouse CI — type inference в battle runtime. Windows build passed. Локальные корректировки ждут следующего CI. Mesa визуальная проверка продолжает падать без установленной root cause.
+16. **Что воспроизводится на последнем проверенном коммите?** На `2d9d52b` 100-seed карты и полная 320 encounter matrix прошли; Journey выявил две ошибки в самом test harness (неверная позиция героя для station transfer и обратный знак HP-delta), исправления ждут CI. Mouse walkthrough exit 1 и Mesa failure остаются непрояснёнными. Windows build passed.
 
 ## Текущий статус checkpoints 1–5
 

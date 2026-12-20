@@ -42,7 +42,8 @@ jobs:
           timeout 90 "$RUNNER_TEMP/godot" --headless --resolution 1680x720 --path godot -- --check-input >input.log 2>&1 || status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error title=Input process::Exit status $status"
-            tail -40 input.log | while IFS= read -r line; do echo "::error title=Input tail::$line"; done
+            grep -E 'ALPHA_ASSERT_FAIL|DIAG |FAIL|ERROR:|SCRIPT ERROR|INPUT_|VISUAL_LAYOUT_ASSERT|VISUAL_ASSERT' input.log | tail -100 | while IFS= read -r line; do echo "::error title=Input failure context::$line"; done || true
+            tail -30 input.log | while IFS= read -r line; do echo "::error title=Input tail::$line"; done
             exit "$status"
           fi
           grep -q INPUT_OK input.log
