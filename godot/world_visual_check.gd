@@ -50,6 +50,8 @@ static func run() -> bool:
 	a.terrain(first, id)
 	b.terrain(second, id)
 	var same: bool = a.batches == b.batches and first.state == before
+	a.camera.free()
+	b.camera.free()
 	a.free()
 	b.free()
 	return same
