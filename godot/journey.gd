@@ -354,9 +354,44 @@ func income(q: int) -> int:
 
 
 func price(q: int, economy: bool) -> Array:
+	var tier: int = district(q) if economy else int(state.levels[q])
+	return price_at(q, economy, tier)
+
+
+func price_at(q: int, economy: bool, tier: int) -> Array:
 	if economy:
-		return [[250, 2, 0], [400, 1, 2], [650, 3, 3]][district(q)]
-	return [100 if state.levels[q] == 2 and state.rare[faction(q)] > 0 else 200, 1, 1]
+		return [[250, 2, 0], [400, 1, 2], [650, 3, 3]][tier]
+	return [100 if tier == 2 and state.rare[faction(q)] > 0 else 200, 1, 1]
+
+
+func build_preview(q: int, economy: bool, index: int) -> Dictionary:
+	# Read-only adapter for the existing two upgrade chains; never calls build or RNG.
+	var result := {"built": false, "next": false, "cost": [], "reasons": []}
+	if not owns(q) or index < 0 or index >= (3 if economy else 5):
+		result.reasons.append("Город или здание недоступны")
+		return result
+	var tier: int = district(q) if economy else int(state.levels[q])
+	var next_index: int = tier if economy else tier + 2
+	result.built = index < next_index
+	result.next = index == next_index and tier < 3
+	if result.built:
+		return result
+	if not result.next:
+		result.reasons.append("Сначала постройте предыдущую ступень")
+	if pending >= 0:
+		result.reasons.append("Сначала завершите встречу")
+	if int(state.built.get(q, 0)) == int(state.day):
+		result.reasons.append("Лимит строительства на сегодня исчерпан")
+	if economy and index > int(state.levels[q]):
+		result.reasons.append("Нужен военный квартал уровня %d" % index)
+	var building_tier := index if economy else index - 2
+	result.cost = price_at(q, economy, building_tier)
+	var names := ["Золото", "Дерево", "Руда"]
+	var amounts: Array = [state.gold, state.wood, state.ore]
+	for i in 3:
+		if int(amounts[i]) < int(result.cost[i]):
+			result.reasons.append("%s: не хватает %d" % [names[i], result.cost[i] - amounts[i]])
+	return result
 
 
 func build(target: int = -1, economy := false) -> void:

@@ -11,6 +11,7 @@ const Letters = preload("res://lettering.gd")
 const Save = preload("res://campaign.gd")
 const ResIcons = preload("res://res_icons.gd")
 const Lot = preload("res://lot.gd")
+const BuildingTile = preload("res://town/building_tile.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
 const MINT = Color("bbd69c")
@@ -1717,72 +1718,163 @@ func _fort() -> void:
 	_wallet()
 
 
+func _building_name(q: int, economy: bool, index: int) -> String:
+	if economy:
+		return ["Ратуша", "Гильдия купцов", "Казначейство"][index]
+	return Town.HOMES[trip.faction(q)][index]
+
+
+func _building_description(q: int, economy: bool, index: int) -> String:
+	if economy:
+		# The trade skill is included in the same way as journey.income().
+		var bonus := 50 if trip.knows("trade") else 0
+		return "Доход города станет %d золота в день." % ([250, 400, 650][index] + bonus)
+	var key: String = trip.ARMY[trip.faction(q)][index]
+	return "Открывает жилище: %s. При строительстве запас +1." % db.cards[key].name
+
+
 func _council() -> void:
 	var q := castle
-	var s := trip.state
+	if not trip.owns(q):
+		_world()
+		return
 	reset("Зал строительства", _town.bind(q))
-	var homes: Array = Town.HOMES[trip.faction(q)]
+	_label("Жилища", 48, 88, 360, 19, GOLD)
+	_label("Хозяйство", 48, 349, 360, 19, GOLD)
 	for row in 2:
 		var economy := row == 1
-		var tier: int = trip.district(q) if economy else s.levels[q]
-		var y := 138 + row * 251
-		# Чат 19.12 (HoMM3): замок показывает ВСЕ пять жилищ отдельными
-		# зданиями (стартовые два построены всегда); здания по цепочке тиров.
-		var cols := 3 if economy else 5
-		var bw := 365 if economy else 232
-		var gap := 403 if economy else 240
-		_label("Хозяйство" if economy else "Жилища", 48, y - 38, 360, 21, GOLD)
-		for i in cols:
-			var x := 47 + gap * i
-			var limit: int = tier if economy else tier + 2
-			var built: bool = i < limit
-			var is_next: bool = i == limit
-			var title: String = (
-				["Ратуша", "Гильдия купцов", "Казначейство"][i] if economy else homes[i]
-			)
-			_box(x, y, bw, 190, Color("243e39" if built else "46283b"))
-			var glyph := HouseGlyph.new()
-			glyph.faction = trip.faction(q)
-			glyph.built = built
-			glyph.seed = i
-			glyph.position = Vector2(x + bw - 41, y + 7)
-			glyph.size = Vector2(34, 34)
-			screen.add_child(glyph)
-			_label("%d. " % (i + 1) + title, x + 16, y + 9, bw - 60, 21, GOLD)
-			var key: String = trip.ARMY[trip.faction(q)][i] if not economy else ""
-			var effect: String = (
-				"Доход: %d золота/день" % [250, 400, 650][i]
-				if economy
-				else Rules.Book.NAMES.get(key, Rules.Book.FRONTIER.get(key, ""))
-			)
-			_label(effect, x + 16, y + 46, bw - 31, 17, MINT)
-			var price: Array = trip.price(q, economy) if is_next else []
-			var reason := "Построено" if built else "Нужен предыдущий уровень"
-			if built and not economy and i < 2:
-				reason = "Построено • стартовое"
-			var ready := false
-			if is_next:
-				reason = "%d золота • %d дерева • %d руды" % price
-				if price[0] == 100:
-					reason += " + 1 редк."
-				ready = s.gold >= price[0] and s.wood >= price[1] and s.ore >= price[2]
-				if economy and tier > s.levels[q]:
-					ready = false
-					reason = "Требуется: " + homes[tier + 1]
-				if s.built.get(q, 0) == s.day:
-					ready = false
-					reason = "Следующая стройка завтра"
-			_label(reason, x + 16, y + 82, bw - 30, 16)
-			var act := _town_action.bind(trip.build.bind(q, economy))
-			var btn_label := "Построить" if ready else "—"
-			var on := ready
-			if built and not economy:
-				# HoMM3: клик по построенному жилищу открывает найм существа.
-				act = _recruit.bind(i)
-				btn_label = "Нанять"
-				on = true
-			_btn(btn_label, x + 15, y + 124, bw - 30, act, on).disabled = not on
-			if economy and i < 2:
-				_label("→", x + 371, y + 75, 32, 23, GOLD)
-	_label("Одна постройка в день на замок. Первые два жилища доступны сразу.", 48, 603, 1140, 17)
+		var count := 3 if economy else 5
+		for index in count:
+			var info: Dictionary = trip.build_preview(q, economy, index)
+			var label := "Построено" if info.built else "Предыдущая ступень"
+			var tint := Color("d6b675") if info.built else Color("b7a6a7")
+			if info.next:
+				label = "Доступно" if info.reasons.is_empty() else "Недоступно"
+				tint = Color("a9d68d") if info.reasons.is_empty() else Color("efb47d")
+				for reason in info.reasons:
+					if String(reason).contains("Лимит"):
+						label = "Лимит на сегодня"
+						tint = Color("9abce0")
+					elif String(reason).contains("квартал"):
+						label = "Нужен квартал"
+						tint = Color("e89d91")
+					elif String(reason).contains("не хватает") and label == "Недоступно":
+						label = "Не хватает ресурсов"
+			var tile = BuildingTile.new()
+			tile.name = ("Economy" if economy else "Dwelling") + str(index)
+			tile.position = Vector2(48 + index * 240, 120 + row * 261)
+			tile.size = Vector2(224, 171)
+			tile.faction = trip.faction(q)
+			tile.building = index
+			tile.economy = economy
+			tile.built = info.built
+			tile.title = _building_name(q, economy, index)
+			tile.state_text = label
+			tile.state_color = tint
+			tile.tooltip_text = tile.title + "\n" + _building_description(q, economy, index)
+			if not info.reasons.is_empty():
+				tile.tooltip_text += "\n" + "\n".join(info.reasons)
+			if info.built and not economy:
+				tile.pressed.connect(_recruit.bind(index))
+			else:
+				tile.pressed.connect(_building_dialog.bind(q, economy, index))
+			screen.add_child(tile)
+			if economy and index < 2:
+				_label("→", 273 + index * 240, 180 + row * 261, 24, 18, GOLD)
+	_label("Одна постройка в день на замок • выберите здание для осмотра", 48, 580, 1140, 16)
 	_wallet()
+
+
+func _building_dialog(q: int, economy: bool, index: int) -> void:
+	if q != castle or not trip.owns(q):
+		return
+	var info: Dictionary = trip.build_preview(q, economy, index)
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "BuildingConfirmationDialog"
+	dialog.title = "Строительство • " + _building_name(q, economy, index)
+	dialog.theme = preload("res://new_game/theme.gd").make()
+	dialog.ok_button_text = "Построить"
+	dialog.cancel_button_text = "Отмена"
+	dialog.min_size = Vector2i(700, 470)
+	add_child(dialog)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 16)
+	dialog.add_child(body)
+	var portrait = BuildingTile.new()
+	portrait.custom_minimum_size = Vector2(224, 171)
+	portrait.size = Vector2(224, 171)
+	portrait.faction = trip.faction(q)
+	portrait.building = index
+	portrait.economy = economy
+	portrait.built = info.built
+	portrait.title = _building_name(q, economy, index)
+	portrait.state_text = "Построено" if info.built else "Проект"
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(portrait)
+	var details := VBoxContainer.new()
+	details.custom_minimum_size.x = 350
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(details)
+	var title := Label.new()
+	title.text = _building_name(q, economy, index)
+	title.add_theme_font_size_override("font_size", 20)
+	details.add_child(title)
+	var effect := Label.new()
+	effect.text = _building_description(q, economy, index)
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(effect)
+	var req := Label.new()
+	req.name = "BuildingRequirements"
+	req.text = "Построено"
+	if not info.built:
+		var previous := "нет" if economy and index == 0 else _building_name(q, economy, index - 1)
+		req.text = "Предыдущая ступень: " + previous
+		if economy and index > 0:
+			req.text += "\nВоенный квартал: уровень %d" % index
+		req.text += "\nЛимит дня: "
+		req.text += "исчерпан" if trip.state.built.get(q, 0) == trip.state.day else "свободен"
+		if not info.reasons.is_empty():
+			req.text += "\n" + "\n".join(info.reasons)
+	req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(req)
+	var costs := Label.new()
+	costs.name = "BuildingCosts"
+	if info.cost.is_empty():
+		costs.text = "Стоимость будет известна для следующей ступени."
+	else:
+		var c: Array = info.cost
+		var s := trip.state
+		var template := ("Стоимость / в наличии / остаток\nЗолото: %d / %d / %d"
+			+ "\nДерево: %d / %d / %d\nРуда: %d / %d / %d")
+		costs.text = template % [
+			c[0], s.gold, s.gold - c[0], c[1], s.wood, s.wood - c[1], c[2], s.ore, s.ore - c[2]
+		]
+		if not economy and c[0] == 100:
+			var f := trip.faction(q)
+			costs.text += "\nРедкий ресурс: 1 / %d / %d" % [s.rare[f], s.rare[f] - 1]
+	details.add_child(costs)
+	var can_build: bool = info.next and info.reasons.is_empty() and not info.built
+	dialog.get_ok_button().disabled = not can_build
+	dialog.confirmed.connect(_confirm_build.bind(q, economy, index, dialog))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+
+func _confirm_build(q: int, economy: bool, index: int, dialog: ConfirmationDialog) -> void:
+	if not is_instance_valid(dialog) or dialog.has_meta("used"):
+		return
+	dialog.set_meta("used", true)
+	var valid := q == castle and trip.owns(q)
+	var info: Dictionary = trip.build_preview(q, economy, index) if valid else {}
+	if not valid or not info.get("next", false) or not info.get("reasons", []).is_empty():
+		dialog.queue_free()
+		_council()
+		message.text = "Строительство недоступно: состояние города изменилось."
+		return
+	var tier: int = trip.district(q) if economy else int(trip.state.levels[q])
+	trip.build(q, economy)
+	var new_tier: int = trip.district(q) if economy else int(trip.state.levels[q])
+	dialog.queue_free()
+	_council()
+	message.text = trip.note if new_tier == tier + 1 else "Постройка не выполнена."

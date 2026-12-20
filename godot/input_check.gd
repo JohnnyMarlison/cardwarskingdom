@@ -4,6 +4,7 @@ const Atlas = preload("res://atlas.gd")
 const Rank = preload("res://rank.gd")
 const Lot = preload("res://lot.gd")
 const TownPanelCheck = preload("res://town_panel_check.gd")
+const ConstructionCheck = preload("res://town_construction_check.gd")
 
 var fail_tag := ""
 
@@ -198,6 +199,8 @@ func run(scene) -> bool:
 	await snapshot(scene, "atlas")
 	if "--town-only" in OS.get_cmdline_user_args():
 		return await TownPanelCheck.new().run(scene, snapshot)
+	if "--town-build-only" in OS.get_cmdline_user_args():
+		return await ConstructionCheck.new().run(scene, snapshot)
 	# Zoom keeps the world coordinate under the pointer when not clamped at a world edge.
 	map03.focus = Vector2.ONE * 27.5
 	map03.pan(Vector2.ZERO)
@@ -245,9 +248,20 @@ func run(scene) -> bool:
 	# «Построено» → «Нанять», «Построить» у i=2: x=47+480+15..744, y=262..306.
 	# Старый адрес (214, 282) попадает в «Нанять» стартового дома и открывает
 	# вербовку — уровни не меняются, ассерт T05 падает.
-	await gesture(scene, scene.panel.offset + Vector2(643, 284))
+	var dwelling05 = scene.hub.screen.find_child("Dwelling2", true, false)
+	if dwelling05 == null:
+		return fail("T05-tile")
+	dwelling05.pressed.emit()
+	await scene.get_tree().process_frame
+	var confirm05 = scene.hub.get_node_or_null("BuildingConfirmationDialog")
+	if confirm05 == null or confirm05.get_ok_button().disabled:
+		return fail("T05-dialog")
+	confirm05.confirmed.emit()
+	await scene.get_tree().process_frame
 	if scene.hub.trip.state.levels[0] != 1:
 		return fail("T05")
+	scene.hub._town(0)
+	await scene.get_tree().process_frame
 	# Чат батча: Рынок — отдельная постройка. Клик (980,345) сначала строит
 	# рынок (500з/3д/3р), повторный клик — обмен «Дерево» (100 зол → +1).
 	await gesture(scene, scene.panel.offset + Vector2(980, 345))
@@ -765,6 +779,8 @@ func run(scene) -> bool:
 		return fail("T33-click")
 	if not await TownPanelCheck.new().run(scene, snapshot):
 		return fail("town-panel-ef")
+	if not await ConstructionCheck.new().run(scene, snapshot):
+		return fail("town-construction-gh")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
