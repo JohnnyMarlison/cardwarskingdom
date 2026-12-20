@@ -1342,9 +1342,12 @@ func _world() -> void:
 	if mt >= 0 and mt in trip.state.party:
 		_exchange()  # H12: встреча героев — сразу экран обмена
 		return
+	_route_diag_stage("world-show-begin")
 	show()
 	village.visible = false
+	_route_diag_stage("village-frame-begin")
 	village.frame(false)
+	_route_diag_stage("village-frame-end")
 	_route_diag_stage("world-clear-begin")
 	for child in screen.get_children():
 		child.hide()
