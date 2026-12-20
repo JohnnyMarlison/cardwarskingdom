@@ -66,6 +66,7 @@ var screen := Control.new()
 var settings := ConfigFile.new()
 var order := 0
 var filter := 0
+var service_generation := 0
 var castle := -1
 var realm := 0
 var leader := 0
@@ -1449,6 +1450,7 @@ func _town(target: int = -1) -> void:
 
 
 func _service_reset(title: String) -> void:
+	service_generation += 1
 	reset(title, _town.bind(castle))
 	for old in screen.get_children():
 		if not old.visible:
@@ -1489,7 +1491,9 @@ func _market() -> void:
 	status.name = "MarketStatus"
 	if not built:
 		_label("Постройка: 500 золота • 3 дерева • 3 руды", 90, 239, 1000, 20)
-		var build := _btn("Построить рынок", 90, 300, 300, _market_build.bind(q), true)
+		var build := _btn(
+			"Построить рынок", 90, 300, 300, _market_build.bind(q, service_generation), true
+		)
 		build.name = "MarketBuild"
 		build.disabled = not reason.is_empty()
 	else:
@@ -1500,13 +1504,18 @@ func _market() -> void:
 			_label(["Дерево", "Руда"][j], x + 24, 245, 390, 23, GOLD)
 			_label("Количество: 1 • Цена: 100 золота", x + 24, 292, 410, 17)
 			_label("После покупки: %d золота" % (int(trip.state.gold) - 100), x + 24, 327, 410, 16, MINT)
-			var buy := _btn("Купить 1", x + 24, 388, 210, _market_buy.bind(q, resource), true)
+			var buy := _btn(
+				"Купить 1", x + 24, 388, 210,
+				_market_buy.bind(q, resource, service_generation), true
+			)
 			buy.name = "MarketBuy%d" % j
 			buy.disabled = not reason.is_empty()
 	_wallet()
 
 
-func _market_build(q: int) -> void:
+func _market_build(q: int, generation: int) -> void:
+	if generation != service_generation:
+		return
 	var button := screen.get_node_or_null("MarketBuild") as Button
 	if button == null or button.disabled:
 		return
@@ -1516,7 +1525,9 @@ func _market_build(q: int) -> void:
 	_market()
 
 
-func _market_buy(q: int, resource: String) -> void:
+func _market_buy(q: int, resource: String, generation: int) -> void:
+	if generation != service_generation:
+		return
 	var index := ["wood", "ore"].find(resource)
 	if index < 0:
 		return
