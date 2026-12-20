@@ -86,6 +86,17 @@ func run(scene, snapshot: Callable) -> bool:
 	if hire == null or hire.disabled:
 		return false
 	var gold: int = s.gold
+	s.gold = 0
+	before = s.duplicate(true)
+	hire.pressed.emit()
+	await scene.get_tree().process_frame
+	if s != before:
+		print("SERVICE_STALE_GOLD")
+		return false
+	s.gold = gold
+	hub._tavern(selected)
+	await scene.get_tree().process_frame
+	hire = hub.screen.get_node_or_null("TavernConfirm")
 	hire.pressed.emit()
 	hire.pressed.emit()
 	await scene.get_tree().process_frame

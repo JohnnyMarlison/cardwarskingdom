@@ -12,6 +12,7 @@ const Save = preload("res://campaign.gd")
 const ResIcons = preload("res://res_icons.gd")
 const Lot = preload("res://lot.gd")
 const BuildingTile = preload("res://town/building_tile.gd")
+const ResourceBadge = preload("res://town/resource_badge.gd")
 const TownSkin = preload("res://new_game/theme.gd")
 const GOLD = Color("ffc66b")
 const PALE = Color("ffeac6")
@@ -1457,6 +1458,30 @@ func _service_reset(title: String) -> void:
 			screen.remove_child(old)
 
 
+func _service_btn(
+	title: String, x: int, y: int, w: int, action: Callable, selected := false
+) -> Button:
+	var button := _btn(title, x, y, w, action, selected)
+	button.focus_mode = Control.FOCUS_ALL
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(5)
+		style.set_border_width_all(2)
+		style.border_color = Color("d7b678" if state in ["hover", "focus"] else "8e6b47")
+		style.bg_color = Color("614933" if selected else "3a2d29")
+		if state == "hover":
+			style.bg_color = Color("705138")
+		elif state == "pressed":
+			style.bg_color = Color("8a6039")
+		elif state == "disabled":
+			style.bg_color = Color("302b2b")
+			style.border_color = Color("594c46")
+		elif state == "focus":
+			style.draw_center = false
+		button.add_theme_stylebox_override(state, style)
+	return button
+
+
 func _market_reason(q: int, building: bool) -> String:
 	if not trip.owns(q) or castle != q:
 		return "Город недоступен"
@@ -1483,15 +1508,18 @@ func _market() -> void:
 		_world()
 		return
 	_service_reset("Рынок")
-	_box(60, 111, 1160, 467, Color("302527"))
+	_box(60, 111, 1160, 467, Color(["302527", "39262c", "26342e", "29273b"][trip.faction(q)]))
 	_label("Торговая лавка • %s №%d" % [_realm_short(trip.faction(q)), q + 1], 90, 129, 950, 23, GOLD)
 	var built: bool = trip.market_built()
 	var reason := _market_reason(q, not built)
-	var status := _label("Рынок открыт" if reason.is_empty() else reason, 90, 180, 1030, 17, MINT)
+	var status_text := reason
+	if reason.is_empty():
+		status_text = "Рынок открыт" if built else "Можно построить"
+	var status := _label(status_text, 90, 180, 1030, 17, MINT)
 	status.name = "MarketStatus"
 	if not built:
 		_label("Постройка: 500 золота • 3 дерева • 3 руды", 90, 239, 1000, 20)
-		var build := _btn(
+		var build := _service_btn(
 			"Построить рынок", 90, 300, 300, _market_build.bind(q, service_generation), true
 		)
 		build.name = "MarketBuild"
@@ -1501,10 +1529,15 @@ func _market() -> void:
 			var resource: String = ["wood", "ore"][j]
 			var x := 90 + j * 500
 			_box(x, 231, 454, 235, Color("44352e"))
-			_label(["Дерево", "Руда"][j], x + 24, 245, 390, 23, GOLD)
+			var glyph := ResourceBadge.new()
+			glyph.resource_index = j + 1
+			glyph.position = Vector2(x + 20, 244)
+			glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			screen.add_child(glyph)
+			_label(["Дерево", "Руда"][j], x + 70, 245, 350, 23, GOLD)
 			_label("Количество: 1 • Цена: 100 золота", x + 24, 292, 410, 17)
 			_label("После покупки: %d золота" % (int(trip.state.gold) - 100), x + 24, 327, 410, 16, MINT)
-			var buy := _btn(
+			var buy := _service_btn(
 				"Купить 1", x + 24, 388, 210,
 				_market_buy.bind(q, resource, service_generation), true
 			)
@@ -1560,7 +1593,7 @@ func _tavern(selected: int = -1) -> void:
 		_world()
 		return
 	_service_reset("Таверна")
-	_box(60, 111, 1160, 467, Color("302527"))
+	_box(60, 111, 1160, 467, Color(["302527", "39262c", "26342e", "29273b"][trip.faction(q)]))
 	_label("Герои • %s №%d" % [_realm_short(trip.faction(q)), q + 1], 90, 126, 900, 22, GOLD)
 	for h in 3:
 		var x := 90 + h * 365
@@ -1568,11 +1601,12 @@ func _tavern(selected: int = -1) -> void:
 		_icon(Art.find("H%d" % h), x + 17, 194, 100)
 		_label(String(db.heroes[h]), x + 128, 197, 200, 18, GOLD)
 		_label("2500 золота", x + 128, 232, 200, 16)
+		_label("Без армии при найме", x + 17, 274, 300, 14)
 		var reason := _tavern_reason(q, h)
 		var state_label := _label("Доступен" if reason.is_empty() else reason, x + 17, 305, 306, 14, MINT)
 		state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		state_label.size.y = 45
-		var choose := _btn("Выбрать", x + 17, 355, 306, _tavern.bind(h), h == selected)
+		var choose := _service_btn("Выбрать", x + 17, 355, 306, _tavern.bind(h), h == selected)
 		choose.name = "TavernHero%d" % h
 	if selected in range(3):
 		var reason := _tavern_reason(q, selected)
@@ -1581,7 +1615,7 @@ func _tavern(selected: int = -1) -> void:
 		]
 		var info := _label(caption, 90, 449, 820, 17, GOLD)
 		info.name = "TavernStatus"
-		var hire := _btn("Нанять героя", 90, 502, 300, _tavern_hire.bind(q, selected), true)
+		var hire := _service_btn("Нанять героя", 90, 502, 300, _tavern_hire.bind(q, selected), true)
 		hire.name = "TavernConfirm"
 		hire.disabled = not reason.is_empty()
 	else:

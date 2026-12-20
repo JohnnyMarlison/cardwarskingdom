@@ -268,14 +268,18 @@ func run(scene) -> bool:
 		return fail("T05")
 	scene.hub._town(0)
 	await scene.get_tree().process_frame
-	# Чат батча: Рынок — отдельная постройка. Клик (980,345) сначала строит
-	# рынок (500з/3д/3р), повторный клик — обмен «Дерево» (100 зол → +1).
-	await gesture(scene, scene.panel.offset + Vector2(980, 345))
-	if not scene.hub.trip.market_built() or scene.hub.trip.state.gold != 9800:
-		return fail("T06")
-	await gesture(scene, scene.panel.offset + Vector2(980, 345))
-	if scene.hub.trip.state.wood != 1 or scene.hub.trip.state.gold != 9700:
-		return fail("T06")
+	# Рынок теперь отдельный экран: построить, купить и вернуться в город.
+	for name06 in ["TownMarket", "MarketBuild", "MarketBuy0"]:
+		var button06: Button = scene.hub.screen.get_node_or_null(name06)
+		if button06 == null or button06.disabled:
+			return fail("T06-" + name06)
+		await gesture(scene, scene.panel.offset + button06.get_global_rect().get_center())
+	if not scene.hub.trip.market_built() or scene.hub.trip.state.gold != 9700:
+		return fail("T06-market")
+	if scene.hub.trip.state.wood != 1:
+		return fail("T06-wood")
+	var back06 := find_button(scene, "‹ Назад")
+	await gesture(scene, scene.panel.offset + back06.get_global_rect().get_center())
 	await gesture(scene, scene.panel.offset + Vector2(1030, 267))
 	await snapshot(scene, "barracks")
 	# Чат батча: жилище открывает окно СВОЕГО существа — существо I уже в
@@ -792,8 +796,6 @@ func run(scene) -> bool:
 		return fail("town-construction-gh")
 	if not await RecruitCheck.new().run(scene, snapshot):
 		return fail("town-recruit-ij")
-	if not await ServiceCheck.new().run(scene, snapshot):
-		return fail("town-services-k")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
@@ -875,7 +877,7 @@ func run(scene) -> bool:
 			return fail("T35-back-missing")
 		await gesture(scene, off + back35.get_global_rect().get_center())
 		await scene.get_tree().process_frame
-		if find_label(scene, "Таверна • 2500 золота") == null:
+		if find_button(scene, "Таверна") == null:
 			return fail("T35-back")
 	# хуллы панорамы: хит-зоны замка и жилища (клик по проекции здания)
 	var view35: SubViewportContainer = null
@@ -919,33 +921,22 @@ func run(scene) -> bool:
 	var back35c := find_button(scene, "‹ Назад")
 	await gesture(scene, off + back35c.get_global_rect().get_center())
 	await scene.get_tree().process_frame
-	if find_label(scene, "Таверна • 2500 золота") == null:
+	if find_button(scene, "Таверна") == null:
 		return fail("T35-home-lot-back")
-	# рынок: построить → триггер сработал
-	var m35 := find_button(scene, "Построить • 500з 3д 3р")
-	if m35 != null and not m35.disabled:
-		var wood35: int = int(s35.get("wood", 0))
-		await gesture(scene, off + m35.get_global_rect().get_center())
+	# Службы открываются отдельно и возвращают в тот же город.
+	for service35 in ["Рынок", "Таверна"]:
+		var entry35 := find_button(scene, service35)
+		if entry35 == null:
+			return fail("T35-service-entry")
+		await gesture(scene, off + entry35.get_global_rect().get_center())
 		await scene.get_tree().process_frame
-		if not t35.market_built() or int(s35.get("wood", 0)) >= wood35:
-			print(
-				(
-					"DIAG T35 market built=%s wood %s→%s"
-					% [t35.market_built(), wood35, int(s35.get("wood", 0))]
-				)
-			)
-			return fail("T35-market")
-	# таверна: смена героя (первый нажатый доступный)
-	for h35 in 3:
-		var hb := find_button(scene, String(scene.hub.db.heroes[h35]))
-		if hb != null and not hb.disabled:
-			var before35: int = int(s35.get("hero", -1))
-			await gesture(scene, off + hb.get_global_rect().get_center())
-			await scene.get_tree().process_frame
-			if int(s35.get("hero", -1)) == before35:
-				print("DIAG T35 таверна hero=%s клик %s" % [before35, h35])
-				return fail("T35-tavern")
-			break
+		if find_label(scene, service35) == null:
+			return fail("T35-service-open")
+		var service_back := find_button(scene, "‹ Назад")
+		await gesture(scene, off + service_back.get_global_rect().get_center())
+		await scene.get_tree().process_frame
+		if find_button(scene, "Таверна") == null:
+			return fail("T35-service-back")
 	# «На карту» → экран мира «Четыре дороги»
 	var map35 := find_button(scene, "На карту")
 	if map35 == null:
