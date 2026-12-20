@@ -164,8 +164,14 @@ func drag(scene, frm: Vector2, to: Vector2) -> void:
 	press.pressed = true
 	press.position = frm
 	press.global_position = frm
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-press-push-begin")
 	viewport.push_input(press, true)
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-press-push-end")
 	await scene.get_tree().process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-press-frame-end")
 	var prev33: Vector2 = frm
 	for i in 5:
 		var motion := InputEventMouseMotion.new()
@@ -174,15 +180,27 @@ func drag(scene, frm: Vector2, to: Vector2) -> void:
 		motion.relative = motion.position - prev33
 		prev33 = motion.position
 		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		if "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE T33 drag-motion-%d-push-begin" % i)
 		viewport.push_input(motion, true)
+		if "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE T33 drag-motion-%d-push-end" % i)
 		await scene.get_tree().process_frame
+		if "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE T33 drag-motion-%d-frame-end" % i)
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
 	release.position = to
 	release.global_position = to
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-release-push-begin")
 	viewport.push_input(release, true)
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-release-push-end")
 	await scene.get_tree().process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 drag-release-frame-end")
 	await scene.get_tree().process_frame
 
 

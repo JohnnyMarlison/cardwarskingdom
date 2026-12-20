@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `f4b53bc`, lint, headless checks, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed. JCK duel/native campaign again failed the campaign balance walkthrough at `Stage locked 4 hero 1`; the earlier `foes[0]` crash is absent from surfaced diagnostics, but the duel did not pass the balance gate. CP3 remains partial. Mouse walkthrough passed; Mesa errors continued after T32 and were tagged `T33 town-frame-end`. Slot geometry and drag markers are now local and await CI.
+- On `e6a6045`, lint, headless checks, 320 encounters, Journey strategic checks, and cross-process scratch-only save/load passed. JCK duel/native campaign again failed the campaign balance walkthrough at `Stage locked 4 hero 1`; the earlier `foes[0]` crash is absent from surfaced diagnostics, but the duel did not pass the balance gate. CP3 remains partial. Mouse walkthrough passed; Mesa errors advanced to `T33 drag-begin` after town rebuild and slot geometry. Press/motion/release stage markers are now local and await CI.
 
 ## Acceptance evidence still required
 
