@@ -21,7 +21,11 @@ jobs:
           trap 'tail -60 "$RUNNER_TEMP/town.log" | while read -r line; do echo "::error title=Town::$line"; done' ERR
           status=0
           timeout 120 "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --headless --resolution 1680x720 --path godot -- --check-input > "$RUNNER_TEMP/town.log" 2>&1 || status=$?
-          if [ "$status" -ne 0 ]; then echo "::error title=Headless exit::status=$status"; exit "$status"; fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=Headless exit::status=$status"
+            tail -80 "$RUNNER_TEMP/town.log" | while IFS= read -r line; do echo "::error title=Headless::$line"; done
+            exit "$status"
+          fi
           grep -q INPUT_OK "$RUNNER_TEMP/town.log"
           ! grep -q 'ERROR:' "$RUNNER_TEMP/town.log"
           timeout 300 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --audio-driver Dummy --path godot -- --check-input --capture --town-build-only > "$RUNNER_TEMP/town.log" 2>&1
