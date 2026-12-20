@@ -82,7 +82,7 @@ func run(scene, snapshot: Callable) -> bool:
 	# A visiting hero with a full army recruits to the local garrison.
 	s.pos = s.towns[q]
 	hub.castle = q
-	s.army = ["N01", "N02", "N03", "N04", "N05", "N06", "N07"]
+	s.army = ["S01", "S02", "S03", "S04", "S05", "N01", "N02"]
 	var fallback_key: String = trip.ARMY[0][2]
 	s.reserve[fallback_key] = 1
 	var full_army: Array = s.army.duplicate()
@@ -111,7 +111,7 @@ func run(scene, snapshot: Callable) -> bool:
 		print("RECRUIT_FAIL_85")
 		return false
 	s.gold = 1000
-	s.garrison[other] = ["N01", "N02", "N03", "N04", "N05", "N06", "N07"]
+	s.garrison[other] = ["S01", "S02", "S03", "S04", "S05", "N01", "N02"]
 	before = s.duplicate(true)
 	trip.hire(1, other)
 	if s != before:
