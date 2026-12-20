@@ -1,0 +1,38 @@
+name: Archer Dan card lab
+on:
+  push:
+    paths: [CARD-LAB-CAPTURE]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Import, test, and capture Godot
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          GODOT="$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64"
+          trap 'tail -100 "$RUNNER_TEMP/cards.log" | while IFS= read -r line; do echo "::error title=Cards::$line"; done' ERR
+          timeout 180 "$GODOT" --headless --editor --path godot --import > "$RUNNER_TEMP/cards.log" 2>&1
+          ! grep -q 'SCRIPT ERROR\|Parse Error' "$RUNNER_TEMP/cards.log"
+          timeout 90 "$GODOT" --headless --path godot --script res://production/archer_dan/cards/lab_check.gd > "$RUNNER_TEMP/cards.log" 2>&1
+          grep -q CARD_LAB_OK "$RUNNER_TEMP/cards.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/cards.log"
+          timeout 120 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot res://production/archer_dan/cards/lab.tscn -- --card-capture > "$RUNNER_TEMP/cards.log" 2>&1
+          ! grep -q 'ERROR:\|SCRIPT ERROR' "$RUNNER_TEMP/cards.log"
+          for f in overview maize_arrow legion_of_pops ring_of_damage cornlands gang_up hover targeting result; do test -s "godot/production/archer_dan/cards/previews/$f.png"; done
+      - name: Save genuine Godot captures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f godot/production/archer_dan/cards/previews/*.png
+          git rm --cached -q CARD-LAB-CAPTURE
+          git commit -m "Capture Archer Dan card lab [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
