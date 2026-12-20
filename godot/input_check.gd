@@ -150,7 +150,13 @@ func run(scene) -> bool:
 		return fail("T02")
 	await scene.get_tree().process_frame
 	var map03 = scene.hub.screen.get_node("AdventureMap")
-	var inspect_pos: Vector2 = scene.panel.offset + map03.get_global_rect().get_center()
+	var hero_cell := Vector2(scene.hub.trip.cell(scene.hub.trip.state.pos)) + Vector2.ONE * 0.5
+	var inspect_pos: Vector2 = (
+		scene.panel.offset
+		+ map03.get_global_rect().position
+		+ map03.size * 0.5
+		+ (hero_cell - map03.focus) * map03.scale_px
+	)
 	var inspect_down := InputEventMouseButton.new()
 	inspect_down.button_index = MOUSE_BUTTON_RIGHT
 	inspect_down.pressed = true
