@@ -65,6 +65,18 @@ func run(scene, snapshot: Callable) -> bool:
 					trip.build(q, not econ)
 					if s != after:
 						return false
+	# A different owned city may build on the same day.
+	trip.state = seed_state.duplicate(true)
+	var other: int = (q + 1) % trip.state.towns.size()
+	trip.state.taken.append(trip.state.towns[other])
+	trip.state.levels[q] = 0
+	trip.state.levels[other] = 0
+	trip.build(q, false)
+	trip.build(other, false)
+	if trip.state.levels[q] != 1 or trip.state.levels[other] != 1:
+		return false
+	if trip.state.gold != 9600:
+		return false
 	# Inspect, cancel, stale confirmation and double confirmation on real UI callbacks.
 	trip.state = seed_state.duplicate(true)
 	trip.state.levels[q] = 0
@@ -112,6 +124,19 @@ func run(scene, snapshot: Callable) -> bool:
 	if trip.state != changed_quote:
 		return false
 	trip.state.levels[q] = 0
+	# A confirmation belongs to the original selected city.
+	trip.state.taken.append(trip.state.towns[other])
+	hub.castle = q
+	hub._building_dialog(q, false, 2)
+	await scene.get_tree().process_frame
+	dialog = hub.get_node_or_null("BuildingConfirmationDialog")
+	hub.castle = other
+	var changed_city: Dictionary = trip.state.duplicate(true)
+	dialog.confirmed.emit()
+	await scene.get_tree().process_frame
+	if trip.state != changed_city:
+		return false
+	hub.castle = q
 	hub._building_dialog(q, false, 2)
 	await scene.get_tree().process_frame
 	dialog = hub.get_node_or_null("BuildingConfirmationDialog")

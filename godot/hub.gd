@@ -1729,7 +1729,8 @@ func _building_description(q: int, economy: bool, index: int) -> String:
 	if economy:
 		return "Базовый доход ступени: %d золота/день; навыки отдельно." % [250, 400, 650][index]
 	var key: String = trip.ARMY[trip.faction(q)][index]
-	return "Открывает жилище: %s. При строительстве запас +1." % db.cards[key].name
+	var unit_name: String = Rules.Book.NAMES.get(key, db.cards[key].name)
+	return "Открывает жилище: %s. При строительстве запас +1." % unit_name
 
 
 func _council() -> void:
@@ -1828,7 +1829,8 @@ func _building_dialog(q: int, economy: bool, index: int) -> void:
 	effect.text = _building_description(q, economy, index)
 	if not economy:
 		var key: String = trip.ARMY[trip.faction(q)][index]
-		effect.text = "Открывает жилище: %s.\nЗапас при постройке: +1." % db.cards[key].name
+		var unit_name: String = Rules.Book.NAMES.get(key, db.cards[key].name)
+		effect.text = "Открывает жилище: %s.\nЗапас при постройке: +1." % unit_name
 	else:
 		effect.text = (
 			"Базовый доход: %d золота/день.\nНавыки учитываются отдельно."

@@ -20,7 +20,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
           trap 'tail -60 "$RUNNER_TEMP/town.log" | while read -r line; do echo "::error title=Town::$line"; done' ERR
           status=0
-          timeout 120 "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --headless --resolution 1680x720 --path godot -- --check-input > "$RUNNER_TEMP/town.log" 2>&1 || status=$?
+          timeout 120 "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --headless --resolution 1680x720 --path godot -- --check-input --town-build-only > "$RUNNER_TEMP/town.log" 2>&1 || status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error title=Headless exit::status=$status"
             tail -80 "$RUNNER_TEMP/town.log" | while IFS= read -r line; do echo "::error title=Headless::$line"; done
