@@ -1,6 +1,6 @@
 # Alpha 0.1.0 — Checkpoint 4 audit: Phase M Save and Load
 
-**Status: INCOMPLETE — runtime evidence is blocked.** The save/load changes and an isolated process-boundary test harness are in place, but no Godot runtime executable is available in this workspace. Therefore this checkpoint is not passed, and the harness has not yet demonstrated a real process restart.
+**Status: INCOMPLETE — the scratch-only process harness has not yet executed successfully.** Local Godot is unavailable, but remote Godot 4.4.1 CI is working. On run `50686862780`, earlier Journey Alpha assertions failed before the workflow reached `Cross-process campaign save/load smoke test`; therefore this checkpoint is not passed and the harness has not demonstrated a real process restart.
 
 ## Changes in this checkpoint
 
@@ -15,7 +15,8 @@
 - `bash -n tools/check_journey_process_save.sh` — passed.
 - `git diff --check` — passed.
 - `PYTHONPATH=. .venv/bin/python -m pytest -q` — **138 passed**. These Python tests are not evidence for the Godot Journey runtime.
-- Godot headless checks and the new process runner — **not run**: no `godot`/`godot4` executable is installed or available in the workspace. Earlier attempt to obtain Godot 4.4.1 was blocked by TLS access to GitHub release assets.
+- Godot 4.4.1 process-boundary harness — **not reached** in `50686862780`: the preceding strategic Journey audit raised a script error, causing dependent steps (including the process runner) to skip. Thus there is still no evidence that separate writer/resume/verify/corrupt-file processes ran.
+- Local `godot`/`godot4` is still unavailable; remote Actions is the supported runtime verification path.
 
 ## Still required before passing Checkpoint 4
 

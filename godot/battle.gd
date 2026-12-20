@@ -103,7 +103,7 @@ func _init(
 			if not data.cards[key].hp and not key.begins_with("F"):
 				side.support.append(key)
 		while side.support.size() < AlphaRules.STARTING_HAND_SIZE:
-			var filler_index := side.support.size() % AlphaRules.STARTING_SUPPORT_FALLBACK.size()
+			var filler_index: int = side.support.size() % AlphaRules.STARTING_SUPPORT_FALLBACK.size()
 			side.support.append(AlphaRules.STARTING_SUPPORT_FALLBACK[filler_index])
 		sides.append(side)
 		side.hand = side.roster.duplicate()
@@ -144,7 +144,7 @@ func _support(side: Dictionary) -> void:
 			magic_value = maxi(magic_value, Book.magic(caster))
 		card_serial += 1
 		var instance_id := "support:%d" % card_serial
-		var index := side.hand.size()
+		var index: int = side.hand.size()
 		side.hand.append(card_id)
 		side.origins[index] = {
 			"key": "", "magic": magic_value, "uid": -1, "instance_id": instance_id,

@@ -252,7 +252,7 @@ func audit_strategic_features(raw: Dictionary) -> void:
 	trip.state.skills = []
 	trip.state.bot_ai = {}
 	trip.state.bot = -1
-	var home: int = Journey.BASE[0]
+	var home: int = 0 # build/district APIs address the town slot, not its map tile
 	trip.state.gold = 100000
 	trip.state.wood = 100
 	trip.state.ore = 100
@@ -312,7 +312,7 @@ func audit_strategic_features(raw: Dictionary) -> void:
 	var captured_income: int = trip.income(0) + trip.income(town_index)
 	trip.rest()
 	var captured_income_ok: bool = int(trip.state.gold) == captured_income_before + captured_income
-	trip.build(captured_town)
+	trip.build(town_index)
 	var player_city_builds: bool = int(trip.state.levels[town_index]) == 2
 	var bot_claim := {"faction": 1, "towns": [], "taken": [], "levels": {}, "districts": {}, "built": {}}
 	trip._bot_capture_site(bot_claim, captured_town)

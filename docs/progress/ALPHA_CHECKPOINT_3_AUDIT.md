@@ -1,6 +1,6 @@
 # Alpha 0.1.0 — Checkpoint 3: strategic mode completion audit
 
-**Status: instrumentation and fixes implemented; runtime acceptance is pending.** This is not a pass report. No Godot executable was available in the workspace, so the new GDScript tests have not been run and there are no measured map-seed or 320-battle outcomes to report.
+**Status: PARTIAL — CI proves the 100-seed map audit and 320-game matrix; remaining campaign checks fail.** This is not a pass report. Godot 4.4.1 runtime evidence exists from run `50686862780` on `908a4d3`; the independent local Godot executable is still unavailable.
 
 ## Findings and changes
 
@@ -28,11 +28,12 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 
 ## Verification actually performed
 
-- `.venv/bin/gdlint godot/journey.gd godot/journey_alpha_check.gd godot/faction_matrix_check.gd` — **passed**.
+- `.venv/bin/gdlint godot/journey.gd godot/journey_alpha_check.gd godot/faction_matrix_check.gd` — **passed** on the workspace sources; lint is not Godot runtime proof.
 - `git diff --check` — **passed**.
-- `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime or certify the Alpha map/combat tests.
-- Godot 4.4.1 download was attempted from the repository's CI release URL but failed during TLS connection to GitHub's release-asset host. No Godot runtime, map generation run, route measurement, strategic AI turn simulation, or 320-case combat matrix was executed locally.
+- `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
+- Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
+- The same run reached the strategic audit, where `journey_alpha_check.gd:270` raised `Invalid access ... 'districts'` on the local city-tier check. The workflow failed and later process-save checks were skipped. It printed `JOURNEY_ALPHA_OK` despite this engine error, so that marker alone is not acceptable evidence. The test was using the map tile ID where the API expects town slot index; a local correction now uses town slot `0` and town index for the captured town. This correction awaits CI.
 
 ## Acceptance evidence still required
 
-Run the JCK workflow on this exact code and inspect/download `alpha-checkpoint-3-evidence`. Required successful markers are `CHECKPOINT3_MAP_SEEDS generated=100 ... failures=0`, `JOURNEY_ALPHA_OK`, and `FACTION_MATRIX_OK games=320 ... errors=0 hangs=0`. Review any `FACTION_CASE_ERROR`, `FACTION_CASE_HANG`, failed seed, round-limit count, and per-pair outcome before calling the checkpoint passed. A successful headless run still does not replace a visual/full-campaign smoke test.
+Rerun the corrected JCK workflow and require both `CHECKPOINT3_MAP_SEEDS generated=100 ... failures=0` and a `JOURNEY_ALPHA_OK` **without any `SCRIPT ERROR`/`ERROR:` output**, then complete the subsequent save-process and remaining JCK steps. Review per-pair matrix outcomes and a successful headless run still does not replace a visual/full-campaign smoke test.
