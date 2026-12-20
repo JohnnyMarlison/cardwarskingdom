@@ -98,24 +98,9 @@ func gesture(
 					"%s:%s:%s" % [frame.get("source", "?"), frame.get("function", "?"), frame.get("line", -1)]
 				)
 			print("VISUAL_GESTURE_CALL_STACK " + JSON.stringify(frame_names))
+			print("VISUAL_DIAG_STAGE control-enumeration-begin")
 			var controls: Array = scene.get_tree().root.find_children("*", "Control", true, false)
-			for control in controls:
-				if (
-					not is_instance_valid(control)
-					or control.is_queued_for_deletion()
-					or not control.is_inside_tree()
-					or not control.is_visible_in_tree()
-				):
-					continue
-				print(
-					"VISUAL_SCAN_BEGIN path=%s in_tree=%s queued=%s"
-					% [control.get_path(), control.is_inside_tree(), control.is_queued_for_deletion()]
-				)
-				var local_rect := Rect2(control.position, control.size)
-				print(
-					"VISUAL_SCAN_LOCAL_RECT path=%s class=%s rect=%s visible=%s"
-					% [control.get_path(), control.get_class(), local_rect, control.is_visible_in_tree()]
-				)
+			print("VISUAL_DIAG_STAGE control-enumeration-end count=%d" % controls.size())
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button
@@ -127,8 +112,14 @@ func gesture(
 		ev.pressed = pressed
 		ev.position = pos if pressed or target == Vector2.ZERO else target
 		ev.global_position = ev.position
+		if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE input-push-begin pressed=%s" % pressed)
 		viewport.push_input(ev, true)
+		if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE input-push-end pressed=%s" % pressed)
 		await scene.get_tree().process_frame
+		if gesture_serial == 51 and "--capture" in OS.get_cmdline_user_args():
+			print("VISUAL_DIAG_STAGE input-frame-end pressed=%s" % pressed)
 	await scene.get_tree().process_frame
 	if "--capture" in OS.get_cmdline_user_args():
 		print("VISUAL_GESTURE_END id=%d" % gesture_serial)

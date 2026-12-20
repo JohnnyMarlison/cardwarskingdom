@@ -322,6 +322,7 @@ func elimination(db: Dictionary) -> bool:
 	poison._spawn(1, "C01", 0)
 	poison.sides[0].row[0].hp = 1
 	poison.sides[0].row[0].poison = 1
+	poison.sides[0].hand.clear()
 	poison._begin()
 	return poison.winner == 1
 

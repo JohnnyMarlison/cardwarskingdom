@@ -171,6 +171,7 @@ jobs:
             awk '
               /^VISUAL_GESTURE_BEGIN id=51/ { active=1; print; next }
               active && /^VISUAL_GESTURE_CALL_STACK/ { print; next }
+              active && /^VISUAL_DIAG_STAGE/ { print; next }
               active && /^ERROR:/ { print; errors++; if (errors >= 10) exit; next }
               active && /^VISUAL_SCAN_BEGIN/ { print; scans++; if (scans >= 8) exit }
             ' visual.log | while IFS= read -r line; do
@@ -179,7 +180,7 @@ jobs:
             {
               echo '## Mesa visual-smoke failure context'
               echo '```text'
-              grep -E '^VISUAL_GESTURE_BEGIN id=51|^VISUAL_GESTURE_STACK|^VISUAL_SCAN_|^VISUAL_HIT_CONTROL|^VISUAL_ASSERT|^ALPHA_ASSERT_FAIL|^DIAG T|^SCRIPT ERROR|^ERROR:' visual.log | tail -120 || true
+              grep -E '^VISUAL_GESTURE_BEGIN id=51|^VISUAL_GESTURE_CALL_STACK|^VISUAL_DIAG_STAGE|^VISUAL_SCAN_|^VISUAL_ASSERT|^ALPHA_ASSERT_FAIL|^DIAG T|^SCRIPT ERROR|^ERROR:' visual.log | tail -120 || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             tail -100 visual.log
