@@ -110,9 +110,32 @@ func run(scene) -> bool:
 	scene.refresh()
 	await scene.get_tree().create_timer(0.5).timeout
 	await capture(scene, "deployment")
+	# Finish the AI turn and attack through the same selection path as the player.
+	for i in 100:
+		if g.active == 0 or g.winner != -1:
+			break
+		g.bot()
+	if g.winner != -1 or g.active != 0 or g.units(0).is_empty() or g.units(1).is_empty():
+		return fail("player attack setup")
+	scene.refresh()
+	var attacker: Dictionary = g.units(0)[0]
+	var targets: Array = g._valid_targets(attacker)
+	if targets.is_empty():
+		return fail("player attack target")
+	var energy_before: int = g.sides[0].energy
+	var cards_before: int = g.sides[0].hand.size()
+	scene.choose(Vector2i(int(attacker.lane), 0), Vector2.ZERO)
+	if scene.selection != "attack":
+		return fail("select attacker")
+	scene.choose(Vector2i(int(targets[0].lane), 1), Vector2.ZERO)
+	if g.last_action != "attack" or int(g.sides[0].energy) >= energy_before:
+		return fail("player attack")
+	if g.sides[0].hand.size() <= cards_before:
+		return fail("attack draw")
+	await capture(scene, "attack")
 	# Use the actual rules AI for both sides; do not assign winner or synthesize losses.
 	var steps := 0
-	var saw_attack := false
+	var saw_attack := true
 	while g.winner == -1 and steps < 10000:
 		g.bot()
 		steps += 1
