@@ -435,6 +435,7 @@ func run(scene) -> bool:
 	)
 	if not ok_final:
 		return fail("T28-final")
+	print("TOWN_QA_STAGE_29")
 	# T29 (шаг маршрут): встреча на карте бьётся на общем ядре jck_rules —
 	# encounter(), лимит раундов, призыв, победа → trip.resolve().
 	# (имена m_*: trip/gate уже объявлены выше в этой же функции — T03/T04)
@@ -490,6 +491,7 @@ func run(scene) -> bool:
 			)
 		)
 		return fail("T29-resolve")
+	print("TOWN_QA_STAGE_30")
 	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
 	# «В бой!»; бой стартует только по кнопке.
 	var g2: int = m_trip.GATE[1]
@@ -540,6 +542,7 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if m_trip.pending != -1:
 		return fail("T30-resolve")
+	print("TOWN_QA_STAGE_31")
 	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
 	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
 	# библиотека по уровню; статы и опыт живут в матче.
@@ -600,6 +603,7 @@ func run(scene) -> bool:
 	t31.arrive(oid31)
 	if int(s31.get("atk", 0)) != atk_l + 4:
 		return fail("T31-camp")
+	print("TOWN_QA_STAGE_32")
 	# T32 (H12, кодекс-H12): встреча героев — обмен войсками и артефактами
 	# через экран; очки движения не передаются.
 	var t32 = scene.hub.trip
@@ -654,6 +658,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + done_btn.get_global_rect().get_center())
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
+	print("TOWN_QA_STAGE_33")
 	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
 	# гарнизон ↔ отряд как у игрока — настоящий drag мышью и обратно клик
 	# по слоту; боец обязан переехать в обе стороны.
@@ -762,6 +767,7 @@ func run(scene) -> bool:
 		return fail("T33-click")
 	if not await preload("res://town_panel_check.gd").new().run(scene, snapshot):
 		return fail("town-panel-ef")
+	print("TOWN_QA_STAGE_34")
 	# T34 (чат 19.12, «иконки и модели существ»): юнит-иконки всех
 	# недостающих существ, регрессия геометрии LOD1 (квады → 2 треуг.)
 	# и обход всех пяти страниц бестиария с осмотром существа.
@@ -810,6 +816,7 @@ func run(scene) -> bool:
 			await scene.get_tree().process_frame
 			if find_button(scene, pname) == null:
 				return fail("T34-back")
+	print("TOWN_QA_STAGE_35")
 	# T35 (чат 19.12): город — кнопки правой колонки, хуллы панорамы,
 	# рынок и таверна: каждый триггер должен сработать и вернуть назад.
 	var t35 = scene.hub.trip
@@ -922,6 +929,7 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T35-map-world")
+	print("TOWN_QA_STAGE_36")
 	# T36 (чат 19.12): главное меню — ИИ обходит безопасные пункты; Тренировка,
 	# Новая игра и Выход проверяются визуальным смоуком (разрушительные).
 	scene.hub.home()
