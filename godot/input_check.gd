@@ -173,6 +173,9 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if not map03.inspect.visible or not map03.inspect.text.contains("Замок"):
 		return fail("T03-inspect")
+	if not map03.tooltip_text.is_empty():
+		return fail("duplicate-map-tooltip")
+	await snapshot(scene, "inspect")
 	var inspect_up := InputEventMouseButton.new()
 	inspect_up.button_index = MOUSE_BUTTON_RIGHT
 	inspect_up.position = inspect_pos
@@ -192,6 +195,31 @@ func run(scene) -> bool:
 		return fail("T03-minimap")
 	map03.center_on(hero_pos03)
 	await snapshot(scene, "atlas")
+	# Zoom keeps the world coordinate under the pointer when not clamped at a world edge.
+	map03.focus = Vector2.ONE * 27.5
+	map03.pan(Vector2.ZERO)
+	var zoom_point: Vector2 = map03.size * Vector2(0.65, 0.45)
+	var world_before: Vector2 = map03.focus + (zoom_point - map03.size * 0.5) / map03.scale_px
+	var zoom := InputEventMouseButton.new()
+	zoom.position = zoom_point
+	zoom.button_index = MOUSE_BUTTON_WHEEL_UP
+	zoom.pressed = true
+	map03._gui_input(zoom)
+	var world_after: Vector2 = map03.focus + (zoom_point - map03.size * 0.5) / map03.scale_px
+	if world_before.distance_to(world_after) > 0.001:
+		return fail("camera-zoom-anchor")
+	map03.hovered = hero_pos03
+	map03._mouse_left()
+	if map03.hovered != -1 or not map03.path.is_empty():
+		return fail("map-exit-hover")
+	map03.center_on(hero_pos03)
+	hud03._menu()
+	await scene.get_tree().process_frame
+	if not hud03.menu.visible or map03.inspect.visible:
+		return fail("menu-inspect")
+	await snapshot(scene, "adventure_menu")
+	hud03.menu.hide()
+	await scene.get_tree().process_frame
 	var trip = scene.hub.trip
 	var gate: int = trip.GATE[0]
 	trip.reveal(gate)

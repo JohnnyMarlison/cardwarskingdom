@@ -24,6 +24,10 @@ func build(owner_hub, map) -> void:
 	get_viewport().size_changed.connect(_on_resize)
 	var side_frame := PanelContainer.new()
 	side_frame.name = "AdventureSidebar"
+	var side_style := SkinTheme.box("101f35", "b38a4a", 2)
+	side_style.shadow_color = Color("080d18aa")
+	side_style.shadow_size = 4
+	side_frame.add_theme_stylebox_override("panel", side_style)
 	side_frame.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	side_frame.offset_left = -236
 	side_frame.offset_bottom = -54
@@ -55,7 +59,7 @@ func build(owner_hub, map) -> void:
 
 
 func _management() -> void:
-	var heading := _label("ГЕРОИ    •    КОМАНДЫ    •    ГОРОДА", 12, "e5bd68")
+	var heading := _label("ГЕРОИ    •    КОМАНДЫ    •    ГОРОДА", 12, "efd18d")
 	sidebar.add_child(heading)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 4)
@@ -74,7 +78,9 @@ func _management() -> void:
 		portrait.icon = Art.find("H%d" % id)
 		portrait.expand_icon = true
 		if id == s.hero:
-			portrait.add_theme_stylebox_override("normal", SkinTheme.box("294565", "e5bd68", 2))
+			portrait.add_theme_stylebox_override("normal", SkinTheme.box("294565", "f5cf78", 2))
+		elif moves <= 0:
+			portrait.modulate = Color("a0a9b5")
 		portrait.pressed.connect(_select_hero.bind(id))
 		heroes.add_child(portrait)
 	var commands := GridContainer.new()
@@ -128,6 +134,8 @@ func _hero_card() -> void:
 	content.add_child(labels)
 	var name_label := _label(String(hub.db.heroes[s.hero]), 16, "e5bd68")
 	name_label.clip_text = true
+	name_label.tooltip_text = String(hub.db.heroes[s.hero])
+	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	labels.add_child(name_label)
 	labels.add_child(_label("Ур. %d • ход %d" % [hub.trip.hero_level(), s.moves], 13, "f4ead5"))
 	var attrs := _label("Атака %d  •  Защита %d" % [s.get("atk", 0), s.get("def", 0)], 12, "b6c4d5")
@@ -160,6 +168,7 @@ func _army() -> void:
 func _bottom_bar() -> void:
 	var foot := PanelContainer.new()
 	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.add_theme_stylebox_override("panel", SkinTheme.box("101f35", "b38a4a", 2))
 	foot.offset_top = -54
 	add_child(foot)
 	var lines := VBoxContainer.new()
@@ -292,7 +301,7 @@ func _dismiss_from_menu() -> void:
 
 func _add_command(parent: Node, text: String, hint: String, action: Callable) -> void:
 	var button := _button(text, hint)
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 12)
 	button.custom_minimum_size = Vector2(58, 28)
 	button.pressed.connect(action)
 	parent.add_child(button)

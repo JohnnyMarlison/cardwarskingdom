@@ -42,11 +42,13 @@ func center_on(id: int) -> void:
 	inspect.add_theme_font_size_override("font_size", 19)
 	inspect.add_theme_color_override("font_color", GOLD)
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("30202af7")
-	frame.border_color = GOLD
+	frame.bg_color = Color("101d30fa")
+	frame.border_color = Color("d8ad62")
 	frame.set_border_width_all(2)
-	frame.set_corner_radius_all(9)
-	frame.set_content_margin_all(16)
+	frame.set_corner_radius_all(2)
+	frame.set_content_margin_all(10)
+	frame.shadow_color = Color("00000099")
+	frame.shadow_size = 4
 	inspect.add_theme_stylebox_override("normal", frame)
 	focus = Vector2(trip.cell(id)) + Vector2.ONE * .5
 	pan(Vector2.ZERO)
@@ -60,12 +62,21 @@ func _resize_world() -> void:
 
 func _mouse_left() -> void:
 	inspect.hide()
+	hovered = -1
+	path.clear()
+	queue_redraw()
 	tooltip_text = ""
 	hover_info.emit("")
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		inspect.hide()
+		panning = false
+
+
 func pan(delta: Vector2) -> void:
-	var span := size / (scale_px * 2)
+	var span := (size / (scale_px * 2)).min(Vector2.ONE * Trip.W * .5)
 	focus = (focus + delta).clamp(span, Vector2.ONE * Trip.W - span)
 	world.frame(focus, scale_px)
 	changed.emit()
@@ -123,9 +134,11 @@ func _gui_input(event: InputEvent) -> void:
 				elif id in s.seen and id != s.pos:
 					_request(id)
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				var world_at_pointer := focus + (m - size * .5) / scale_px
 				scale_px = clampf(
 					scale_px + (6 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -6), 30, 72
 				)
+				focus = world_at_pointer - (m - size * .5) / scale_px
 				pan(Vector2.ZERO)
 
 
