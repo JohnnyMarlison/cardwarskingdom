@@ -95,9 +95,19 @@ func gesture(
 			print("VISUAL_GESTURE_STACK " + JSON.stringify(stack))
 			var controls: Array = scene.get_tree().root.find_children("*", "Control", true, false)
 			for control in controls:
-				if not control.is_inside_tree() or not control.is_visible_in_tree():
+				if (
+					not is_instance_valid(control)
+					or control.is_queued_for_deletion()
+					or not control.is_inside_tree()
+					or not control.is_visible_in_tree()
+				):
 					continue
+				print(
+					"VISUAL_SCAN_BEGIN path=%s in_tree=%s queued=%s"
+					% [control.get_path(), control.is_inside_tree(), control.is_queued_for_deletion()]
+				)
 				var rect: Rect2 = control.get_global_rect()
+				print("VISUAL_SCAN_RECT path=%s rect=%s" % [control.get_path(), rect])
 				if rect.has_point(pos) or rect.has_point(pos - scene.panel.offset):
 					print(
 						"VISUAL_HIT_CONTROL path=%s class=%s rect=%s visible=%s"
