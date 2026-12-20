@@ -28,11 +28,11 @@ jobs:
           timeout 300 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot -- --alpha-route --capture > "$RUNNER_TEMP/alpha.log" 2>&1
           grep -q ALPHA_ROUTE_OK "$RUNNER_TEMP/alpha.log"
           ! grep -q 'SCRIPT ERROR\|ERROR:' "$RUNNER_TEMP/alpha.log"
-          for f in menu setup map town recruit encounter battle deployment return; do test -s "godot/alpha_$f.png"; done
+          for f in menu setup map town recruit encounter battle deployment result return; do test -s "godot/alpha_$f.png"; done
       - name: Save genuine captures
         run: |
           mkdir -p docs/progress/alpha-0.1.0
-          for f in menu setup map town recruit encounter battle deployment return; do cp "godot/alpha_$f.png" "docs/progress/alpha-0.1.0/$f.png"; done
+          for f in menu setup map town recruit encounter battle deployment result return; do cp "godot/alpha_$f.png" "docs/progress/alpha-0.1.0/$f.png"; done
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/progress/alpha-0.1.0/*.png

@@ -121,6 +121,12 @@ func run(scene) -> bool:
 		return fail("session continuity")
 	if outcome != 0 and trip.state.pos != trip.BASE[trip.state.home]:
 		return fail("retreat position")
+	var continue_button: Button = scene.hub.screen.get_node_or_null("BattleResultContinue")
+	if continue_button == null:
+		return fail("missing result screen")
+	await capture(scene, "result")
+	continue_button.pressed.emit()
+	await scene.get_tree().process_frame
 	print("ALPHA_ROUTE winner=%d actions=%d from=%d encounter=%d casualties=%s" % [outcome, steps, pos_before, encounter_id, casualties])
 	await capture(scene, "return")
 	return true

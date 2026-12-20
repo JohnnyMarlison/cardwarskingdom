@@ -681,16 +681,9 @@ func refresh() -> void:
 				if echo_gain > 0:
 					model.p.echo += echo_gain
 					model.save()
-			# P02/H38 + п.27: после победы с уровнем — экран стата/навыка.
-			if won and (
-				int(hub.trip.state.get("pending_stats", 0)) > 0
-				or int(hub.trip.state.get("pending_levels", 0)) > 0
-			):
-				hub._level_screen()
-			else:
-				hub._world()
-			if won:
-				hub.message.text = "Победа! Опыт героя +50."
+			hub._journey_battle_results(
+				won, game.sides[0].discard.duplicate(), game.sides[1].discard.duplicate()
+			)
 			return
 		var old_xp := int(model.p.xp)
 		var first: bool = game.chapter == model.p.stage
@@ -882,7 +875,10 @@ func _input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and dragging:
 		dragging = false
 		var target := cell(event.position)
-		if selection == "play" and slots.has(source) and origin.distance_to(event.position) < 12:
+		if (
+			selection == "play" and slots.has(source)
+			and origin.distance_to(event.position) < 12 and route_request.is_empty()
+		):
 			var key: String = game.sides[0].hand[source]
 			hub.preview(key, _hand_info(key, source))
 			selection = ""
@@ -929,7 +925,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			leave()
 		return
 	if event.keycode == KEY_ESCAPE:
-		leave()
+		if not selection.is_empty():
+			selection = ""
+			source = -1
+			dragging = false
+			hint.text = "Выбор отменён"
+		else:
+			leave()
 	if event.keycode == KEY_R:
 		restart()
 

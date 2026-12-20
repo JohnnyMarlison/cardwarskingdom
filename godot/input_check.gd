@@ -520,6 +520,11 @@ func run(scene) -> bool:
 			)
 		)
 		return fail("T29-resolve")
+	var result_button: Button = scene.hub.screen.get_node_or_null("BattleResultContinue")
+	if result_button == null:
+		return fail("T29-result-screen")
+	result_button.pressed.emit()
+	await scene.get_tree().process_frame
 	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
 	# «В бой!»; бой стартует только по кнопке.
 	var g2: int = m_trip.GATE[1]
@@ -570,6 +575,11 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if m_trip.pending != -1:
 		return fail("T30-resolve")
+	var result_button_2: Button = scene.hub.screen.get_node_or_null("BattleResultContinue")
+	if result_button_2 == null:
+		return fail("T30-result-screen")
+	result_button_2.pressed.emit()
+	await scene.get_tree().process_frame
 	# T31 (шаг стратегия, §14.22 + P01, чат 18.12): объекты карты —
 	# башня/лагерь авто, арена и академия — плашки с выбором на мире,
 	# библиотека по уровню; статы и опыт живут в матче.

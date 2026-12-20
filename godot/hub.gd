@@ -1049,6 +1049,38 @@ func _expedition() -> void:
 	_choose_realm()
 
 
+func _journey_battle_results(won: bool, player_lost: Array, enemy_lost: Array) -> void:
+	reset("Победа!" if won else "Поражение")
+	_box(120, 112, 1040, 436, Color("192b40"))
+	_label("БИТВА ЗАВЕРШЕНА", 160, 140, 900, 24, GOLD)
+	_label("Ваши потери: " + _battle_casualties(player_lost), 160, 210, 950, 20)
+	_label("Потери противника: " + _battle_casualties(enemy_lost), 160, 258, 950, 20)
+	_label("Опыт героя: +50" if won else "Герой отступил в стартовый город.",
+		160, 310, 950, 20, MINT)
+	_label("Последствия уже применены к карте.", 160, 358, 950, 18, MINT)
+	var next := _btn("Продолжить", 430, 460, 420, _after_journey_battle.bind(won), true)
+	next.name = "BattleResultContinue"
+
+
+func _battle_casualties(ids: Array) -> String:
+	if ids.is_empty():
+		return "нет"
+	var names: PackedStringArray = []
+	for id in ids:
+		names.append(str(db.cards.get(id, {}).get("name", id)))
+	return ", ".join(names)
+
+
+func _after_journey_battle(won: bool) -> void:
+	if won and (
+		int(trip.state.get("pending_stats", 0)) > 0
+		or int(trip.state.get("pending_levels", 0)) > 0
+	):
+		_level_screen()
+	else:
+		_world()
+
+
 func _resume() -> void:
 	if trip.pending >= 0:
 		_world()  # плашка «В бой!/Отменить» (§9 — можем отменить)
