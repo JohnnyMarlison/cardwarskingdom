@@ -61,8 +61,15 @@ head=[path('M273 207 Q279 126 365 120 Q452 123 461 212 L454 294 Q443 347 365 353
 head.append('<g clip-path="url(#headclip)">')
 for row,y in enumerate(range(143,342,25)):
  for col,x in enumerate(range(273-(row%2)*13,470,26)):
-  head.append(f'<rect x="{x}" y="{y}" width="25" height="24" rx="9" fill="url(#kernel)" stroke="#ae6e24" stroke-width="2"/>')
-  head.append(f'<path d="M{x+5} {y+8} Q{x+8} {y+4} {x+15} {y+5}" fill="none" stroke="#fff4b0" stroke-width="2" stroke-linecap="round" opacity=".7"/>')
+  # Organic kernels vary subtly in width, height, and offset; the clipped outer
+  # rows follow the curved cob rather than forming a square checkerboard.
+  cx = x + 12 + 1.8 * sin(row * 1.6 + col * 2.3)
+  cy = y + 12 + 1.1 * sin(col * 1.7 + row)
+  edge = abs(cx - 365) / 110
+  rx = (11.5 + 1.1 * sin(col * 2 + row)) * (1 - .18 * min(edge, 1))
+  ry = 10.5 + 1.2 * sin(row * 2.4 + col * .8)
+  head.append(ellipse(round(cx, 2), round(cy, 2), round(rx, 2), round(ry, 2), 'url(#kernel)', '#ae6e24', 2))
+  head.append(f'<path d="M{cx-5:.1f} {cy-3:.1f} Q{cx-3:.1f} {cy-7:.1f} {cx+3:.1f} {cy-6:.1f}" fill="none" stroke="#fff4b0" stroke-width="2" stroke-linecap="round" opacity=".65"/>')
 head.append('</g>')
 head += [ellipse(337,240,13,19,'#30251f','#30251f',1),ellipse(404,240,13,19,'#30251f','#30251f',1),ellipse(333,234,4,6,'#fff7dc','#fff7dc',0),ellipse(400,234,4,6,'#fff7dc','#fff7dc',0),path('M347 277 Q367 295 389 276','none','#483023',5),path('M312 214 Q325 207 341 212 M398 212 Q413 208 423 215','none','#895321',3),ellipse(315,267,10,4,'#ed9653','#ed9653',0),ellipse(425,267,10,4,'#ed9653','#ed9653',0)]
 parts['head']=''.join(head)
@@ -78,8 +85,13 @@ parts['hat']=''.join([
 parts['arm_upper']=path('M296 349 Q313 340 331 347 L391 361 Q407 376 390 398 L332 410 Q306 412 290 392Z','url(#leaf)')+path('M303 369 Q339 365 380 375','none','#a9cf6c',3)
 parts['arm_fore']=path('M383 361 Q398 355 409 364 L481 367 Q498 382 483 405 L409 406 Q396 412 384 401Z','url(#leather)')+path('M404 368 Q415 386 403 403 M473 370 Q464 387 473 402','none','#edbf80',3)+path('M423 371 L417 400 M433 372 L427 400 M443 372 L437 401','none','#e9ba7b',2)+dots([(449+i*5,376) for i in range(5)])
 parts['hand']=ellipse(484,385,22,21,'url(#gold)')+path('M478 377 Q488 372 498 378 M477 385 Q489 381 498 385 M478 393 Q488 389 496 392','none','#a96e25',2)
-parts['bow']=''.join([path('M575 154 Q563 166 578 190 Q615 244 615 310 Q613 345 594 379 Q612 415 610 455 Q605 517 565 575 Q554 593 564 606 Q577 609 581 588 Q629 525 640 456 Q645 415 627 379 Q646 339 641 307 Q638 236 594 183 Q590 153 575 154Z','url(#leather)'),path('M579 165 Q578 179 589 190 Q626 251 628 310 Q627 345 609 379 Q625 417 622 455 Q616 525 569 592','none','#e4b26c',4),path('M596 360 Q610 353 628 360 L629 399 Q612 405 596 398Z','#6d462c'),path('M597 366 L627 370 M598 375 L628 379 M598 384 L628 388 M597 393 L628 397','none','#e4c087',2)])
+parts['bow']=''.join([path('M575 154 Q563 166 578 190 Q615 244 615 310 Q613 345 594 379 Q612 415 610 455 Q605 517 565 575 Q554 593 564 606 Q577 609 581 588 Q629 525 640 456 Q645 415 627 379 Q646 339 641 307 Q638 236 594 183 Q590 153 575 154Z','url(#leaf)'),path('M579 165 Q578 179 589 190 Q626 251 628 310 Q627 345 609 379 Q625 417 622 455 Q616 525 569 592','none','#b8d378',4),path('M596 360 Q610 353 628 360 L629 399 Q612 405 596 398Z','#6d462c'),path('M597 366 L627 370 M598 375 L628 379 M598 384 L628 388 M597 393 L628 397','none','#e4c087',2)])
 parts['arrow']=path('M484 383 L651 383 L651 389 L484 389Z','#bf9257','#543b25',2)+path('M648 378 L674 386 L648 394 L653 386Z','url(#steel)')+path('M490 385 Q476 366 460 371 L473 385 Q462 390 459 399 Q477 397 490 386Z','url(#leaf)')+path('M466 374 L485 385 L465 396','none','#d4e595',2)
+# Longer legs and a slightly narrower lifted cob improve the requested tall archer silhouette.
+for n in ('leg_back', 'leg_front'):
+ parts[n] = f'<g transform="translate(0 -149.8) scale(1 1.28)">{parts[n]}</g>'
+for n in ('head', 'hat'):
+ parts[n] = f'<g transform="translate(365 -22) scale(.88 1) translate(-365 0)">{parts[n]}</g>'
 ORDER=['quiver','leg_back','leg_front','bow_arm','body','head','hat','bow','arm_upper','arm_fore','arrow','hand']
 def doc(body, view='0 0 768 768'):
  return f'<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="{view}">{D}{body}</svg>'
@@ -99,12 +111,14 @@ def ik(tx,ty):
  return ang, atan2(ty-ey,tx-ex), ex,ey
 def pose(kind='idle',t=0):
  breath=sin(t*2*pi)*2 if kind=='idle' else 0
- draw=0; flight=0; bodyangle=0; leg=0; released=False
+ draw=0; flight=0; bodyangle=0; leg=0; released=False; headangle=0
+ if kind=='idle': headangle=sin(t*2*pi)*2
  if kind=='attack':
   if t<.55: draw=(t/.55)*110
   elif t<.67: draw=110
   else: flight=(t-.67)*750; released=True
   if t>=.67: draw=0
+  bodyangle=-2.2*(draw/110) if not released else -3*max(0, 1-(t-.67)/.2)
  if kind=='hurt': bodyangle=-8*sin(t*pi); breath=5*sin(t*pi)
  if kind=='walk': leg=13*sin(t*2*pi); breath=-3*abs(sin(t*2*pi))
  tx=480-draw; ty=385
@@ -115,6 +129,7 @@ def pose(kind='idle',t=0):
  for n in ORDER:
   if n=='leg_back': out+=f'<g transform="rotate({leg} 317 535)">{parts[n]}</g>'
   elif n=='leg_front': out+=f'<g transform="rotate({-leg} 420 535)">{parts[n]}</g>'
+  elif n in ('head', 'hat'): out+=f'<g transform="rotate({headangle} 365 330)">{parts[n]}</g>'
   elif n=='arm_upper': out+=f'<g transform="rotate({upper*180/pi} 300 380)">{parts[n]}</g>'
   elif n=='arm_fore': out+=f'<g transform="translate({ex-386} {ey-380}) rotate({fore*180/pi} 386 380)">{parts[n]}</g>'
   elif n=='hand': out+=f'<g transform="translate({tx-484} {ty-385})">{parts[n]}</g>'
@@ -131,9 +146,10 @@ save_png(doc(pose()),V/'dan_transparent.png')
 save_png(doc(pose(), '245 112 245 260'),V/'dan_head.png')
 save_png(doc(pose(), '440 140 245 480'),V/'dan_bow.png')
 # Transparent gameplay scale comparisons; preserve full frame, no invented card.
-for size in (64,128,256): save_png(doc(pose()),V/f'dan_{size}.png',size,size)
+for size in (32,48,64,96,128,192,256,512): save_png(doc(pose()),V/f'dan_{size}.png',size,size)
 # Portrait as a real alpha texture, not a generated concept crop.
 save_png(doc(pose(),'245 95 245 275'),V/'portrait.png',256,256)
+save_png(doc(pose(),'245 95 245 275'),V/'portrait_512.png',512,512)
 # Labeled review documents: real vector layers and pivots.
 font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 def getfont(n):
@@ -146,7 +162,9 @@ for kind in ('idle','hurt','attack','walk'):
   img=art(kind,i/24,384)
   bg=Image.new('RGBA',img.size,(35,30,27,255)); bg.alpha_composite(img)
   frames.append(bg.convert('RGB'))
- frames[0].save(V/(kind+'.gif'),save_all=True,append_images=frames[1:],duration=65,loop=0,optimize=True)
+ frames[0].save(V/(kind+'.gif'), save_all=True, append_images=frames[1:],
+                duration={'idle': 100, 'walk': 40, 'attack': 40, 'hurt': 20}[kind],
+                loop=0, optimize=True)
 canvas=Image.new('RGB',(4*300,3*240),'#25201d'); d=ImageDraw.Draw(canvas)
 for i,n in enumerate(ORDER):
  im=Image.open(P/(n+'.png')).convert('RGBA')
@@ -157,6 +175,13 @@ for i,n in enumerate(ORDER):
  canvas.paste(im,(x+(250-im.width)//2,y+(185-im.height)//2),im)
  d.text((x+5,y+192),n,font=getfont(16),fill='#f4d99a')
 canvas.save(V/'parts_map.png')
+scale_chart=Image.new('RGB',(840,340),'#25201d'); d=ImageDraw.Draw(scale_chart)
+for i, size in enumerate((64,128,256)):
+ image=Image.open(V/f'dan_{size}.png').convert('RGBA')
+ x=[30,150,360][i]; y=20+(256-size)
+ scale_chart.paste(image,(x,y),image)
+ d.text((x,y+size+12),f'{size} px',font=getfont(17),fill='#f4d99a')
+scale_chart.save(V/'size_comparison.png')
 shoot=Image.new('RGB',(4*300,330),'#25201d');d=ImageDraw.Draw(shoot)
 for i,t in enumerate((0,.3,.6,.8)):
  im=art('attack',t,280);shoot.paste(im,(i*300+10,0),im)

@@ -1,4 +1,5 @@
 extends Node2D
+signal projectile_released(position: Vector2, direction: Vector2)
 ## Cut-out 2D puppet. All coordinates are in the source SVG's 768-square space.
 ## This is an explicit node rig with two-bone IK, not a skinned Skeleton2D mesh.
 const PART_PATH := "res://production/archer_dan/parts/"
@@ -9,6 +10,7 @@ const PARTS := [
 const PIVOTS := {
 	"leg_back": Vector2(317, 535), "leg_front": Vector2(420, 535),
 	"arm_upper": Vector2(300, 380), "arm_fore": Vector2(386, 380),
+	"head": Vector2(365, 330), "hat": Vector2(365, 330),
 }
 var bones: Dictionary = {}
 var rig_root: Node2D
@@ -16,6 +18,7 @@ var string_line: Line2D
 var mode := "idle"
 var time := 0.0
 var running := true
+var release_sent := false
 
 
 func _ready() -> void:
@@ -48,6 +51,7 @@ func play_animation(name: String) -> void:
 		return
 	mode = name
 	time = 0.0
+	release_sent = false
 	running = true
 	set_pose(mode, 0.0)
 
@@ -56,7 +60,14 @@ func _process(delta: float) -> void:
 	if not running or rig_root == null:
 		return
 	time += delta
-	var duration := 1.56 if mode == "attack" else 1.0
+	var duration := 2.4 if mode == "idle" else 1.0
+	if mode == "attack":
+		duration = 0.96
+	elif mode == "hurt":
+		duration = 0.26
+	if mode == "attack" and not release_sent and time >= duration * 0.67:
+		release_sent = true
+		projectile_released.emit(to_global(Vector2(560, 385)), Vector2.RIGHT.rotated(global_rotation))
 	if mode in ["attack", "hurt"] and time >= duration:
 		play_animation("idle")
 		return
@@ -70,6 +81,7 @@ func set_pose(name: String, t: float) -> void:
 	var tilt := 0.0
 	var leg := 0.0
 	var released := false
+	var head_angle := sin(t * TAU) * 2.0 if name == "idle" else 0.0
 	if name == "attack":
 		if t < 0.55:
 			draw = t / 0.55 * 110.0
@@ -78,6 +90,10 @@ func set_pose(name: String, t: float) -> void:
 		else:
 			flight = (t - 0.67) * 750.0
 			released = true
+		if released:
+			tilt = -3.0 * maxf(0.0, 1.0 - (t - 0.67) / 0.2)
+		else:
+			tilt = -2.2 * draw / 110.0
 	elif name == "hurt":
 		tilt = -8.0 * sin(t * PI)
 		breath = 5.0 * sin(t * PI)
@@ -90,6 +106,8 @@ func set_pose(name: String, t: float) -> void:
 	rig_root.position = center - center.rotated(rig_root.rotation) + Vector2(0, breath)
 	bones.leg_back.rotation = deg_to_rad(leg)
 	bones.leg_front.rotation = deg_to_rad(-leg)
+	bones.head.rotation = deg_to_rad(head_angle)
+	bones.hat.rotation = deg_to_rad(head_angle)
 	var target := Vector2(480.0 - draw, 385)
 	var shoulder := Vector2(300, 380)
 	var offset := target - shoulder
