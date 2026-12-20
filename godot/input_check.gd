@@ -811,6 +811,8 @@ func run(scene) -> bool:
 	if int(s32.get("meet", -1)) != -1 or not scene.hub.visible:
 		return fail("T32-done")
 	gesture_context = "T33 garrison drag-and-drop"
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 test-entry")
 	# T33 (чат 19.12, «перетаскивание с гарнизона в отряд»): цепочка
 	# гарнизон ↔ отряд как у игрока — настоящий drag мышью и обратно клик
 	# по слоту; боец обязан переехать в обе стороны.
@@ -828,8 +830,14 @@ func run(scene) -> bool:
 		s33.army.erase("C01")
 	if "C01" not in gar33:
 		gar33.append("C01")
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 town-rebuild-begin home=%d" % home33)
 	scene.hub._town(home33)
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 town-rebuild-end")
 	await scene.get_tree().process_frame
+	if "--capture" in OS.get_cmdline_user_args():
+		print("VISUAL_DIAG_STAGE T33 town-frame-end")
 	var off: Vector2 = scene.panel.offset
 	# Слоты rank.gd — TextureButton (НЕ Button): ловим только по скрипту.
 	var g_slot: BaseButton = null
