@@ -470,13 +470,16 @@ func run(scene) -> bool:
 		return fail("T29-resolve")
 	# T30 (§9 «может отменить», чат 18.12): плашка на мире → «Отменить» /
 	# «В бой!»; бой стартует только по кнопке.
+	print("VISUAL_DIAG T30 enter")
 	var g2: int = m_trip.GATE[1]
 	if m_trip.state.guards.is_empty() or not m_trip.state.guards.has(g2):
 		print("DIAG T30 setup guards=%s" % [m_trip.state.guards.keys()])
 		return fail("T30-setup")
 	m_trip.pending = g2
 	scene.hub._world()
+	print("VISUAL_DIAG T30 world ready")
 	await scene.get_tree().process_frame
+	print("VISUAL_DIAG T30 frame ready")
 	var cancel_btn: Button = null
 	for node in scene.hub.screen.get_children():
 		if node is Button and String(node.text) == "Отменить":
@@ -485,7 +488,9 @@ func run(scene) -> bool:
 		return fail("T30-panel")
 	# hub — CanvasLayer с offset: get_global_rect() в координатах слоя,
 	# к вьюпорту добавляем panel.offset (== hub.offset), как все жесты теста.
+	print("VISUAL_DIAG T30 before cancel")
 	await gesture(scene, scene.panel.offset + cancel_btn.get_global_rect().get_center())
+	print("VISUAL_DIAG T30 after cancel")
 	if m_trip.pending != -1 or not scene.hub.visible:
 		print("DIAG T30 cancel pending=%s hub=%s" % [m_trip.pending, scene.hub.visible])
 		return fail("T30-cancel")
