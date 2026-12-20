@@ -1,5 +1,6 @@
 extends Control
 signal changed
+signal hover_info(text: String)
 signal open_city(q: int)
 signal travel(id: int)
 const Trip = preload("res://journey.gd")
@@ -27,6 +28,8 @@ func center_on(id: int) -> void:
 		return
 	add_child(world)
 	world.setup(trip, size, board)
+	resized.connect(_resize_world)
+	mouse_exited.connect(_mouse_left)
 	add_child(inspect)
 	inspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inspect.add_theme_font_override("font", preload("res://lettering.gd").face())
@@ -41,6 +44,18 @@ func center_on(id: int) -> void:
 	inspect.add_theme_stylebox_override("normal", frame)
 	focus = Vector2(trip.cell(id)) + Vector2.ONE * .5
 	pan(Vector2.ZERO)
+
+
+func _resize_world() -> void:
+	if world.is_inside_tree() and size.x > 0 and size.y > 0:
+		world.size = Vector2i(size)
+		pan(Vector2.ZERO)
+
+
+func _mouse_left() -> void:
+	inspect.hide()
+	tooltip_text = ""
+	hover_info.emit("")
 
 
 func pan(delta: Vector2) -> void:
@@ -60,30 +75,39 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		if panning or m.distance_to(anchor) > 5:
 			panning = true
+			inspect.hide()
 			pan(-event.relative / scale_px)
 		return
-	if event is InputEventMouseButton and event.pressed:
-		inspect.hide()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if not event.pressed:
+			inspect.hide()
+			panning = false
+			return
 		anchor = m
 		panning = false
+		var tile := Vector2i(((m - size * .5) / scale_px + focus).floor())
+		if tile.x < 0 or tile.y < 0 or tile.x >= Trip.W or tile.y >= Trip.W:
+			return
+		var id := tile.x + tile.y * Trip.W
+		if id in trip.state.seen:
+			inspect.text = report(id)
+			inspect.reset_size()
+			inspect.position = (m + Vector2(12, 12)).min(size - inspect.size).max(Vector2.ZERO)
+			inspect.show()
+		return
 	if not Rect2(Vector2.ZERO, size).has_point(m):
 		return
 	var tile := Vector2i(((m - size * .5) / scale_px + focus).floor())
+	if tile.x < 0 or tile.y < 0 or tile.x >= Trip.W or tile.y >= Trip.W:
+		return
 	var id := tile.x + tile.y * Trip.W
 	var s := trip.state
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		if not event.pressed and not panning and id in s.seen:
-			inspect.text = report(id)
-			inspect.reset_size()
-			inspect.position = (m + Vector2(12, 12)).min(size - inspect.size)
-			inspect.show()
-		return
 	if event is InputEventMouseMotion and hovered != id:
 		hovered = id
 		path = trip.route(s.pos, id) if id in s.seen else []
-		tooltip_text = "Не разведано" if id not in s.seen else ""
-		if id in s.seen and id in s.sites:
-			tooltip_text = report(id)
+		# Hover belongs to the status bar, never the default popup tooltip.
+		tooltip_text = ""
+		hover_info.emit(report(id).split("\n")[0] if id in s.seen else "Не разведано")
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -214,9 +238,7 @@ func _markers(start: Vector2) -> void:
 			draw_line(at + Vector2.UP * 5, at + Vector2.DOWN, Color.WHITE, 2, true)
 			draw_circle(at + Vector2.DOWN * 4, 1.25, Color.WHITE)
 			# M08: звёзды силы охраны (разведка) — над дозорным.
-			var stars_n: int = (
-				mini(s.guards[i].size(), 5) if i in s.guards else 4
-			)
+			var stars_n: int = mini(s.guards[i].size(), 5) if i in s.guards else 4
 			_star_row(at + Vector2(0, -14), stars_n)
 		if i in s.taken and s.sites[i] not in [3, 4, 5, 6]:
 			var at := p + Vector2(-.32, .31) * scale_px

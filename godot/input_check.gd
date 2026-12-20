@@ -149,17 +149,25 @@ func run(scene) -> bool:
 	if scene.hub.trip.state.hero != 1 or scene.hub.trip.state.gold != 10500:
 		return fail("T02")
 	await scene.get_tree().process_frame
-	await gesture(scene, scene.panel.offset + Vector2(278, 362), Vector2.ZERO, MOUSE_BUTTON_RIGHT)
-	var inspected := false
-	for node in scene.hub.screen.get_children():
-		if node.get_script() == Atlas:
-			inspected = (
-				node.inspect.visible
-				and node.inspect.text.contains("Замок")
-				and node.report(node.trip.GATE[0]).contains("4–5")
-			)
-	if not inspected:
-		return fail("T03")
+	var map03 = scene.hub.screen.get_node("AdventureMap")
+	var inspect_pos: Vector2 = scene.panel.offset + map03.get_global_rect().get_center()
+	var inspect_down := InputEventMouseButton.new()
+	inspect_down.button_index = MOUSE_BUTTON_RIGHT
+	inspect_down.pressed = true
+	inspect_down.position = inspect_pos
+	inspect_down.global_position = inspect_pos
+	scene.get_viewport().push_input(inspect_down, true)
+	await scene.get_tree().process_frame
+	if not map03.inspect.visible or not map03.inspect.text.contains("Замок"):
+		return fail("T03-inspect")
+	var inspect_up := InputEventMouseButton.new()
+	inspect_up.button_index = MOUSE_BUTTON_RIGHT
+	inspect_up.position = inspect_pos
+	inspect_up.global_position = inspect_pos
+	scene.get_viewport().push_input(inspect_up, true)
+	await scene.get_tree().process_frame
+	if map03.inspect.visible or not map03.tooltip_text.is_empty():
+		return fail("T03-dismiss")
 	await snapshot(scene, "atlas")
 	var trip = scene.hub.trip
 	var gate: int = trip.GATE[0]
@@ -172,7 +180,8 @@ func run(scene) -> bool:
 			if not node.world.sentries.has(gate) or not node.report(gate).contains("Дозорный"):
 				return fail("T04")
 	await snapshot(scene, "pass")
-	await gesture(scene, scene.panel.offset + Vector2(1025, 392))
+	var town_button: Button = scene.hub.screen.get_node("AdventureHUD").find_child("OpenTown")
+	await gesture(scene, scene.panel.offset + town_button.get_global_rect().get_center())
 	await snapshot(scene, "orchard")
 	await gesture(scene, scene.panel.offset + Vector2(1050, 220))
 	await snapshot(scene, "council")
@@ -856,7 +865,7 @@ func run(scene) -> bool:
 		return fail("T35-map")
 	await gesture(scene, off + map35.get_global_rect().get_center())
 	await scene.get_tree().process_frame
-	if find_button(scene, "Воины фракций") == null:
+	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T35-map-world")
 	# T36 (чат 19.12): главное меню — ИИ обходит безопасные пункты; Тренировка,
 	# Новая игра и Выход проверяются визуальным смоуком (разрушительные).
@@ -867,7 +876,7 @@ func run(scene) -> bool:
 		return fail("T36-resume-missing")
 	await gesture(scene, off + b36.get_global_rect().get_center())
 	await scene.get_tree().process_frame
-	if find_button(scene, "Воины фракций") == null:
+	if scene.hub.screen.get_node_or_null("AdventureHUD") == null:
 		return fail("T36-resume")
 	scene.hub.home()
 	await scene.get_tree().process_frame

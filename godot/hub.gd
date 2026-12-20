@@ -1254,113 +1254,39 @@ func _world() -> void:
 	if mt >= 0 and mt in trip.state.party:
 		_exchange()  # H12: встреча героев — сразу экран обмена
 		return
-	reset("Четыре дороги", home)
-	_btn("Воины фракций", 480, 25, 190, _catalog.bind(0 if trip.state.home != 3 else 5))
+	show()
+	village.visible = false
+	village.frame(false)
+	for child in screen.get_children():
+		child.hide()
+		child.queue_free()
 	var s := trip.state
 	var expedition := db.duplicate(true)
 	Rules.Book.install(expedition)
 	var map := preload("res://atlas.gd").new()
+	map.name = "AdventureMap"
 	map.trip = trip
 	map.board = get_parent()
-	map.position = Vector2(14, 77)
-	screen.add_child(map)
-	map.size = Vector2(870, 570)
+	map.position = -offset
+	map.size = get_viewport().get_visible_rect().size - Vector2(236, 54)
 	map.clip_contents = true
+	screen.add_child(map)
+	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map.offset_left = -offset.x
+	map.offset_top = -offset.y
+	map.offset_right = -offset.x - 236
+	map.offset_bottom = -offset.y - 54
 	map.center_on(s.pos)
 	map.travel.connect(_march)
 	map.open_city.connect(_town)
-	var compass := preload("res://compass.gd").new()
-	compass.atlas = map
-	compass.position = Vector2(912, 90)
-	compass.size = Vector2(166, 166)
-	screen.add_child(compass)
-	map.changed.connect(compass.queue_redraw)
-	for h in 3:
-		_btn(
-			db.heroes[h] + (" • 2500" if h not in s.party else ""),
-			690 + h * 185,
-			25,
-			178,
-			_travel.bind(trip.select.bind(h)),
-			h == s.hero
-		)
-	_box(1087, 85, 175, 173, Color("392539"))
-	_label("День %d  •  Нед. %d" % [s.day, trip.week()], 1098, 94, 158, 16, GOLD)
-	_icon(Art.find("H%d" % s.hero), 1098, 130, 54)
-	# Чат батча-10: портрет и имя героя открывают окно героя (референс HoMM3).
-	var hero_pick := Button.new()
-	hero_pick.flat = true
-	hero_pick.position = Vector2(1094, 126)
-	hero_pick.size = Vector2(62, 62)
-	hero_pick.tooltip_text = "Окно героя"
-	hero_pick.pressed.connect(_hero)
-	screen.add_child(hero_pick)
-	var hero_name := _btn(db.heroes[s.hero], 1156, 130, 116, _hero)
-	hero_name.size.y = 22
-	hero_name.add_theme_font_size_override("font_size", 14)
-	_label("Ход: %d" % s.moves, 1158, 158, 99, 15, MINT)
-	_label(
-		"Ат %d   За %d" % [int(s.get("atk", 0)), int(s.get("def", 0))],
-		1158,
-		176,
-		99,
-		14,
-		GOLD
-	)
-	for j in 8:
-		_box(1099 + j * 19, 194, 16, 10, MINT if s.moves > j * 100 else Color("221929"))
-	_label("А %d   З %d   Ч %d   Зн %d" % s.traits, 1098, 217, 160, 14, GOLD)
-	_btn("Уволить", 1098, 233, 158, _confirm_dismiss).disabled = s.party.size() <= 1
-	for i in 5:
-		_box(911 + 69 * i, 267, 65, 65, Color("302132"))
-		if i < s.army.size():
-			var key: String = s.army[i]
-			_icon(Art.card_face(key, expedition.cards[key]), 914 + 69 * i, 270, 59)
-	var owned := OptionButton.new()
-	owned.position = Vector2(912, 344)
-	owned.size = Vector2(344, 36)
-	screen.add_child(owned)
-	if not trip.owns(castle):
-		castle = s.home
-	for q in s.towns.size():
-		if trip.owns(q):
-			owned.add_item("%s №%d • %d/3" % [trip.REALMS[trip.faction(q)], q + 1, s.levels[q]], q)
-			if q == castle:
-				owned.select(owned.item_count - 1)
-	var preview := _label("", 914, 428, 341, 15, GOLD)
-	var show_city := func(idx: int):
-		castle = owned.get_item_id(idx)
-		map.center_on(s.towns[castle])
-		preview.text = (
-			("Герой здесь" if trip.town() == castle else "Удалённо")
-			+ " • "
-			+ (
-				"Строили сегодня"
-				if s.built.get(castle, 0) == s.day
-				else "Уровень %d/3" % s.levels[castle]
-			)
-		)
-	owned.item_selected.connect(show_city)
-	preview.text = "Герой здесь" if trip.town() == castle else "Удалённое управление"
-	_btn("Открыть замок", 914, 383, 202, func(): _town(castle), true)
-	_btn("К герою", 1123, 383, 133, map.center_on.bind(s.pos))
-	var relics := PackedStringArray()
-	if s.get("start_owner", -1) == s.hero:
-		relics.append(trip.RELICS[s.start_relic])
-	for id in s.taken:
-		if s.sites[id] == 5 and trip.RELICS[s.loot[id]] not in relics:
-			relics.append(trip.RELICS[s.loot[id]])
-	var list := _label("Реликвии: " + "  •  ".join(relics), 918, 459, 325, 14)
-	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	list.size.y = 49
-	# Чат 19.12: ресурсы замка — тематические иконки вместо текстовых строк.
-	var ricons := ResIcons.new()
-	ricons.position = Vector2(916, 502)
-	ricons.set_amounts([
-		s.gold, s.wood, s.ore,
-		s.rare[0], s.rare[1], s.rare[2], s.rare[3],
-	], true)
-	screen.add_child(ricons)
+	var hud := preload("res://adventure/hud.gd").new()
+	screen.add_child(hud)
+	hud.build(self, map)
+	hud.offset_left = -offset.x
+	hud.offset_top = -offset.y
+	hud.offset_right = -offset.x
+	hud.offset_bottom = -offset.y
+	message = hud.status
 
 	# H20 (чат 17.12): внешнее жилище — герой стоит на захваченном жилище.
 	var hid: int = -1
@@ -1416,50 +1342,6 @@ func _world() -> void:
 		_label("Военная академия — 1000 золота:", 80, ay + 14, 740, 20, GOLD)
 		_btn("+1 Атака −1 Защита", 80, ay + 88, 240, _academy.bind(0))
 		_btn("+1 Защита −1 Атака", 340, ay + 88, 240, _academy.bind(1))
-
-	_btn("Завершить день", 914, 561, 337, _travel.bind(trip.rest), true)
-	_btn("Новое путешествие", 914, 610, 337, _choose_realm)
-	message.text = (
-		"Победа! Соперник повержен."
-		if s.bot < 0
-		else (
-			trip.note
-			+ " • ПКМ — осмотр, тянуть — обзор   •   Колесо — масштаб   •   Таверна — герои вверху"
-		)
-	)
-	# Чат 19.12 (HoMM3): полоса управления внизу — свои замки слева,
-	# герои отряда справа; клик по замку открывает город (удалённое
-	# управление), клик по герою переключает его и центрирует карту.
-	var rail_y := 686
-	var cx := 16
-	for q in s.towns.size():
-		if not trip.owns(q):
-			continue
-		var chip := _btn(
-			"№%d %s" % [q + 1, _realm_short(trip.faction(q))],
-			cx,
-			rail_y,
-			118,
-			_town.bind(q),
-			q == castle
-		)
-		chip.size.y = 26
-		chip.add_theme_font_size_override("font_size", 13)
-		cx += 124
-	var hx := 1264
-	for h in s.party.keys():
-		var hero_id := int(h)
-		hx -= 130
-		var hchip := _btn(
-			db.heroes[hero_id],
-			hx,
-			rail_y,
-			124,
-			_travel.bind(trip.select.bind(hero_id)),
-			hero_id == s.hero
-		)
-		hchip.size.y = 26
-		hchip.add_theme_font_size_override("font_size", 13)
 
 
 func _realm_short(f: int) -> String:
