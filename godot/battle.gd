@@ -835,13 +835,13 @@ func bot() -> void:
 		foes.sort_custom(func(l, r): return l.hp + int(l.shield) * 4 < r.hp + int(r.shield) * 4)
 		allies.sort_custom(func(l, r): return power(l) * attack_cost(r) > power(r) * attack_cost(l))
 		for u in allies:
-			if (
-				not foes[0].shield
-				and power(u) >= foes[0].hp + int(foes[0].key == "I03")
-				and act("attack", u.lane, foes[0].lane)
-			):
-				return
-				if _tactic(a, allies, foes):
+				if (
+					not foes[0].shield
+					and power(u) >= foes[0].hp + int(foes[0].key == "I03")
+					and act("attack", u.lane, foes[0].lane)
+				):
+					return
+		if _tactic(a, allies, foes):
 			return
 		for u in allies:
 			if act("attack", u.lane, foes[0].lane):

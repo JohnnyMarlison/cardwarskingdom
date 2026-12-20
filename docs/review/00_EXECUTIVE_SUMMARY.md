@@ -19,7 +19,7 @@
 13. **Что требует балансировки?** 48 игр проверены по завершению, не являются широким баланс-анализом. 320 seed matrix из uncommitted source ещё не выполнена.
 14. **Что мешает завершить матч?** Нет воспроизводимого обычного UI/перезапуска/терминального end-to-end и user confirmation; visual gate красный.
 15. **Что нужно для Alpha?** Закрыть P0 матрицы и blockers; подтвердить save/reload/rewards; пройти faction/full-match routes; исправить Mesa; собрать exact-HEAD Windows release candidate; получить человеческий плейтест и подтверждение пользователя.
-16. **Что воспроизводится на последнем проверенном коммите?** `bc78d97` повторно провалил Mesa при успешных scene/export/native checks. На `3fc28fb` JCK check выявил одно неверное ожидание про статус tired после тика Haste/Slow, а Godot walkthrough раскрыл GDScript type-inference parse error в `jck_duel.gd:556` (что и вызвало timeout); dependent checks были skipped. Windows Python build passed. Диагностика и целевые исправления `cb30d54`/текущая правка ждут CI.
+16. **Что воспроизводится на последнем проверенном коммите?** `bc78d97` повторно провалил Mesa. `3fc28fb` выявил неверное ожидание Haste/Slow и type inference в `jck_duel.gd`; это исправлено в `95806df`. На `95806df` JCK и replay/fog прошли, но faction matrix обнаружил indentation/parser error, а campaign battle script не загрузился в Mouse checks; Windows Python build passed. Текущие syntax fixes ждут следующего CI.
 
 ## Текущий статус checkpoints 1–5
 

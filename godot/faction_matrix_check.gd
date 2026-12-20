@@ -63,9 +63,9 @@ func _initialize() -> void:
 							break
 						for card in pool:
 							if not game.cards.has(card) or (card not in Rules.BASE_SPELLS and card not in Rules.LAND_KEYS and card not in Rules.Book.SPELLS):
-							valid_books = false
-							push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=unknown-card:%s" % [left, right, replay_seed, card])
-							break
+								valid_books = false
+								push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=unknown-card:%s" % [left, right, replay_seed, card])
+								break
 				if not valid_books:
 					errors += 1
 					continue
