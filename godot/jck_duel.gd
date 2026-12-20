@@ -10,9 +10,12 @@ const Battle = preload("res://jck_rules.gd")
 const LANDS = ["Кукуруза +1 ATK", "Конфеты +1 HP", "Болото +лечение", "Лёд +заморозка"]
 const Save = preload("res://campaign.gd")
 const LESSON = [
-	["play", 0, 0, "Перетащите верхнего бойца слева на первую нижнюю ячейку. Призыв стоит 2."],
-	["end", 0, 0, "Нажмите «Конец хода». Следующий ход начнётся с 5 энергии."],
-	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 2. Удар по бойцу даёт карту."],
+	[
+		"play", 0, 0,
+		"Перетащите верхнего бойца слева на первую нижнюю ячейку. Первый призыв бесплатен."
+	],
+	["end", 0, 0, "Нажмите «Конец хода». Следующий ваш ход начнётся с 4 ОД."],
+	["drag", 0, 2, "Атакуйте третью верхнюю позицию за 3 ОД. Удар даёт следующий слот книги."],
 	["play", 3, 0, "Примените карту Corn Growth к своему бойцу за 1 энергию."]
 ]
 var hub := preload("res://hub.gd").new()
@@ -391,10 +394,20 @@ func start_match(chapter: int, training: bool) -> void:
 			side.roster = ["C02", "S03", "I04", "B05", "S01"]
 			side.hand = side.hand.filter(func(k): return not board_content.cards[k].hp)
 			side.hand.push_front("S01")
+			side.origins.clear()
+			side.card_instances.clear()
+			for i in side.hand.size():
+				if not game._is_creature(side.hand[i]):
+					game._register_hand_card(side, i, side.hand[i], "SUPPORT")
 	elif training:
 		game = Battle.new(board_content, 888)
 		game.sides[0].hand = ["C02", "S03", "SP01", "I04"]
 		game.sides[0].support.clear()
+		game.sides[0].origins.clear()
+		game.sides[0].card_instances.clear()
+		for i in game.sides[0].hand.size():
+			if not game._is_creature(game.sides[0].hand[i]):
+				game._register_hand_card(game.sides[0], i, game.sides[0].hand[i], "SUPPORT")
 		# jck: без фазы расстановки (turn0) — мишень урока 3 ставим явно
 		game._spawn(1, "B02", 2)
 	else:
@@ -516,17 +529,18 @@ func refresh_hand() -> void:
 			var i: int = tray[n]
 			var key: String = game.sides[0].hand[i]
 			var c: Dictionary = _hand_info(key, i)
+			c.cost = game.play_cost(0, i)
 			var btn := Folio.new()
 			var color := Color(COLORS.get(game.data.factions[key], "ffc566"))
 			var spread: float = (
 				(n - (tray.size() - 1) * 0.5) * minf(1.0, 6.8 / maxi(1, tray.size() - 1))
 			)
 			btn.configure(key, c, color, 0 if c.hp else spread * 0.043)
-			if game.sides[0].origins.has(i):
+			if game.sides[0].origins.has(i) and game.sides[0].origins[i].key != "":
 				btn.tooltip_text += (
-					"\nНоситель: " + game.data.cards[game.sides[0].origins[i].key].name
+					"\nИсточник: " + game.data.cards[game.sides[0].origins[i].key].name
 				)
-			btn.payable = c.cost <= game.sides[0].energy and (game.turn > 0 or game.cheap(key))
+			btn.payable = game.play_cost(0, i) <= game.sides[0].energy
 			if c.hp:
 				btn.reserve = true
 				btn.pivot_offset = Vector2.ZERO
@@ -539,7 +553,10 @@ func refresh_hand() -> void:
 				btn.position = Vector2(
 					(n - (tray.size() - 1) * .5) * spacing, spread * spread * .48 - 1
 				)
-			btn.disabled = locked()
+			var source_blocked := game._source_card_blocked(game.sides[0], i)
+			btn.disabled = locked() or source_blocked
+			if source_blocked:
+				btn.tooltip_text += "\nЗаблокировано: Silence / Block Card на источнике"
 			btn.button_down.connect(select_card.bind(i))
 			hand.add_child(btn)
 			slots[i] = btn
@@ -583,6 +600,9 @@ func _hand_info(key: String, i: int) -> Dictionary:
 func select_card(i: int) -> void:
 	if locked():
 		return
+	if game._source_card_blocked(game.sides[0], i):
+		hint.text = "Карта заблокирована: Silence / Block Card источника. ОД не списаны."
+		return
 	selection = "play"
 	source = i
 	dragging = true
@@ -623,7 +643,7 @@ func refresh() -> void:
 			if not game.data.cards[id].hp:
 				total += 1
 		fans[side].sync(total, snapshot.meter[side])
-	var phase := "РАССТАНОВКА" if not game.turn else ("ХОД ИИ" if game.active else "ВАШ ХОД")
+	var phase := "РАССТАНОВКА" if not game.started else ("ХОД ИИ" if game.active else "ВАШ ХОД")
 	hud.text = "%s   •   %02d" % [phase, game.turn]
 	# Крупный план размышления (68–71): мягкий уход камеры к сопернику.
 	if not sandbox:
@@ -641,11 +661,14 @@ func refresh() -> void:
 	if game.chapter == 7:
 		hud.text += "   •   Фаза %d/3" % game.phase
 	for btn in controls:
-		btn.disabled = locked() or game.turn == 0
+						btn.disabled = locked()
 	refresh_hand()
-	hint.text = "Боец → враг: атака. Удар даёт карту. СКМ — осмотр / вращение."
-	if game.turn == 0:
-		hint.text = "Расстановка: перетащите доступное существо в нижний ряд. Призыв стоит как удар."
+	hint.text = (
+		"Боец → враг: одна атака за ход. Удар выдаёт следующий слот личной книги. "
+		+ "СКМ — осмотр / вращение."
+	)
+	if not game.started and not game.sides[0].deployed:
+		hint.text = "Расстановка: первый боец бесплатен; последующие выставления оплачиваются ОД."
 	if game.active == 1:
 		hint.text = "Ход соперника…"
 	if practice and lesson < LESSON.size():
@@ -802,9 +825,8 @@ func choose(square: Vector2i, pos: Vector2) -> void:
 		command(selection, source, lane)
 	elif square.y == 0 and game.sides[0].row[lane]:
 		var unit: Dictionary = game.sides[0].row[lane]
-		# Чат батча-10: гейт и подсказка считают цену с «Ускорением» (haste
-		# −1 ОД) — иначе атака блокировалась по сырой цене и ОД «не снижались».
-		var cost: int = Battle.price(unit)
+		# One shared calculation keeps the hint, UI badge, AI and resolver in parity.
+		var cost: int = game.attack_cost(unit)
 		if selection != "flip" and game.sides[0].energy < cost:
 			hint.text = "Не хватает стамины: нужно %d" % cost
 			return

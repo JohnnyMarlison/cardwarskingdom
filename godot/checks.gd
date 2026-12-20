@@ -156,7 +156,7 @@ func extended(db: Dictionary) -> bool:
 func lands(db: Dictionary) -> bool:
 	var g := Rules.new(db, 137)
 	for side in g.sides:
-		if side.roster.size() > 5 or not side.roster.any(g.cheap):
+		if side.roster.size() > Rules.AlphaRules.STRATEGIC_ARMY_CAP or not side.roster.any(g.cheap):
 			return false
 		for k in side.support:
 			if db.cards[k].hp:
@@ -187,17 +187,17 @@ func targeting(db: Dictionary) -> bool:
 	g._spawn(1, "C05", 0)
 	g._spawn(1, "S01", 3)
 	g._begin()
-	if a.energy != 4 or g.act("attack", 0, 2):
+	if a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS or g.act("attack", 0, 2):
 		return false
 	if not g.act("attack", 0, 3) or g.impact != 3 or g.last_lane != 0:
 		return false
-	if a.energy != 2 or a.row[1].tired:
+	if a.energy != 1 or not a.row[0].tired or a.row[1].tired:
 		return false
 	g.act("end")
-	if g.sides[1].energy != 4:
+	if g.sides[1].energy != Rules.AlphaRules.STARTING_ACTION_POINTS:
 		return false
 	g.act("end")
-	if a.energy != 5:
+	if a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS + Rules.AlphaRules.ACTION_POINT_GROWTH:
 		return false
 	g._spawn(1, "C06", 2)
 	var victim: Dictionary = g.sides[1].row[2]
@@ -224,41 +224,68 @@ func cycles(db: Dictionary) -> bool:
 				return false
 	var g := Rules.new(db, 42)
 	var a: Dictionary = g.sides[0]
-	g.turn = 8
-	a.energy = 10
-	a.hand = []
+	a.support.clear()
+	a.support_discard.clear()
+	a.hand.clear()
+	a.origins.clear()
+	g.turn = 2
+	g.active = 0
 	g._spawn(0, "S03", 0)
 	g._spawn(0, "B05", 1)
-	for i in [1, 2]:
-		g._spawn(1, "C06", i)
-		g.sides[1].row[i].hp = 50
-	for i in 6:
-		if not g.act("attack" if i % 2 else "drag", 0, 1 if i < 3 else 2):
+	var carrier: Dictionary = a.row[0]
+	carrier.tired = false
+	for lane in [1, 2]:
+		g._spawn(1, "C06", lane)
+		g.sides[1].row[lane].hp = 500
+	var pool: Array = Rules.POOLS.S03
+	for card_slot in 5:
+		if card_slot > 0:
+			if not g.act("end") or not g.act("end"):
+				return false
+		a.energy = 10
+		carrier.tired = false
+		if not g.act("attack", 0, 1):
 			return false
-		if a.hand[i] != Rules.POOLS.S03[i % 5] or a.row[0].tired:
+		if (
+			a.hand[card_slot] != pool[card_slot]
+			or a.origins[card_slot].uid != carrier.uid
+			or not carrier.tired
+		):
 			return false
-	if g.spell_damage("SP01", 0) != 2 or not g.act("play", 0, 2):
+		if g.act("attack", 0, 1):
+			return false
+	if not g.act("end") or not g.act("end"):
 		return false
-	if a.energy != 2 or a.origins[4].key != "S03":
+	a.energy = 10
+	carrier.tired = false
+	if not g.act("attack", 0, 1) or a.hand.size() != 5:
+		return false # six attacks cannot create a sixth copy of a five-slot book
+	if g.spell_damage("SP01", 0) != 2:
 		return false
-	if g.act("attack", 0, 0) or a.hand.size() != 5 or a.energy != 2:
-		return false
-	return (
-		g.act("attack", 0, 1)
-		and g.act("attack", 0, 1)
-		and a.energy == 0
-		and not g.act("attack", 0, 1)
-	)
+	return true
 
 
 func elimination(db: Dictionary) -> bool:
+	var reserve := Rules.new(db, 12)
+	reserve.turn = 2
+	reserve._spawn(0, "C02", 0)
+	reserve._spawn(1, "C01", 3)
+	reserve.sides[0].hand = ["C04"]
+	reserve.sides[0].row[0].hp = 0
+	reserve._clean()
+	if reserve.winner != -1 or reserve.units(0).size() != 0:
+		return false
+	reserve.sides[0].hand.clear()
+	reserve._clean()
+	if reserve.winner != 1:
+		return false
 	for h in 3:
 		var g := Rules.new(db, 55, 0, h)
 		var a: Dictionary = g.sides[0]
 		g._spawn(0, "C02", 0)
 		g._spawn(1, "C01", 3)
 		g._begin()
-		if a.has("hp") or g.act("attack", 0, 0) or a.energy != 4:
+		if a.has("hp") or g.act("attack", 0, 0) or a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS:
 			return false
 		for id in Rules.SPECIALS[h]:
 			a.hand = ["SP02", "SP02", "SP06", "SP02", "SP11"]
@@ -304,13 +331,16 @@ func budget(db: Dictionary) -> bool:
 			return false
 		for step in 18:
 			var side: Dictionary = g.sides[g.active]
-			var paid: int = g.units(g.active)[0].attack_cost if step < 2 else 0
-			if side.energy != mini(10, 4 + floori(step / 2.0)) - paid:
+			if side.energy != mini(
+				Rules.AlphaRules.MAX_ACTION_POINTS,
+				Rules.AlphaRules.STARTING_ACTION_POINTS
+				+ floori(step / 2.0) * Rules.AlphaRules.ACTION_POINT_GROWTH
+			):
 				return false
 			var count: int = g.units(g.active).size() + side.discard.size()
 			for k in side.hand:
 				count += int(db.cards[k].hp > 0)
-			if count != side.roster.size() or count > 5:
+			if count != side.roster.size() or count > Rules.AlphaRules.STRATEGIC_ARMY_CAP:
 				return false
 			if not g.act("end"):
 				return false
@@ -953,10 +983,65 @@ func books(db: Dictionary) -> bool:
 		var g := Rules.new(db, 123)
 		g._spawn(0, key, 0)
 		var a: Dictionary = g.sides[0]
-		for n in 6:
+		a.hand.clear()
+		a.origins.clear()
+		for n in 5:
 			g._reward(a.row[0])
-			if a.hand.back() != Rules.Book.BOOK[key][n % 5]:
+			if (
+				a.hand.back() != Rules.Book.BOOK[key][n]
+				or a.origins[n].source_slot != n
+				or a.origins[n].instance_id != "book:%d:%d" % [a.row[0].uid, n]
+			):
 				return false
+		var hand_before: Array = a.hand.duplicate()
+		g._reward(a.row[0])
+		if (
+			a.hand != hand_before
+			or int(a.row[0].next_card) != 5
+			or a.card_instances["book:%d:4" % a.row[0].uid].current_zone != "HAND"
+		):
+			return false
+		var support_size: int = a.support.size()
+		var full_hand: Array = []
+		for n in Rules.AlphaRules.MAX_HAND_SIZE:
+			full_hand.append("SP01")
+		a.hand = full_hand
+		g._support(a)
+		if a.hand.size() != Rules.AlphaRules.MAX_HAND_SIZE or a.support.size() != support_size:
+			return false
+		a.hand = ["SP01", "SP02"]
+		a.origins = {
+			0: {"instance_id": "support:test:1", "uid": -1},
+			1: {"instance_id": "support:test:2", "uid": -1}
+		}
+		a.card_instances = {
+			"support:test:1": {"current_zone": "HAND"},
+			"support:test:2": {"current_zone": "HAND"}
+		}
+		g._remove(a, 0)
+		if (
+			a.hand != ["SP02"]
+			or a.origins.size() != 1
+			or a.origins[0].instance_id != "support:test:2"
+			or a.card_instances["support:test:1"].current_zone != "DISCARD"
+			or a.card_instances["support:test:2"].current_zone != "HAND"
+		):
+			return false
+		g._remove(a, 0)
+		if a.origins.size() != 0 or a.card_instances["support:test:2"].current_zone != "DISCARD":
+			return false
+		a.hand.clear()
+		a.origins.clear()
+		a.support.clear()
+		a.support_discard = ["SP03"]
+		g._support(a)
+		if (
+			a.hand != ["SP03"]
+			or not a.support.is_empty()
+			or not a.support_discard.is_empty()
+			or a.card_instances[a.origins[0].instance_id].current_zone != "HAND"
+		):
+			return false
 	for k in Rules.Book.SPELLS:
 		var g := Rules.new(db, 123)
 		g.turn = 2

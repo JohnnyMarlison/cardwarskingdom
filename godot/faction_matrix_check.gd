@@ -19,13 +19,25 @@ func _initialize() -> void:
 		return
 	var totals := [0, 0, 0, 0]
 	var limit_count := 0
+	var errors := 0
+	var hangs := 0
+	var completed_games := 0
+	var max_steps := 0
+	var max_turn := 0
+	var pair_rows: Array = []
+	var started_ms: int = Time.get_ticks_msec()
 	for left in 4:
 		for right in 4:
 			var wins := [0, 0]
-			for sample in 3:
+			var pair_limits := 0
+			var pair_max_steps := 0
+			for sample in 20:
+				var replay_seed: int = 2026121700 + sample
+				seed(replay_seed)
 				var trip := Journey.new()
 				trip.file = ""
-				trip.start(left, 0, 0, right)
+				var ai_faction: int = (left + 1) % 4 if left == right else right
+				trip.start(left, 0, 0, ai_faction)
 				var gate: int = trip.GATE[left]
 				trip.pending = gate
 				trip.state.day = sample + 1
@@ -33,36 +45,60 @@ func _initialize() -> void:
 				trip.state.guards[gate] = trip.ARMY[right].duplicate()
 				var req: Dictionary = trip.begin_battle_request(raw)
 				if req.is_empty():
-					fail("request %d-%d" % [left, right])
-					return
+					errors += 1
+					push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=request" % [left, right, replay_seed])
+					continue
 				var game = trip.encounter(raw, req)
 				if game == null or game.sides[0].roster != req.player_army or game.sides[1].roster != req.enemy_army:
-					fail("armies %d-%d" % [left, right])
-					return
+					errors += 1
+					push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=armies" % [left, right, replay_seed])
+					continue
+				var valid_books := true
 				for team in [req.player_army, req.enemy_army]:
 					for creature in team:
 						var pool: Array = game.cards[creature].get("book", Rules.POOLS.get(creature, []))
 						if pool.size() != 5:
-							fail("five cards " + creature)
-							return
+							valid_books = false
+							push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=book:%s" % [left, right, replay_seed, creature])
+							break
 						for card in pool:
 							if not game.cards.has(card) or (card not in Rules.BASE_SPELLS and card not in Rules.LAND_KEYS and card not in Rules.Book.SPELLS):
-								fail("unknown card " + card)
-								return
+							valid_books = false
+							push_error("FACTION_CASE_ERROR pair=%d-%d seed=%d reason=unknown-card:%s" % [left, right, replay_seed, card])
+							break
+				if not valid_books:
+					errors += 1
+					continue
+				print("FACTION_CASE_START pair=%d-%d seed=%d battle_seed=%d" % [left, right, replay_seed, int(req.battle_seed)])
 				var steps := 0
 				while game.winner == -1 and steps < 5000:
 					game.bot()
 					steps += 1
+				max_steps = maxi(max_steps, steps)
+				pair_max_steps = maxi(pair_max_steps, steps)
+				max_turn = maxi(max_turn, int(game.turn))
 				if game.winner not in [0, 1]:
-					fail("stalled %d-%d day=%d turn=%d" % [left, right, sample + 1, game.turn])
-					return
-				if int(game.turn) >= int(game.round_limit):
+					hangs += 1
+					push_error("FACTION_CASE_HANG pair=%d-%d seed=%d battle_seed=%d steps=%d turn=%d" % [left, right, replay_seed, int(req.battle_seed), steps, int(game.turn)])
+					continue
+				completed_games += 1
+				var hit_limit: bool = int(game.turn) >= int(game.round_limit) or steps >= 5000
+				if hit_limit:
 					limit_count += 1
+					pair_limits += 1
 				wins[game.winner] += 1
 				totals[left if game.winner == 0 else right] += 1
-			print("FACTION_PAIR %d %d wins=%s" % [left, right, wins])
-	print("FACTION_MATRIX_OK games=48 wins=%s limit=%d" % [totals, limit_count])
-	quit(0)
+				print("FACTION_CASE pair=%d-%d seed=%d battle_seed=%d winner=%d turns=%d steps=%d limit=%s" % [left, right, replay_seed, int(req.battle_seed), int(game.winner), int(game.turn), steps, str(hit_limit).to_lower()])
+			pair_rows.append({"left": left, "right": right, "games": wins[0] + wins[1], "wins": wins, "limit": pair_limits, "max_steps": pair_max_steps})
+			print("FACTION_PAIR %d %d wins=%s limit=%d max_steps=%d" % [left, right, wins, pair_limits, pair_max_steps])
+	var elapsed_ms: int = Time.get_ticks_msec() - started_ms
+	var failed: bool = errors > 0 or hangs > 0
+	print("FACTION_MATRIX_SUMMARY target=320 attempted=%d completed=%d wins=%s limit=%d errors=%d hangs=%d max_steps=%d max_turn=%d elapsed_ms=%d pairs=%s" % [pair_rows.size() * 20, completed_games, totals, limit_count, errors, hangs, max_steps, max_turn, elapsed_ms, JSON.stringify(pair_rows)])
+	if failed:
+		quit(1)
+	else:
+		print("FACTION_MATRIX_OK games=320 wins=%s limit=%d errors=0 hangs=0" % [totals, limit_count])
+		quit(0)
 
 
 func check_all_book_effects(raw: Dictionary) -> bool:

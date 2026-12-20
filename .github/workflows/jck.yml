@@ -5,7 +5,7 @@ permissions:
 jobs:
   rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Install Godot 4.4.1
@@ -30,7 +30,7 @@ jobs:
       - name: Four faction encounter matrix
         run: |
           status=0
-          timeout 120 "$RUNNER_TEMP/godot" --headless --path godot --script res://faction_matrix_check.gd > faction.log 2>&1 || status=$?
+          timeout 600 "$RUNNER_TEMP/godot" --headless --path godot --script res://faction_matrix_check.gd > faction.log 2>&1 || status=$?
           cat faction.log
           echo "::notice title=Faction matrix::$(grep -E 'FACTION_(PAIR|MATRIX)' faction.log | tr '\n' ' | ')"
           if [ "$status" -ne 0 ] || ! grep -q FACTION_MATRIX_OK faction.log || grep -q 'ERROR:\|FAIL' faction.log; then
@@ -40,12 +40,16 @@ jobs:
       - name: Strategic AI and campaign end-state checks
         run: |
           status=0
-          timeout 120 "$RUNNER_TEMP/godot" --headless --path godot --script res://journey_alpha_check.gd > journey-alpha.log 2>&1 || status=$?
+          timeout 300 "$RUNNER_TEMP/godot" --headless --path godot --script res://journey_alpha_check.gd > journey-alpha.log 2>&1 || status=$?
           cat journey-alpha.log
           if [ "$status" -ne 0 ] || ! grep -q JOURNEY_ALPHA_OK journey-alpha.log || grep -q 'ERROR:\|FAIL' journey-alpha.log; then
             echo "::error title=Journey Alpha::$(tail -c 6000 journey-alpha.log | tr '\n' ' | ')"
             exit 1
           fi
+      - name: Cross-process campaign save/load smoke test
+        run: |
+          GODOT_BIN="$RUNNER_TEMP/godot" tools/check_journey_process_save.sh | tee journey-save-process.log
+          grep -q JOURNEY_SAVE_PROCESS_OK journey-save-process.log
       - name: JCK duel scene (visual build, headless bot duel)
         run: |
           set +e
@@ -58,3 +62,15 @@ jobs:
           fi
       - name: Python AI sandbox (reference engine)
         run: python tools/ai_sandbox.py --matches 5 --seed 7
+      - name: Preserve Alpha checkpoint 3 test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-checkpoint-3-evidence
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            jck.log
+            faction.log
+            journey-alpha.log
+            journey-save-process.log

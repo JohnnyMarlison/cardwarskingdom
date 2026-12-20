@@ -2,6 +2,7 @@
 extends RefCounted
 ## Campaign duel. No nodes, input, timers or animation dependencies.
 const Book = preload("res://grimoire.gd")
+const AlphaRules = preload("res://alpha_combat_rules.gd")
 const SPELL_SHIFT = {"SP01": 0, "SP05": -1, "SP07": -1, "SP10": -2, "SP12": -1, "F01": 1, "F04": -1}
 const EARTH = ["L01", "L02", "L03", "L04"]
 const SPECIALS = [
@@ -50,6 +51,7 @@ var rush := false
 var specialty := ""
 var extra := false
 var serial := 0
+var card_serial := 0
 var rng := RandomNumberGenerator.new()
 var last_card := ""
 var last_action := "deploy"
@@ -78,28 +80,37 @@ func _init(
 		specialty = factions.keys()[0]
 	rng.seed = initial_seed
 	for p in 2:
+		var battle_row := []
+		for slot in AlphaRules.ACTIVE_BATTLE_SLOTS:
+			battle_row.append(null)
 		var side := {
+			"index": p,
 			"flop": SPECIALS[player if p == 0 else [2, 1, 0, 2, 2, 0, 1, 1][level]].duplicate(),
 			"roster": roster(data.cards, data.decks[p]),
 			"support": [],
+			"support_discard": [],
 			"used": [],
 			"discard": [],
 			"hand": [],
-			"row": [null, null, null, null],
+			"row": battle_row,
 			"energy": 4,
 			"opening": 0,
 			"origins": {},
+			"card_instances": {},
 			"meter": 0,
 		}
 		for key in data.decks[p]:
 			if not data.cards[key].hp and not key.begins_with("F"):
 				side.support.append(key)
+		while side.support.size() < AlphaRules.STARTING_HAND_SIZE:
+			var filler_index := side.support.size() % AlphaRules.STARTING_SUPPORT_FALLBACK.size()
+			side.support.append(AlphaRules.STARTING_SUPPORT_FALLBACK[filler_index])
 		sides.append(side)
 		side.hand = side.roster.duplicate()
 		if p == 1:
 			_shuffle_deck(side.hand)
 		_shuffle_deck(side.support)
-		for n in 3:
+		for n in AlphaRules.STARTING_HAND_SIZE:
 			_support(side)
 
 
@@ -111,9 +122,40 @@ func _shuffle_deck(deck: Array) -> void:
 		deck[n] = tmp
 
 
+func hand_spell_count(side: Dictionary) -> int:
+	var count := 0
+	for key in side.hand:
+		if data.cards.has(key) and int(data.cards[key].get("hp", 0)) <= 0:
+			count += 1
+	return count
+
+
 func _support(side: Dictionary) -> void:
+	if hand_spell_count(side) >= AlphaRules.MAX_HAND_SIZE:
+		return
+	if side.support.is_empty() and not side.support_discard.is_empty():
+		side.support = side.support_discard.duplicate()
+		side.support_discard.clear()
+		_shuffle_deck(side.support)
 	if not side.support.is_empty():
-		side.hand.append(side.support.pop_back())
+		var card_id: String = String(side.support.pop_back())
+		var magic_value := 3
+		for caster in units(int(side.index)):
+			magic_value = maxi(magic_value, Book.magic(caster))
+		card_serial += 1
+		var instance_id := "support:%d" % card_serial
+		var index := side.hand.size()
+		side.hand.append(card_id)
+		side.origins[index] = {
+			"key": "", "magic": magic_value, "uid": -1, "instance_id": instance_id,
+			"source_slot": -1
+		}
+		side.card_instances[instance_id] = {
+			"instance_id": instance_id, "definition_id": card_id,
+			"source_creature_id": "", "owner_id": int(side.index),
+			"current_cost": int(data.cards[card_id].cost), "current_zone": "HAND",
+			"temporary_modifiers": {}
+		}
 
 
 static func roster(cards: Dictionary, deck: Array) -> Array:
@@ -124,21 +166,46 @@ static func roster(cards: Dictionary, deck: Array) -> Array:
 			continue
 		if cards[key].cost <= 3 and starter == "":
 			starter = key
-		if key not in team and team.size() < 5:
+		if team.size() < AlphaRules.STRATEGIC_ARMY_CAP:
 			team.append(key)
 	if starter != "" and starter not in team:
-		team[4] = starter
+		if team.size() < AlphaRules.STRATEGIC_ARMY_CAP:
+			team.append(starter)
+		elif not team.is_empty():
+			team[team.size() - 1] = starter
 	return team
 
 
 func _reward(u: Dictionary) -> void:
 	var side: Dictionary = sides[u.side]
-	side.origins[side.hand.size()] = {"key": u.key, "magic": Book.magic(u), "uid": u.uid}
-	side.hand.append(data.cards[u.key].get("book", POOLS[u.key])[u.next_card])
-	u.next_card = (u.next_card + 1) % 5
+	if hand_spell_count(side) >= AlphaRules.MAX_HAND_SIZE:
+		return # keep this finite slot available; never silently discard it
+	var pool: Array = data.cards[u.key].get("book", POOLS.get(u.key, []))
+	if int(u.next_card) >= pool.size():
+		return
+	var slot_index := int(u.next_card)
+	var card_id: String = String(pool[slot_index])
+	var instance_id := "book:%d:%d" % [int(u.uid), slot_index]
+	side.origins[side.hand.size()] = {
+		"key": u.key, "magic": Book.magic(u), "uid": u.uid,
+		"instance_id": instance_id, "source_slot": slot_index
+	}
+	side.hand.append(card_id)
+	if not side.card_instances.has(instance_id):
+		side.card_instances[instance_id] = {
+			"instance_id": instance_id, "definition_id": card_id,
+			"source_creature_id": String(u.key), "owner_id": int(u.side),
+			"current_cost": int(data.cards[card_id].cost), "current_zone": "HAND",
+			"temporary_modifiers": {}
+		}
+	u.next_card = slot_index + 1
 
 
 func _remove(side: Dictionary, index: int) -> void:
+	if side.origins.has(index):
+		var instance_id: String = String(side.origins[index].get("instance_id", ""))
+		if side.card_instances.has(instance_id):
+			side.card_instances[instance_id].current_zone = "DISCARD"
 	side.hand.remove_at(index)
 	var remaining := {}
 	for i in side.origins:
@@ -149,6 +216,24 @@ func _remove(side: Dictionary, index: int) -> void:
 
 func cheap(key: String) -> bool:
 	return data.cards[key].hp > 0 and data.cards[key].cost <= 3
+
+
+func attack_cost(u: Dictionary) -> int:
+	# Experimental Alpha 0.1.0 rule: Slow +1 AP, Haste -1 AP, floor at 1.
+	return maxi(1, int(u.attack_cost) + int(u.get("slow", 0) > 0) - int(u.get("haste", 0) > 0))
+
+
+func _source_card_blocked(side: Dictionary, index: int) -> bool:
+	if not side.origins.has(index):
+		return false
+	var source_uid: int = int(side.origins[index].get("uid", -1))
+	if source_uid < 0:
+		return false
+	for owner in sides:
+		for unit in owner.row:
+			if unit and int(unit.uid) == source_uid:
+				return int(unit.get("silence", 0)) > 0 or int(unit.get("block_card", 0)) > 0
+	return false # dead source: its already-drawn card remains playable
 
 
 func power(u: Dictionary) -> int:
@@ -188,6 +273,13 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"shield": key in ["S02", "C05"],
 		"poison": 0,
 		"ice": false,
+		"haste": 0,
+		"slow": 0,
+		"silence": 0,
+		"armor": 0,
+		"fortitude": 0,
+		"armor_immunity": 0,
+		"block_card": 0,
 		"next_card": 0,
 		"growth": 0,
 		"land": -1,
@@ -227,10 +319,17 @@ func _release_land(u: Dictionary) -> void:
 		u.land = -1
 
 
+func _has_unit_reserve(p: int) -> bool:
+	for key in sides[p].hand:
+		if data.cards.has(key) and int(data.cards[key].get("hp", 0)) > 0:
+			return true
+	return false
+
+
 func _clean() -> void:
 	for p in 2:
 		var side: Dictionary = sides[p]
-		for lane in 4:
+		for lane in AlphaRules.ACTIVE_BATTLE_SLOTS:
 			var u = side.row[lane]
 			if u and u.hp <= 0:
 				_release_land(u)
@@ -238,7 +337,7 @@ func _clean() -> void:
 				side.row[lane] = null
 	if turn > 0:
 		for p in [active, 1 - active]:
-			if units(p).is_empty():
+			if units(p).is_empty() and not _has_unit_reserve(p):
 				winner = 1 - p
 				return
 
@@ -247,7 +346,11 @@ func _hit(u: Dictionary, damage: int, magical := false, aimed := false) -> void:
 	if u.shield:
 		u.shield = false
 	else:
-		var protected_hit: bool = u.get("armor", 0) > 0 or (magical and u.get("wisdom", 0) > 0)
+		var protected_hit: bool = (
+			int(u.get("armor", 0)) > 0
+			or int(u.get("fortitude", 0)) > 0
+			or (magical and u.get("wisdom", 0) > 0)
+		)
 		u.hp -= maxi(1, damage - int(protected_hit and not aimed))
 
 
@@ -260,8 +363,15 @@ func _begin() -> void:
 		turn += 1
 
 	extra = false
-	a.energy = mini(10, turn + 3 + (int(traits[3]) if not active else 0)) - a.opening
+	a.energy = mini(
+		AlphaRules.MAX_ACTION_POINTS,
+		AlphaRules.STARTING_ACTION_POINTS + (turn - 1) * AlphaRules.ACTION_POINT_GROWTH
+		+ (int(traits[3]) if not active else 0)
+	)
 	a.opening = 0
+	if turn > 1:
+		for draw_index in AlphaRules.TURN_START_DRAW:
+			_support(a)
 	for u in a.row:
 		if not u:
 			continue
@@ -359,7 +469,10 @@ func _buff(u: Dictionary, n: int) -> void:
 
 func spell_damage(key: String, index: int = -1, owner: int = -1) -> int:
 	var side: int = active if owner < 0 else owner
-	if sides[side].origins.has(index):
+	if (
+		sides[side].origins.has(index)
+		and int(sides[side].origins[index].get("uid", -1)) >= 0
+	):
 		return maxi(1, sides[side].origins[index].magic + SPELL_SHIFT[key])
 	var best := 0
 	for caster in units(side):
@@ -449,25 +562,27 @@ func _play(index: int, lane: int) -> bool:
 	var key: String = a.hand[index]
 	var c: Dictionary = data.cards[key]
 	if turn == 0:
-		if not cheap(key):
+		if not c.hp or not cheap(key) or a.row[lane] != null:
 			return false
-		a.opening = int(c.cost)
 		_spawn(0, key, lane)
+		a.deployed = true
 		_remove(a, index)
 		var foe: Dictionary = sides[1]
 		for i in foe.hand.size():
 			if cheap(foe.hand[i]):
-				foe.opening = int(data.cards[foe.hand[i]].cost)
-				foe.energy -= foe.opening
-				_spawn(1, foe.hand[i], (lane + 2) % 4)
+				_spawn(1, foe.hand[i], (lane + 2) % AlphaRules.ACTIVE_BATTLE_SLOTS)
+				foe.deployed = true
 				_remove(foe, i)
 				break
 		_begin()
 		return true
 	if c.cost > a.energy:
 		return false
+	var is_personal_card: bool = a.origins.has(index) and int(a.origins[index].get("uid", -1)) >= 0
+	if _source_card_blocked(a, index):
+		return false
 	if c.hp > 0:
-		if a.row[lane] or units(active).size() + a.discard.size() >= 5:
+		if a.row[lane] or units(active).size() + a.discard.size() >= AlphaRules.STRATEGIC_ARMY_CAP:
 			return false
 		_spawn(active, key, lane)
 		a.deployed = true
@@ -476,9 +591,11 @@ func _play(index: int, lane: int) -> bool:
 			return false
 		if key not in EARTH and key != "Cornlands":
 			a.used.append(key)
+		if not is_personal_card and not key.begins_with("F"):
+			a.support_discard.append(key)
 	if key not in ["F01", "F02", "F03", "F04", "F05", "F06"]:
 		a.meter += 1
-		if a.meter == 5:
+		if a.meter >= AlphaRules.FLOP_THRESHOLD and hand_spell_count(a) < AlphaRules.MAX_HAND_SIZE:
 			a.meter = 0
 			var reward: String = a.flop.pop_front()
 			a.hand.append(reward)
@@ -550,14 +667,24 @@ func _activate(u: Dictionary, lane: int) -> bool:
 
 
 func act(kind: String, index: int = 0, lane: int = 0) -> bool:
-	if winner != -1 or index < 0 or lane < 0 or lane >= 4 or (turn == 0 and kind != "play"):
+	if (
+		winner != -1
+		or index < 0
+		or lane < 0
+		or lane >= AlphaRules.ACTIVE_BATTLE_SLOTS
+		or (turn == 0 and kind != "play")
+	):
 		return false
 	var p := active
 	var a: Dictionary = sides[p]
 	var card_id := ""
 	if kind == "play" and index < a.hand.size():
 		card_id = a.hand[index]
-	elif kind in ["attack", "drag", "flip"] and index < 4 and a.row[index]:
+	elif (
+		kind in ["attack", "drag", "flip"]
+		and index < AlphaRules.ACTIVE_BATTLE_SLOTS
+		and a.row[index]
+	):
 		card_id = a.row[index].key
 	match kind:
 		"play":
@@ -572,18 +699,19 @@ func act(kind: String, index: int = 0, lane: int = 0) -> bool:
 			active = 1 - active
 			_begin()
 		"attack", "drag", "flip":
-			if index >= 4 or not a.row[index] or a.row[index].tired:
+			if index >= AlphaRules.ACTIVE_BATTLE_SLOTS or not a.row[index] or a.row[index].tired:
 				return false
 			var u: Dictionary = a.row[index]
 			if kind == "flip":
 				if not _activate(u, lane):
 					return false
 			else:
-				if a.energy < u.attack_cost or not sides[1 - p].row[lane]:
+				if a.energy < attack_cost(u) or not sides[1 - p].row[lane]:
 					return false
-				a.energy -= u.attack_cost
+				a.energy -= attack_cost(u)
 				var hit: bool = defender_for(u, lane) != null
 				strike(u, false, lane)
+				u.tired = true # one basic attack per creature turn; bonus effects call strike directly
 				if hit:
 					_reward(u)
 			if kind == "flip":
@@ -631,7 +759,7 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 	for i in a.hand.size():
 		var k: String = a.hand[i]
 		var cost: int = data.cards[k].cost
-		if cost > a.energy or data.cards[k].hp:
+		if cost > a.energy or data.cards[k].hp or _source_card_blocked(a, i):
 			continue
 		var lane: int = foe.lane
 		var score := 0
@@ -660,7 +788,7 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 				if (
 					ready.suit == "C"
 					and not ready.tired
-					and a.energy >= cost + ready.attack_cost
+					and a.energy >= cost + attack_cost(ready)
 					and (k != "L01" or ready.land != 0)
 					and ready.atk < data.cards[ready.key].atk + (2 if ready.attack_cost == 1 else 4)
 				):
@@ -705,7 +833,7 @@ func bot() -> void:
 	if not (active and chapter == 0 and turn == 1):
 		var foes := units(1 - active)
 		foes.sort_custom(func(l, r): return l.hp + int(l.shield) * 4 < r.hp + int(r.shield) * 4)
-		allies.sort_custom(func(l, r): return power(l) * r.attack_cost > power(r) * l.attack_cost)
+		allies.sort_custom(func(l, r): return power(l) * attack_cost(r) > power(r) * attack_cost(l))
 		for u in allies:
 			if (
 				not foes[0].shield
@@ -713,7 +841,7 @@ func bot() -> void:
 				and act("attack", u.lane, foes[0].lane)
 			):
 				return
-		if _tactic(a, allies, foes):
+				if _tactic(a, allies, foes):
 			return
 		for u in allies:
 			if act("attack", u.lane, foes[0].lane):
@@ -749,7 +877,7 @@ func bot() -> void:
 			if act("play", i, j):
 				return
 	if active and chapter >= 6 and turn % 3 == 0:
-		for j in 4:
+		for j in AlphaRules.ACTIVE_BATTLE_SLOTS:
 			if a.row[j] and a.row[j].key == "C06" and act("flip", j, j):
 				return
 	act("end")

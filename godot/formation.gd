@@ -2,13 +2,15 @@ extends Control
 ## Anchored at the home slot even while the body lunges.
 const Letters = preload("res://lettering.gd")
 var view: Camera3D
+var board
 var roster: Array = []
 var anchors: Array[Vector2] = []
 var ink := Color("292134")
 
 
-func sync(board, units: Array) -> void:
-	view = board.camera
+func sync(board_ref, units: Array) -> void:
+	board = board_ref
+	view = board_ref.camera
 	roster = units
 	anchors.clear()
 	for u in units:
@@ -29,7 +31,7 @@ func _draw() -> void:
 		var hp := center - Vector2(0, 15)
 		draw_circle(hp, 12, ink)
 		draw_string(font, hp + Vector2(-18, 5), str(int(u.hp)), HORIZONTAL_ALIGNMENT_CENTER, 36, 15)
-		_badge(center + Vector2(-51, 1), "7635bb", str(u.attack_cost))
+		_badge(center + Vector2(-51, 1), "7635bb", str(board.game.attack_cost(u)))
 		_badge(center + Vector2(25, 9), "cc372b", str(u.atk))
 		_badge(center + Vector2(51, 0), "3059b7", str(u.magic))
 		var state := PackedStringArray()
@@ -46,19 +48,31 @@ func _draw() -> void:
 			state.append("rest")
 		if u.temp > 0:
 			state.append("buff")
+		for status in ["haste", "slow", "silence", "fortitude", "armor_immunity", "block_card"]:
+			if int(u.get(status, 0)) > 0:
+				state.append(status)
 		for n in state.size():
 			var at := center + Vector2((n - (state.size() - 1) * 0.5) * 31, -107)
-			_status(at, state[n], int(u.poison))
+			var duration_statuses := [
+				"haste", "slow", "silence", "fortitude", "armor_immunity", "block_card", "poison"
+			]
+			var turns := int(u.get(state[n], 1)) if state[n] in duration_statuses else 1
+			_status(at, state[n], turns)
 
 
 func _status(at: Vector2, kind: String, turns: int) -> void:
 	var colors := {
-		"poison": "82aa2d", "ice": "1998da", "shield": "4267cb", "rest": "725581", "buff": "e77733"
+		"poison": "82aa2d", "ice": "1998da", "shield": "4267cb", "rest": "725581", "buff": "e77733",
+		"haste": "39a866", "slow": "8a5caa", "silence": "55556b", "fortitude": "cf8b32",
+		"armor_immunity": "458eae", "block_card": "b14444"
 	}
 	draw_circle(at, 14, ink)
 	draw_circle(at, 11, Color(colors[kind]))
 	var font := Letters.face()
-	var duration := "1 т."
+	var timed := kind in [
+		"haste", "slow", "silence", "fortitude", "armor_immunity", "block_card", "poison"
+	]
+	var duration := "%d т." % turns if timed else "1 т."
 	match kind:
 		"ice":
 			for i in 6:
@@ -84,14 +98,15 @@ func _status(at: Vector2, kind: String, turns: int) -> void:
 				Color.WHITE
 			)
 		_:
-			draw_string(
-				font,
-				at + Vector2(-10, 5),
-				"Z" if kind == "rest" else "+",
-				HORIZONTAL_ALIGNMENT_CENTER,
-				20,
-				16
-			)
+			var glyph := "Z" if kind == "rest" else "+"
+			match kind:
+				"haste": glyph = "H"
+				"slow": glyph = "−"
+				"silence": glyph = "S"
+				"fortitude": glyph = "F"
+				"armor_immunity": glyph = "I"
+				"block_card": glyph = "X"
+			draw_string(font, at + Vector2(-10, 5), glyph, HORIZONTAL_ALIGNMENT_CENTER, 20, 16)
 	var label := at + Vector2(-16, -17)
 	draw_string_outline(font, label, duration, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, 4, ink)
 	draw_string(font, label, duration, HORIZONTAL_ALIGNMENT_CENTER, 32, 12)

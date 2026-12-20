@@ -11,6 +11,13 @@ const EXPECT = {
 	"Cornlands": {"land": 0, "power": 5},
 	"Cripple Seeds": {"enemy.slow": 2, "enemy.land": -1},
 	"Ghost of Maize": {"enemy.shield": false, "enemy.armor": 0, "enemy.aim": 0, "enemy.counter": 0},
+	"Field Dressing": {"hp": 15, "poison": 0, "block_card": 0},
+	"Yolked Potion": {"fortitude": 2, "haste": 2, "tired": false},
+	"Camp Kernel": {"fortitude": 2, "aim": 1, "ally.fortitude": 2, "ally.aim": 1},
+	"Royal Revelry": {"armor": 2, "haste": 2, "armor_immunity": 2},
+	"Husker Garrison": {"armor_immunity": 2},
+	"Corn Parthanon": {"temp": 3, "ally.temp": 3},
+	"Commendation": {"fortitude": 2, "haste": 2, "tired": false},
 	"Toxic Toughness": {"temp": 6, "toxic": 1},
 	"Frenzy Ring": {"haste": 3, "tired": false},
 	"Brazenness": {"haste": 2, "tired": false, "temp": 4, "hp": 5},
@@ -95,6 +102,14 @@ func verify(db: Dictionary, p: int, k: String) -> bool:
 	var y: Dictionary = g.sides[1 - p].row[0]
 	var z: Dictionary = g.sides[1 - p].row[1]
 	match k:
+		"Field Dressing":
+			x.hp = 10
+			x.poison = 3
+			x.block_card = 2
+		"Royal Revelry":
+			x.shield = true
+		"Commendation":
+			a.deployed = true
 		"Ghost of Maize", "Magic Ring":
 			y.shield = true
 			y.armor = 2
@@ -160,21 +175,46 @@ func boundaries(db: Dictionary, p: int) -> bool:
 	if g.act("play") or snapshot != g.sides:
 		return false
 	g = fixture(db, p, "Illusory Anchor")
+	var x: Dictionary = g.sides[p].row[0]
 	var y: Dictionary = g.sides[1 - p].row[0]
 	y.magic = 4
 	y.atk = 4
-	if not g.act("play"):
+	y.tired = false
+	if not g.act("play") or y.slow != 2 or y.silence != 2:
 		return false
-	for i in 3:
-		if not g.act("end"):
-			return false
-		var value := 3 if i < 2 else 4
-		if y.tired != (i < 2) or BOOK.magic(y) != value or g.power(y) != value:
-			return false
-		if not g.act("end"):
-			return false
+	if g.attack_cost(y) != y.attack_cost + 1:
+		return false
+	var source_side: Dictionary = g.sides[1 - p]
+	source_side.hand = ["Cave of Solitude"]
+	source_side.origins = {0: {"uid": int(y.uid), "key": String(y.key), "magic": int(y.magic)}}
+	source_side.energy = 10
+	g.active = 1 - p
+	var energy_before: int = int(source_side.energy)
+	if g.act("play", 0, int(y.lane)) or source_side.energy != energy_before:
+		return false
+	y.haste = 2
+	if g.attack_cost(y) != y.attack_cost:
+		return false
+	y.haste = 0
+	g.active = p
+	for i in 4:
+		g.act("end")
+	if y.slow != 0 or y.silence != 0:
+		return false
+	g.active = 1 - p
+	g.sides[1 - p].energy = g.attack_cost(y) + 1
+	x.hp = 100
+	x.cap = 100
+	y.tired = false
+	var paid_cost: int = g.attack_cost(y)
+	if not g.act("attack", int(y.lane), int(x.lane)) or not y.tired:
+		return false
+	if int(g.sides[1 - p].energy) != 1 or g.act("attack", int(y.lane), int(x.lane)):
+		return false
+	if paid_cost != int(y.attack_cost):
+		return false
 	g = fixture(db, p, "Cave of Solitude")
-	var x: Dictionary = g.sides[p].row[0]
+	x = g.sides[p].row[0]
 	g.sides[p].hand.append("Cave of Solitude")
 	if not g.act("play") or not g.act("play") or BOOK.magic(x) != 5:
 		return false
@@ -193,6 +233,32 @@ func boundaries(db: Dictionary, p: int) -> bool:
 		g.sides[p].deployed = true
 		if not g.act("play") or g.sides[p].row[0].temp != (6 if spell == "BFFs" else 4):
 			return false
+	g = fixture(db, p, "Yolked Potion")
+	x = g.sides[p].row[0]
+	x.hp = 20
+	if not g.act("play"):
+		return false
+	g._hit(x, 3)
+	if x.hp != 18:
+		return false
+	BOOK.tick(x)
+	if x.fortitude != 1:
+		return false
+	BOOK.tick(x)
+	g._hit(x, 3)
+	if x.fortitude != 0 or x.hp != 15:
+		return false
+	g = fixture(db, p, "Ghost of Maize")
+	y = g.sides[1 - p].row[0]
+	y.armor = 2
+	y.armor_immunity = 2
+	if not g.act("play") or y.armor != 2 or y.aim != 0 or y.counter != 0:
+		return false
+	g = fixture(db, p, "Royal Revelry")
+	x = g.sides[p].row[0]
+	x.shield = false
+	if not g.act("play") or x.armor_immunity != 0:
+		return false
 	return true
 
 
@@ -210,13 +276,15 @@ func carriers(db: Dictionary, p: int) -> bool:
 		var pool: Array = db.cards[key].get("book", Rules.POOLS[key])
 		for i in 6:
 			a.energy = 10
+			x.tired = false # isolate finite-book slots from the one-attack-per-turn contract
 			if not g.act("attack", 0, 1):
 				return false
-			if (
-				a.hand[i] != pool[i % 5]
-				or a.origins[i].uid != x.uid
-				or a.energy != 10 - x.attack_cost
-			):
+			if a.energy != 10 - x.attack_cost:
+				return false
+			if i < 5:
+				if a.hand[i] != pool[i] or a.origins[i].uid != x.uid:
+					return false
+			elif a.hand.size() != 5 or int(x.next_card) != 5:
 				return false
 	return true
 
@@ -230,6 +298,7 @@ func triggers(db: Dictionary, p: int) -> bool:
 	y.shield = true
 	if not g.act("play") or not g.act("attack") or x.hp != 10 or y.shield:
 		return false
+	x.tired = false # second hit in this fixture isolates repeatable life-steal trigger
 	if not g.act("attack") or x.hp != 11:
 		return false
 	g = fixture(db, p, "L04")
@@ -297,6 +366,21 @@ func triggers(db: Dictionary, p: int) -> bool:
 
 
 func run(db: Dictionary) -> bool:
+	BOOK.install(db)
+	var slot_count := 0
+	for creature in BOOK.BOOK:
+		var slots: Array = db.cards[creature].get("book", [])
+		if slots.size() != 5:
+			push_error("Card book must have five slots: " + creature)
+			return false
+		for spell in slots:
+			slot_count += 1
+			if not EXPECT.has(spell) or not BOOK.SPELLS.has(spell):
+				push_error("Card slot has no semantic test: %s:%s" % [creature, spell])
+				return false
+	if slot_count != 100:
+		push_error("Expected exactly 100 card slots, got %d" % slot_count)
+		return false
 	for k in db.cards:
 		if not db.cards[k].hp and k not in EXPECT:
 			return false

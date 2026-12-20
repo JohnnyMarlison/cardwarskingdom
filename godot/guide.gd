@@ -29,7 +29,7 @@ func update_view(delta: float) -> void:
 	if board.selection == "attack":
 		if card != "":
 			clear()
-		cost = side.row[source].attack_cost
+		cost = g.attack_cost(side.row[source])
 	else:
 		var id: String = side.hand[source]
 		if id != card:

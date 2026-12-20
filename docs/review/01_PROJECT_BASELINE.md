@@ -1,0 +1,51 @@
+# PROJECT 360° — baseline
+
+## Repository snapshot
+
+- Branch: `arena/8d63dd10-cardwarskingdom` (active; branch name fixed).
+- HEAD at snapshot: `bc78d97` (`Expose Mesa trace lines in check annotations`).
+- Base/task movement: `b10bc14` → `4971a0b` (fast-forward adding the full PROJECT 360° task) → `9c27560` (fix parser failure) → `13ccc25` (Mesa context instrumentation) → `bc78d97` (export selected trace lines in GitHub annotations).
+- The newest ten commits at this point are `bc78d97`, `13ccc25`, `9c27560`, `4971a0b`, `b10bc14`, `d90f2e1`, `5aac575`, `021e7bd`, `789d536`, `58315b1`.
+- Working tree is **not clean**. The 360° source task is committed. A substantial prior PHASE D–M change set, save-process test harness and several progress docs remain uncommitted. See `git status`; CI through `bc78d97` does not exercise that uncommitted overlay.
+- An unrelated existing untracked Windows HUD ZIP is intentionally not included in audit changes or commits.
+
+## Runtime and tools
+
+| Item | Observed baseline | Evidence / limits |
+|---|---|---|
+| Godot | 4.4.1 stable, official build `49a5bc7b6` | Installed by the existing GitHub Actions workflows from `godotengine/godot-builds`; CI verified the install step. Local `godot`/`godot4` and executable searches under `/home/user`, `/usr/local`, `/opt` found none. |
+| Download trust | Official GitHub release URL plus downloaded `SHA512-SUMS.txt` and `sha512sum -c` in `godot.yml` | Do not disable TLS verification. A prior local release-asset fetch failed TLS, but remote CI is available, so that is not a runtime-testing blocker. |
+| Renderer | Godot `GL Compatibility` / `gl_compatibility` | `godot/project.godot`; Mesa visual workflow forces software GL with `LIBGL_ALWAYS_SOFTWARE=1` and uses `xvfb-run`. |
+| Export templates | Fetched by CI; Windows export and native launch ran there | No verified local template installation. |
+| Python | 3.11.2 (system and `.venv`) | Python suite has 138 tests in historical reports; those tests do not execute Godot. |
+| Python dependencies | `pygame-ce==2.5.8`, `pytest>=8,<10`; CI Windows workflow also installs PyInstaller | `requirements.txt`; Godot runtime checks use GDScript and do not depend on Python as a game runtime. |
+| Main project scene | `res://jck_duel.tscn` | `godot/project.godot` `run/main_scene`; startup wires `hub.gd`, Journey and JCK. |
+| Replay/reference scene | `res://arena.tscn` | Existing Godot 3D replay workflow exercises it. It is not the campaign's main scene. |
+| Relevant workflows | `.github/workflows/godot.yml`, `jck.yml`, `windows.yml` | `godot.yml`: replay, animation, RNG/fog, input walkthrough, native campaign, sandbox, export, Windows verify, Mesa. `jck.yml`: lint, JCK, faction matrix, Journey, duel scene. `windows.yml` is a separate Python/PyInstaller app build and is not proof of Godot export. |
+
+## Verified CI baseline before the uncommitted PHASE changes
+
+| Run / commit | Workflow result | Confirmed facts |
+|---|---|---|
+| `50684251250` / `9c27560` | JCK rules **PASSED** | Godot install and lint passed; headless JCK checks passed; faction matrix **48** scheduled games completed with no round-limit result; Journey Alpha checks passed; JCK duel scene passed; reference Python AI sandbox passed. This is not the requested expanded 320-game matrix. |
+| `50684251259` / `9c27560` | Godot 3D replay workflow **FAILED overall** | The `scene` job passed replay, animation, fog/RNG, Mouse walkthrough, native campaign/balance, sandbox, export, ClamAV, pack and native Windows verification. The separate Mesa `visual-smoke` job failed with `Condition "!is_inside_tree()" is true. Returning: Transform2D()` during diagnostic gesture 51 at `(640, 668)`. |
+| `50684251195` / `9c27560` | Windows build **PASSED** | Workflow built artifact `PathToJake-Windows` (15,156,623 bytes); unrelated to the Godot Windows export. |
+| `50684047912` / `4971a0b` | JCK rules **FAILED** | JCK headless, 48-game matrix and Journey tests passed; duel scene failed to compile `input_check.gd:96` (`Cannot infer the type of "controls"`). |
+| `50684047957` / `4971a0b` | Godot 3D replay workflow **FAILED** | Replay, animation and fog/RNG passed; Mouse walkthrough timed out (124) after the same GDScript compile failure. |
+| `50684047959` / `4971a0b` | Windows build **PASSED** | Godot workflow exported and natively verified the Windows game; artifacts included `Valley-Beta-Windows` (76,584,673 bytes) and `Valley-Godot-4.4.1-Pack` (42,485,155 bytes). |
+| `50684674772` / `13ccc25` | Godot 3D replay **FAILED overall** | Scene job passed all replay/input/campaign/export/native steps; Mesa still failed the transform condition. |
+| `50684674786` / `13ccc25` | JCK rules **PASSED** | Lint, headless JCK, 48-game matrix, Journey, duel scene and Python sandbox passed. |
+| `50684674775` / `13ccc25` | Windows build **PASSED** | Python/PyInstaller application build; not Godot export evidence. |
+| `50684958906` / `bc78d97` | Godot 3D replay **FAILED overall** | Scene/export/native Windows job passed. Mesa job failed again; annotations expose Control scan paths and the repeated `!is_inside_tree()` error, but not the call stack. |
+| `50684958860` / `bc78d97` | JCK rules **PASSED** | Lint, JCK, Journey, duel scene and 48-game matrix passed. |
+| `50684958867` / `bc78d97` | Windows build **PASSED** | Separate Python/PyInstaller build. |
+
+The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`. Godot runtime was therefore **restored via CI** at that commit; local runtime remains unavailable. Instrumentation at `13ccc25`/`bc78d97` did not close Mesa: repeated scan messages are visible via check annotations, but the current output still omits the call stack and failure root.
+
+## Evidence access boundary
+
+`gh api` can read run/job/check annotations. Downloading the visual job artifact through the documented GitHub API URL redirects to `productionresultssa19.blob.core.windows.net`, which returned `EOF` in this sandbox. `gh run view --log-failed` similarly redirected to `results-receiver.actions.githubusercontent.com` and returned `EOF`. Both hosts are outside the sandbox's outbound-host allowlist. This blocks local retrieval of complete hosted logs/screenshots, **not** execution of workflows. The visual workflow was updated to surface filtered failure context in the GitHub Step Summary; confirm that summary is exposed before treating it as a sufficient replacement for the full artifact.
+
+## Important distinction
+
+CI results above are attached to exact commits and do not test the current uncommitted PHASE D–M source changes. Once those changes are committed to this active branch, run the JCK and Godot workflows again and update this baseline with those new run IDs. Do not treat the prior Windows artifact as a build of the uncommitted source overlay.

@@ -59,7 +59,10 @@ const OUTER = [[300, 3000, 14], [5000, 16000, 6], [12000, 22000, 1]]
 const CENTER = [[10000, 25000, 10], [25000, 35000, 10], [35000, 55000, 3]]
 const MINES = [1, 1, 1, 1, 2, 2, 2, 2, 7, 8, 9, 10, 11, 11]
 const PASS_VALUE = 45000
+const SAVE_FORMAT_VERSION = 1
 var grid := AStarGrid2D.new()
+var rng := RandomNumberGenerator.new()
+var load_status := "UNINITIALIZED"
 var state: Dictionary = {}
 var pending := -1
 var battle_serial := 0
@@ -92,15 +95,22 @@ func roll_bot(f: int) -> int:
 	# Чат батча: соперник выбирается случайно из пула фракций (не родная).
 	var opts := [0, 1, 2, 3]
 	opts.erase(f)
-	return opts[randi_range(0, opts.size() - 1)]
+	return opts[rng.randi_range(0, opts.size() - 1)]
 
 
 func start(
-	f: int, chosen: int = -1, gift: int = -1, bot: int = -1, bot_hero: int = -1, bot_gift: int = -1
+	f: int, chosen: int = -1, gift: int = -1, bot: int = -1, bot_hero: int = -1,
+	bot_gift: int = -1, seed_value: int = -1
 ) -> void:
+	var actual_seed: int = seed_value if seed_value >= 0 else int(randi())
+	rng.seed = actual_seed
 	var hero := chosen if chosen in range(3) else f % 3
 	var foe: int = bot if bot in range(4) and bot != f else roll_bot(f)
 	state = {
+		"format_version": SAVE_FORMAT_VERSION,
+		"campaign_id": "C4-%d-%d-%d" % [actual_seed, f, int(rng.randi())],
+		"seed": actual_seed,
+		"rng_state": rng.state,
 		"home": f,
 		"seen": {},
 		"walls": {},
@@ -126,9 +136,12 @@ func start(
 			"districts": {},
 			"built": {},
 			"reserve": {},
-		"taken": [BASE[foe]],
-		"seen": {},
-		"gold": 10000,
+			"taken": [BASE[foe]],
+			"seen": {},
+			"known_sites": {},
+			"known_walls": {},
+			"known_roads": {},
+			"gold": 10000,
 			"wood": 4,
 			"ore": 4,
 			"rare": [4, 4, 4, 4],
@@ -184,7 +197,7 @@ func start(
 	elif gift in range(3, 7):
 		state.rare[gift - 3] += 2
 	elif gift == 7:
-		var relic := randi_range(0, 3)
+		var relic := rng.randi_range(0, 3)
 		state.traits[relic] += 1
 		state.start_relic = relic
 		state.start_owner = hero
@@ -194,7 +207,7 @@ func start(
 		state.values[GATE[i]] = PASS_VALUE
 		_guard(GATE[i], 5)
 		if i != f:
-			state.guards[BASE[i]] = ARMY[i].slice(0, randi_range(2, 4))
+			state.guards[BASE[i]] = ARMY[i].slice(0, rng.randi_range(2, 4))
 	for q in 5:
 		var pool := []
 		for i in W * W:
@@ -202,11 +215,11 @@ func start(
 				var p := cell(i) - cell(MID)
 				if p.x == 0 or p.y == 0:
 					state.roads[i] = true
-				elif p.x % 3 == 0 and p.y % 3 == 0 and randf() < 0.72:
+				elif p.x % 3 == 0 and p.y % 3 == 0 and rng.randf() < 0.72:
 					state.walls[i] = true
 				else:
 					pool.append(i)
-		pool.shuffle()
+		_shuffle(pool)
 		_populate(q, pool)
 	# H20 (чат 17.12): охрана внешних жилищ — 2–4 бойца; но если замков
 	# фракции героя на карте больше двух — сразу без охраны.
@@ -217,7 +230,7 @@ func start(
 	if fc18 <= 2:
 		for id18 in state.sites:
 			if state.sites[id18] == 18:
-				_guard(id18, randi_range(3, 4))
+				_guard(id18, rng.randi_range(3, 4))
 	_prepare_grid()
 	grow()
 	reveal(state.pos)
@@ -226,7 +239,7 @@ func start(
 	state.skills = _roll_skills(2)
 	state.bot_ai.skills = _roll_skills(2)
 	if bot_gift == 7:
-		var bot_relic: int = randi_range(0, 3)
+		var bot_relic: int = rng.randi_range(0, 3)
 		state.bot_ai.traits[bot_relic] += 1
 	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
 	state.moves = 900 if knows("endur") else 800
@@ -252,7 +265,7 @@ func _populate(q: int, pool: Array) -> void:
 		state.sites[id] = kind
 		if kind == 0:
 			state.towns.append(id)
-			state.factions.append(randi_range(0, 3))
+			state.factions.append(rng.randi_range(0, 3))
 			state.levels.append(0)
 		if kind == 17:
 			# MQ06: банк — охрана 4–5 бойцов (как в центре/на заставе).
@@ -261,31 +274,39 @@ func _populate(q: int, pool: Array) -> void:
 			# H20: охрану внешнего жилища решаем после генерации —
 			# правило «больше двух замков фракции — без охраны».
 			pass
-		elif center or kind == 0 or randf() < 0.2:
+		elif center or kind == 0 or rng.randf() < 0.2:
 			_guard(id, 5 if center else 2)
 	# Density is a relative weight, not a fixed count per map.
 	var bands: Array = CENTER if center else OUTER
 	for j in 12 if center else 9:
 		var id: int = pool.pop_back()
-		var roll := randi_range(1, 23 if center else 21)
+		var roll := rng.randi_range(1, 23 if center else 21)
 		for band in bands:
 			roll -= band[2]
 			if roll <= 0:
-				state.values[id] = randi_range(band[0], band[1])
+				state.values[id] = rng.randi_range(band[0], band[1])
 				break
-		state.sites[id] = 5 if randf() < 0.35 else 6
-		state.loot[id] = randi_range(0, 3)
+		state.sites[id] = 5 if rng.randf() < 0.35 else 6
+		state.loot[id] = rng.randi_range(0, 3)
 		if center or state.values[id] >= 5000 or state.sites[id] == 5:
 			_guard(id, clampi(1 + ceili(state.values[id] / 12000.0), 4 if center else 2, 5))
 
 
+func _shuffle(values: Array) -> void:
+	for i in range(values.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var swap = values[i]
+		values[i] = values[j]
+		values[j] = swap
+
+
 func _guard(id: int, count: int) -> void:
-	var team: Array = ARMY.pick_random().duplicate()
-	team.shuffle()
+	var team: Array = ARMY[rng.randi_range(0, ARMY.size() - 1)].duplicate()
+	_shuffle(team)
 	var size := (
-		randi_range(4, 5)
+		rng.randi_range(4, 5)
 		if count == 5
-		else (randi_range(1, 2) if count == 2 else randi_range(2, 4))
+		else (rng.randi_range(1, 2) if count == 2 else rng.randi_range(2, 4))
 	)
 	state.guards[id] = team.slice(0, size)
 
@@ -298,71 +319,573 @@ func faction(q: int) -> int:
 	return state.get("factions", [0, 1, 2, 3])[q]
 
 
-func save() -> void:
-	state.pending = pending
+func save() -> bool:
 	if file.is_empty():
-		return
+		load_status = "DISABLED"
+		return true
+	if state.is_empty():
+		note = "Нет партии для сохранения."
+		return false
+	state.format_version = SAVE_FORMAT_VERSION
+	state.pending = pending
+	state.rng_state = rng.state
+	if not _valid_save_state(state, SAVE_FORMAT_VERSION):
+		note = "Состояние партии не прошло проверку; файл сохранения не изменён."
+		load_status = "INVALID_STATE"
+		return false
+	if (
+		load_status in ["CORRUPT", "UNSUPPORTED_VERSION", "MIGRATION_ERROR"]
+		and FileAccess.file_exists(file)
+	):
+		var rejected_backup := file + ".rejected.%d.bak" % Time.get_unix_time_from_system()
+		var backup_error: int = DirAccess.copy_absolute(
+			ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(rejected_backup)
+		)
+		if backup_error != OK:
+			note = "Старое сохранение не перезаписано: не удалось создать защитную копию."
+			load_status = "WRITE_ERROR"
+			return false
+	var target_path: String = ProjectSettings.globalize_path(file)
+	var target_dir: String = target_path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(target_dir):
+		var mkdir_error: int = DirAccess.make_dir_recursive_absolute(target_dir)
+		if mkdir_error != OK and not DirAccess.dir_exists_absolute(target_dir):
+			note = "Не удалось создать каталог сохранения."
+			load_status = "WRITE_ERROR"
+			return false
+	var temporary_path: String = file + ".tmp"
 	var config := ConfigFile.new()
+	config.set_value("world", "format_version", SAVE_FORMAT_VERSION)
 	config.set_value("world", "cross", state)
-	if config.save(file + ".tmp") != OK or DirAccess.rename_absolute(file + ".tmp", file) != OK:
-		note = "Ошибка записи"
-
-
-func load_game() -> void:
-	active_battle_token = ""
-	var config := ConfigFile.new()
-	if not file.is_empty() and config.load(file) == OK:
-		state = config.get_value("world", "cross", {})
-		if not state.is_empty() and not state.has("rare"):
-			state.rare = [0, 0, 0, 0]
-		if not state.is_empty() and not state.has("xp"):
-			state.xp = 0
-			state.atk = 0
-			state.def = 0
-		if not state.is_empty() and not state.has("bot_f"):
-			# Старые сохранения: фракция соперника выводится из его позиции.
-			state.bot_f = BASE.find(state.bot) if state.bot in BASE else -1
-			state.bot_hero = -1
-			state.bot_gift = -1
-		if not state.is_empty() and not state.has("skills"):
-			state.skills = _roll_skills(2)
-		if not state.is_empty() and not state.has("reserve"):
-			state.reserve = {}
-		if not state.is_empty() and not state.has("outcome"):
-			state.outcome = ""
-		if not state.is_empty() and not state.has("bot_ai"):
-			var foe: int = int(state.get("bot_f", -1))
-			if foe in range(4):
-				state.bot_ai = {
-					"faction": foe, "home": BASE[foe], "pos": int(state.get("bot", BASE[foe])),
-					"army": ARMY[foe].slice(0, 2), "towns": [BASE[foe]],
-					"levels": {}, "districts": {}, "built": {}, "reserve": {},
-					"taken": [BASE[foe]], "gold": 10000, "wood": 4, "ore": 4,
-					"rare": [4, 4, 4, 4], "moves": 800, "xp": 0, "atk": 0,
-					"def": 0, "traits": [0, 0, 0, 0], "skills": []
-				}
-				state.bot_ai.levels[BASE[foe]] = 0
-				state.bot_ai.skills = _roll_skills(2)
-				for slot in 2:
-					var unit: String = ARMY[foe][slot]
-					state.bot_ai.reserve[unit] = 1
-				var old_gift: int = int(state.get("bot_gift", -1))
-				if old_gift == 0:
-					state.bot_ai.gold += 500
-				elif old_gift == 1:
-					state.bot_ai.wood += 4
-				elif old_gift == 2:
-					state.bot_ai.ore += 4
-				elif old_gift in range(3, 7):
-					state.bot_ai.rare[old_gift - 3] += 2
-				elif old_gift == 7:
-					var old_relic: int = randi_range(0, 3)
-					state.bot_ai.traits[old_relic] += 1
+	var write_error: int = config.save(temporary_path)
+	if write_error != OK:
+		note = "Не удалось записать временное сохранение (%d)." % write_error
+		load_status = "WRITE_ERROR"
+		return false
+	var verification := ConfigFile.new()
+	if verification.load(temporary_path) != OK:
+		note = "Временное сохранение не читается; предыдущее сохранение сохранено."
+		load_status = "WRITE_ERROR"
+		return false
+	var verified_state: Variant = verification.get_value("world", "cross", {})
+	if not _valid_save_state(verified_state, SAVE_FORMAT_VERSION):
+		note = "Временное сохранение не прошло проверку целостности."
+		load_status = "WRITE_ERROR"
+		return false
+	var backup_path: String = file + ".previous"
+	var backup_temp: String = file + ".previous.tmp"
+	if FileAccess.file_exists(file):
+		var backup_copy_error: int = DirAccess.copy_absolute(
+			ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(backup_temp)
+		)
+		if backup_copy_error != OK:
+			note = "Не удалось создать резервную копию; прежнее сохранение не изменено."
+			load_status = "WRITE_ERROR"
+			return false
+		if FileAccess.file_exists(backup_path):
+			var remove_backup_error: int = DirAccess.remove_absolute(
+				ProjectSettings.globalize_path(backup_path)
+			)
+			if remove_backup_error != OK:
+				note = "Не удалось заменить резервную копию; прежнее сохранение не изменено."
+				load_status = "WRITE_ERROR"
+				return false
+		var backup_rename_error: int = DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(backup_temp), ProjectSettings.globalize_path(backup_path)
+		)
+		if backup_rename_error != OK:
+			note = "Не удалось закрепить резервную копию; прежнее сохранение не изменено."
+			load_status = "WRITE_ERROR"
+			return false
+	var temporary_absolute: String = ProjectSettings.globalize_path(temporary_path)
+	var rename_error: int = DirAccess.rename_absolute(temporary_absolute, target_path)
+	if rename_error != OK and FileAccess.file_exists(file):
+		var hold_path: String = file + ".replace-hold.%d" % Time.get_unix_time_from_system()
+		var hold_absolute: String = ProjectSettings.globalize_path(hold_path)
+		var hold_error: int = DirAccess.rename_absolute(target_path, hold_absolute)
+		if hold_error == OK:
+			rename_error = DirAccess.rename_absolute(temporary_absolute, target_path)
+			if rename_error != OK:
+				DirAccess.rename_absolute(hold_absolute, target_path)
 			else:
-				state.bot_ai = {}
-		pending = state.get("pending", -1)
-		if not state.is_empty():
-			_prepare_grid()
+				DirAccess.remove_absolute(hold_absolute)
+	if rename_error != OK:
+		note = (
+			"Не удалось заменить сохранение (%d); предыдущий файл оставлен без изменений."
+			% rename_error
+		)
+		load_status = "WRITE_ERROR"
+		return false
+	load_status = "SAVED"
+	return true
+
+
+func load_game() -> bool:
+	active_battle_token = ""
+	state = {}
+	pending = -1
+	if file.is_empty() or not FileAccess.file_exists(file):
+		load_status = "NO_SAVE"
+		note = ""
+		return false
+	var config := ConfigFile.new()
+	var read_error: int = config.load(file)
+	if read_error != OK:
+		load_status = "CORRUPT"
+		note = "Сохранение повреждено (%d). Исходный файл оставлен без изменений." % read_error
+		return false
+	var version_value: Variant = config.get_value("world", "format_version", 0)
+	if typeof(version_value) != TYPE_INT:
+		load_status = "CORRUPT"
+		note = "Версия формата сохранения повреждена; исходный файл не изменён."
+		return false
+	var version: int = int(version_value)
+	if version < 0 or version > SAVE_FORMAT_VERSION:
+		load_status = "UNSUPPORTED_VERSION"
+		note = "Версия сохранения %d не поддерживается; исходный файл не изменён." % version
+		return false
+	var candidate: Variant = config.get_value("world", "cross", {})
+	if not _valid_save_state(candidate, version):
+		load_status = "CORRUPT"
+		note = "Структура сохранения повреждена; исходный файл не изменён."
+		return false
+	var migrated: bool = version < SAVE_FORMAT_VERSION
+	var loaded: Dictionary = (candidate as Dictionary).duplicate(true)
+	var saved_seed: int = int(loaded.get("seed", absi(hash(JSON.stringify(loaded)))))
+	rng.seed = maxi(0, saved_seed)
+	if loaded.has("rng_state") and typeof(loaded.rng_state) == TYPE_INT:
+		rng.state = int(loaded.rng_state)
+	if migrated:
+		var backup_path := file + ".legacy-v%d.%d.bak" % [version, Time.get_unix_time_from_system()]
+		var backup_error: int = DirAccess.copy_absolute(
+			ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(backup_path)
+		)
+		if backup_error != OK:
+			load_status = "MIGRATION_BACKUP_ERROR"
+			note = (
+				"Не удалось создать резервную копию старого сохранения (%d). Исходник не изменён."
+				% backup_error
+			)
+			return false
+		loaded = _migrate_legacy_state(loaded, version, saved_seed)
+		if not _valid_save_state(loaded, SAVE_FORMAT_VERSION):
+			load_status = "MIGRATION_ERROR"
+			note = "Старое сохранение не удалось безопасно преобразовать; исходник и копия сохранены."
+			return false
+	state = loaded
+	pending = int(state.get("pending", -1))
+	_prepare_grid()
+	if migrated:
+		if save():
+			load_status = "MIGRATED"
+			note = "Сохранение обновлено; оригинал сохранён в резервной копии."
+		else:
+			load_status = "MIGRATED_UNSAVED"
+	else:
+		load_status = "LOADED"
+		note = ""
+	return true
+
+
+func _migrate_legacy_state(old: Dictionary, old_version: int, saved_seed: int) -> Dictionary:
+	var migrated: Dictionary = old.duplicate(true)
+	migrated.format_version = SAVE_FORMAT_VERSION
+	migrated.seed = saved_seed
+	migrated.campaign_id = String(migrated.get(
+		"campaign_id", "legacy-v%d-%d-%d" % [old_version, int(migrated.home), int(migrated.day)]
+	))
+	migrated.rng_state = rng.state
+	migrated.towns = migrated.get("towns", migrated.get("cities", BASE.duplicate()))
+	if not migrated.has("factions") or not migrated.factions is Array:
+		var factions: Array = []
+		for city in migrated.towns:
+			var base_owner: int = BASE.find(int(city))
+			factions.append(base_owner if base_owner >= 0 else int(migrated.home))
+		migrated.factions = factions
+	elif migrated.factions.size() != migrated.towns.size():
+		return {}
+	if not migrated.has("levels") or not migrated.levels is Array:
+		var old_levels: Variant = migrated.get("city_levels", {})
+		var levels: Array = []
+		for city in migrated.towns:
+			var level: int = int(old_levels.get(city, 0)) if old_levels is Dictionary else 0
+			levels.append(clampi(level, 0, 3))
+		migrated.levels = levels
+	elif migrated.levels.size() != migrated.towns.size():
+		return {}
+	if not migrated.has("army"):
+		migrated.army = migrated.get("units", migrated.get("troops", []))
+	if not migrated.has("taken"):
+		migrated.taken = [BASE[int(migrated.home)]]
+	migrated.pending = int(migrated.get("pending", -1))
+	migrated.seen = _as_dict(migrated.get("seen", {}))
+	migrated.walls = _as_dict(migrated.get("walls", {}))
+	migrated.roads = _as_dict(migrated.get("roads", {}))
+	migrated.values = _as_dict(migrated.get("values", {}))
+	migrated.guards = _as_dict(migrated.get("guards", {}))
+	migrated.loot = _as_dict(migrated.get("loot", {}))
+	migrated.sites = _as_dict(migrated.get("sites", {}))
+	migrated.rare = migrated.get("rare", [0, 0, 0, 0])
+	migrated.moves = int(migrated.get("moves", 800))
+	migrated.gold = int(migrated.get("gold", 10000))
+	migrated.wood = int(migrated.get("wood", 4))
+	migrated.ore = int(migrated.get("ore", 4))
+	migrated.traits = migrated.get("traits", [0, 0, 0, 0])
+	migrated.built = _as_dict(migrated.get("built", {}))
+	migrated.districts = _as_dict(migrated.get("districts", {}))
+	migrated.garrison = _as_dict(migrated.get("garrison", {}))
+	migrated.ext_reserve = _as_dict(migrated.get("ext_reserve", {}))
+	migrated.reserve = _as_dict(migrated.get("reserve", {}))
+	migrated.xp = int(migrated.get("xp", 0))
+	migrated.atk = int(migrated.get("atk", 0))
+	migrated.def = int(migrated.get("def", 0))
+	migrated.bot_f = int(migrated.get(
+		"bot_f", BASE.find(int(migrated.get("bot", -1)))
+	))
+	migrated.bot_hero = int(migrated.get("bot_hero", -1))
+	migrated.bot_gift = int(migrated.get("bot_gift", -1))
+	migrated.skills = migrated.get("skills", _roll_skills(2))
+	migrated.reserve = migrated.get("reserve", {})
+	migrated.outcome = String(migrated.get("outcome", ""))
+	migrated.districts = migrated.get("districts", {})
+	migrated.garrison = migrated.get("garrison", {})
+	migrated.ext_reserve = migrated.get("ext_reserve", {})
+	migrated.meet = int(migrated.get("meet", -1))
+	migrated.hero = int(migrated.get("hero", int(migrated.home) % 3))
+	migrated.party = migrated.get("party", {int(migrated.hero): {}})
+	if migrated.has("bot_ai"):
+		if not migrated.bot_ai is Dictionary:
+			return {}
+		migrated.bot_ai = migrated.bot_ai.duplicate(true)
+	else:
+		migrated.bot_ai = _legacy_bot_state(migrated)
+		if migrated.bot_ai.is_empty():
+			return {}
+	var ai: Dictionary = migrated.bot_ai
+	var foe: int = int(migrated.get("bot_f", -1))
+	if not ai.is_empty():
+		ai["faction"] = int(ai.get("faction", foe))
+		ai["home"] = int(ai.get("home", BASE[foe] if foe in range(4) else int(migrated.bot)))
+		ai["pos"] = int(ai.get("pos", migrated.bot))
+		ai["army"] = ai.get("army", ARMY[foe].slice(0, 2) if foe in range(4) else [])
+		ai["towns"] = ai.get("towns", [int(ai.home)])
+		ai["levels"] = ai.get("levels", {int(ai.home): 0})
+		ai["districts"] = ai.get("districts", {})
+		ai["built"] = ai.get("built", {})
+		ai["reserve"] = ai.get("reserve", {})
+		ai["taken"] = ai.get("taken", [int(ai.home)])
+		ai["seen"] = ai.get("seen", {})
+		ai["known_sites"] = ai.get("known_sites", {})
+		ai["known_walls"] = ai.get("known_walls", {})
+		ai["known_roads"] = ai.get("known_roads", {})
+		ai["gold"] = int(ai.get("gold", 10000))
+		ai["wood"] = int(ai.get("wood", 4))
+		ai["ore"] = int(ai.get("ore", 4))
+		ai["rare"] = ai.get("rare", [4, 4, 4, 4])
+		ai["moves"] = int(ai.get("moves", 800))
+		ai["xp"] = int(ai.get("xp", 0))
+		ai["atk"] = int(ai.get("atk", 0))
+		ai["def"] = int(ai.get("def", 0))
+		ai["traits"] = ai.get("traits", [0, 0, 0, 0])
+		ai["skills"] = ai.get("skills", [])
+		migrated.bot_ai = ai
+	return migrated
+
+
+func _legacy_bot_state(saved: Dictionary) -> Dictionary:
+	var foe: int = int(saved.get("bot_f", -1))
+	if foe not in range(4):
+		return {}
+	var bot_state := {
+		"faction": foe, "home": BASE[foe], "pos": int(saved.get("bot", BASE[foe])),
+		"army": ARMY[foe].slice(0, 2), "towns": [BASE[foe]],
+		"levels": {BASE[foe]: 0}, "districts": {}, "built": {}, "reserve": {},
+		"taken": [BASE[foe]], "seen": {}, "known_sites": {}, "known_walls": {},
+		"known_roads": {}, "gold": 10000, "wood": 4, "ore": 4,
+		"rare": [4, 4, 4, 4], "moves": 800, "xp": 0, "atk": 0,
+		"def": 0, "traits": [0, 0, 0, 0], "skills": []
+	}
+	for slot in 2:
+		var unit: String = ARMY[foe][slot]
+		bot_state.reserve[unit] = 1
+	return bot_state
+
+
+func _valid_save_state(value: Variant, version: int) -> bool:
+	if not value is Dictionary or value.is_empty():
+		return false
+	var candidate: Dictionary = value
+	for key in ["home", "day", "pos", "bot", "sites", "guards", "walls", "roads", "seen"]:
+		if not candidate.has(key):
+			return false
+	if version >= SAVE_FORMAT_VERSION:
+		for key in [
+			"army", "towns", "factions", "levels", "taken", "gold", "wood", "ore",
+			"moves", "hero", "meet", "rare", "traits", "skills", "party", "values", "loot",
+			"pending", "outcome"
+		]:
+			if not candidate.has(key):
+				return false
+	if typeof(candidate.get("home")) != TYPE_INT or int(candidate.home) not in range(4):
+		return false
+	if typeof(candidate.get("day")) != TYPE_INT or int(candidate.day) < 1:
+		return false
+	if typeof(candidate.get("pos")) != TYPE_INT or int(candidate.pos) not in range(W * W):
+		return false
+	if (
+		typeof(candidate.get("bot")) != TYPE_INT
+		or int(candidate.bot) < -1
+		or int(candidate.bot) >= W * W
+	):
+		return false
+	var towns_value: Variant = candidate.get("towns", candidate.get("cities", BASE))
+	if not towns_value is Array or towns_value.is_empty() or towns_value.size() > 128:
+		return false
+	var factions_value: Variant = candidate.get("factions", [])
+	var levels_value: Variant = candidate.get("levels", candidate.get("city_levels", []))
+	if version >= SAVE_FORMAT_VERSION:
+		if not factions_value is Array or not levels_value is Array:
+			return false
+		if factions_value.size() != towns_value.size() or levels_value.size() != towns_value.size():
+			return false
+	for i in towns_value.size():
+		if typeof(towns_value[i]) != TYPE_INT or int(towns_value[i]) not in range(W * W):
+			return false
+		if version >= SAVE_FORMAT_VERSION:
+			if typeof(factions_value[i]) != TYPE_INT or int(factions_value[i]) not in range(4):
+				return false
+			if typeof(levels_value[i]) != TYPE_INT or int(levels_value[i]) not in range(4):
+				return false
+	var army_value: Variant = candidate.get(
+		"army", candidate.get("units", candidate.get("troops", []))
+	)
+	if not _valid_creature_array(army_value, 7):
+		return false
+	var taken_value: Variant = candidate.get("taken", [])
+	if not _valid_int_array(taken_value, 3025, 0, W * W - 1):
+		return false
+	for key in ["sites", "guards", "walls", "roads", "seen"]:
+		if not candidate[key] is Dictionary:
+			return false
+	for id in candidate.sites:
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		if typeof(candidate.sites[id]) != TYPE_INT or int(candidate.sites[id]) not in range(19):
+			return false
+	for id in candidate.guards:
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		if not _valid_creature_array(candidate.guards[id], 7):
+			return false
+	for key in ["walls", "roads", "seen"]:
+		for id in candidate[key]:
+			if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+				return false
+			if typeof(candidate[key][id]) != TYPE_BOOL:
+				return false
+	if typeof(candidate.get("pending", -1)) != TYPE_INT:
+		return false
+	var pending_id: int = int(candidate.get("pending", -1))
+	if pending_id < -1 or pending_id >= W * W:
+		return false
+	var outcome_value: Variant = candidate.get("outcome", "")
+	if typeof(outcome_value) != TYPE_STRING or String(outcome_value) not in ["", "victory", "defeat"]:
+		return false
+	for key in ["values", "loot", "built", "districts", "garrison", "reserve", "ext_reserve"]:
+		if candidate.has(key) and not candidate[key] is Dictionary:
+			return false
+	for key in ["rare", "traits"]:
+		if candidate.has(key) and not _valid_int_array(candidate[key], 4, 0, 1000000):
+			return false
+	for key in ["gold", "wood", "ore", "moves", "xp", "atk", "def", "hero", "meet"]:
+		if candidate.has(key) and typeof(candidate[key]) != TYPE_INT:
+			return false
+	for key in ["gold", "wood", "ore", "moves", "xp", "atk", "def"]:
+		if int(candidate.get(key, 0)) < 0:
+			return false
+	if int(candidate.get("hero", 0)) not in range(3):
+		return false
+	var skills_value: Variant = candidate.get("skills", [])
+	if not skills_value is Array or skills_value.size() > SKILLS.size():
+		return false
+	for skill in skills_value:
+		if typeof(skill) != TYPE_STRING or not SKILLS.has(String(skill)):
+			return false
+	var party_value: Variant = candidate.get("party", {})
+	if not party_value is Dictionary or party_value.size() > 3:
+		return false
+	for hero_id in party_value:
+		if typeof(hero_id) != TYPE_INT or int(hero_id) not in range(3):
+			return false
+		var hero_state: Variant = party_value[hero_id]
+		if not hero_state is Dictionary:
+			return false
+		for key in ["pos", "moves", "xp", "atk", "def"]:
+			if hero_state.has(key) and typeof(hero_state[key]) != TYPE_INT:
+				return false
+		if hero_state.has("pos") and int(hero_state.pos) not in range(W * W):
+			return false
+		for key in ["moves", "xp", "atk", "def"]:
+			if int(hero_state.get(key, 0)) < 0:
+				return false
+		if hero_state.has("army") and not _valid_creature_array(hero_state.army, 7):
+			return false
+		if hero_state.has("traits") and not _valid_int_array(hero_state.traits, 4, 0, 1000000):
+			return false
+		if hero_state.has("skills"):
+			if not hero_state.skills is Array or hero_state.skills.size() > SKILLS.size():
+				return false
+			for skill in hero_state.skills:
+				if typeof(skill) != TYPE_STRING or not SKILLS.has(String(skill)):
+					return false
+	if version >= SAVE_FORMAT_VERSION and int(candidate.hero) not in party_value:
+		return false
+	for id in candidate.get("values", {}):
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		if typeof(candidate["values"][id]) != TYPE_INT or int(candidate["values"][id]) < 0:
+			return false
+	for id in candidate.get("loot", {}):
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		if typeof(candidate.loot[id]) != TYPE_INT or int(candidate.loot[id]) not in range(4):
+			return false
+	for id in candidate.get("garrison", {}):
+		if typeof(id) != TYPE_INT or int(id) not in range(towns_value.size()):
+			return false
+		if not _valid_creature_array(candidate.garrison[id], 7):
+			return false
+	for id in candidate.get("ext_reserve", {}):
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		if not _valid_creature_counts(candidate.ext_reserve[id]):
+			return false
+	for key in ["built", "districts"]:
+		for id in candidate.get(key, {}):
+			if typeof(id) != TYPE_INT or int(id) < 0 or int(id) >= max(towns_value.size(), W * W):
+				return false
+			if typeof(candidate[key][id]) != TYPE_INT or int(candidate[key][id]) < 0:
+				return false
+	for unit in candidate.get("reserve", {}):
+		if typeof(unit) != TYPE_STRING or not _valid_creature_array([unit], 1):
+			return false
+		if typeof(candidate.reserve[unit]) != TYPE_INT or int(candidate.reserve[unit]) < 0:
+			return false
+	if version >= SAVE_FORMAT_VERSION:
+		if typeof(candidate.get("format_version", -1)) != TYPE_INT:
+			return false
+		if int(candidate.format_version) != SAVE_FORMAT_VERSION:
+			return false
+		if typeof(candidate.get("campaign_id", null)) != TYPE_STRING:
+			return false
+		if String(candidate.campaign_id).is_empty():
+			return false
+		if typeof(candidate.get("seed", null)) != TYPE_INT:
+			return false
+		if typeof(candidate.get("rng_state", null)) != TYPE_INT:
+			return false
+		if typeof(candidate.get("bot_ai", null)) != TYPE_DICTIONARY:
+			return false
+		var ai: Dictionary = candidate.bot_ai
+		if not ai.is_empty() and not _valid_ai_save_state(ai):
+			return false
+	return true
+
+
+func _valid_ai_save_state(ai: Dictionary) -> bool:
+	for key in ["faction", "home", "pos", "gold", "wood", "ore", "moves", "xp", "atk", "def"]:
+		if typeof(ai.get(key, null)) != TYPE_INT:
+			return false
+	for key in ["faction"]:
+		if int(ai[key]) not in range(4):
+			return false
+	for key in ["home", "pos"]:
+		if int(ai[key]) not in range(W * W):
+			return false
+	for key in ["gold", "wood", "ore", "moves", "xp", "atk", "def"]:
+		if int(ai[key]) < 0:
+			return false
+	for key in ["army", "towns", "taken", "rare", "traits", "skills"]:
+		if not ai.has(key):
+			return false
+	if not _valid_creature_array(ai.army, 7):
+		return false
+	if not _valid_int_array(ai.towns, 128, 0, W * W - 1):
+		return false
+	if not _valid_int_array(ai.taken, 3025, 0, W * W - 1):
+		return false
+	if not _valid_int_array(ai.rare, 4, 0, 1000000):
+		return false
+	if not _valid_int_array(ai.traits, 4, 0, 1000000):
+		return false
+	if not ai.skills is Array or ai.skills.size() > SKILLS.size():
+		return false
+	for skill in ai.skills:
+		if typeof(skill) != TYPE_STRING or not SKILLS.has(String(skill)):
+			return false
+	for key in [
+		"levels", "districts", "built", "reserve", "seen", "known_sites", "known_walls", "known_roads"
+	]:
+		if not ai.get(key, {}) is Dictionary:
+			return false
+	if not _valid_creature_counts(ai.get("reserve", {})):
+		return false
+	for key in ["levels", "districts", "built"]:
+		for id in ai[key]:
+			if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+				return false
+			if typeof(ai[key][id]) != TYPE_INT or int(ai[key][id]) < 0:
+				return false
+	for key in ["seen", "known_walls", "known_roads"]:
+		for id in ai[key]:
+			if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+				return false
+			if typeof(ai[key][id]) != TYPE_BOOL:
+				return false
+	for id in ai.known_sites:
+		if typeof(id) != TYPE_INT or int(id) not in range(W * W):
+			return false
+		var site_state: Variant = ai.known_sites[id]
+		if not site_state is Dictionary:
+			return false
+		if typeof(site_state.get("kind", null)) != TYPE_INT or int(site_state.kind) not in range(19):
+			return false
+	return true
+
+
+func _valid_creature_counts(value: Variant) -> bool:
+	if not value is Dictionary or value.size() > 64:
+		return false
+	for unit in value:
+		if typeof(unit) != TYPE_STRING or not _valid_creature_array([unit], 1):
+			return false
+		if typeof(value[unit]) != TYPE_INT or int(value[unit]) < 0:
+			return false
+	return true
+
+
+func _as_dict(value: Variant) -> Dictionary:
+	return value.duplicate(true) if value is Dictionary else {}
+
+
+func _valid_int_array(value: Variant, cap: int, minimum: int, maximum: int) -> bool:
+	if not value is Array or value.size() > cap:
+		return false
+	for item in value:
+		if typeof(item) != TYPE_INT or int(item) < minimum or int(item) > maximum:
+			return false
+	return true
+
+
+func _valid_creature_array(value: Variant, cap: int) -> bool:
+	if not value is Array or value.size() > cap:
+		return false
+	for unit in value:
+		if not unit is String or unit.length() != 3 or not String(unit)[0] in "CSBIN":
+			return false
+		if not String(unit).substr(1).is_valid_int():
+			return false
+	return true
 
 
 func _prepare_grid() -> void:
@@ -531,16 +1054,18 @@ func _bot_develop_and_recruit(enemy: Dictionary) -> void:
 func _bot_move(enemy: Dictionary) -> void:
 	if enemy.army.is_empty():
 		return
-	# Pursue the visible active hero; do not read hidden party positions.
-	var target: int = int(state.pos)
 	_bot_reveal(enemy, int(enemy.pos))
+	var task: Dictionary = _bot_choose_task(enemy)
+	if task.is_empty():
+		return
+	var target: int = int(task.target)
 	if int(enemy.pos) == target:
 		state.bot = target
 		pending = target
 		state["pending_cost"] = 0
 		state["bot_encounter"] = true
 		return
-	var path: Array = route(int(enemy.pos), target)
+	var path: Array = _bot_route(enemy, int(enemy.pos), target)
 	if path.is_empty():
 		return
 	var remaining := 900 if "endur" in enemy.skills else 800
@@ -550,6 +1075,12 @@ func _bot_move(enemy: Dictionary) -> void:
 		and String(state.get("outcome", "")).is_empty()
 	):
 		var next: int = int(path.pop_front())
+		if grid.is_point_solid(cell(next)):
+			if not enemy.has("known_walls"):
+				enemy.known_walls = {}
+			enemy.known_walls[next] = true
+			enemy.seen[next] = true
+			break
 		var cost := _bot_step_cost(enemy, next, int(enemy.pos))
 		if cost > remaining:
 			break
@@ -604,18 +1135,131 @@ func _bot_move(enemy: Dictionary) -> void:
 		enemy.pos = next
 		state.bot = next
 		steps += 1
-		path = route(int(enemy.pos), target)
+		path = _bot_route(enemy, int(enemy.pos), target)
+
+
+func _bot_route(enemy: Dictionary, from: int, to: int) -> Array:
+	# Unknown cells are assumed passable; only walls the AI has seen can block
+	# a plan. Physical collision reveals an unseen wall when the bot reaches it.
+	if from == to:
+		return []
+	if from < 0 or to < 0 or from >= W * W or to >= W * W:
+		return []
+	var walls: Dictionary = enemy.get("known_walls", {})
+	if to in walls:
+		return []
+	var queue: Array[int] = [from]
+	var parent: Dictionary = {from: -1}
+	var head := 0
+	while head < queue.size():
+		var current: int = queue[head]
+		head += 1
+		var origin := cell(current)
+		for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var point: Vector2i = origin + offset
+			if point.x < 0 or point.y < 0 or point.x >= W or point.y >= W:
+				continue
+			var candidate: int = point.x + point.y * W
+			if candidate in parent or candidate in walls:
+				continue
+			if zone(candidate) == 5 and candidate not in GATE:
+				continue
+			parent[candidate] = current
+			if candidate == to:
+				var result: Array[int] = []
+				var step := to
+				while step != from:
+					result.append(step)
+					step = int(parent[step])
+				result.reverse()
+				return result
+			queue.append(candidate)
+	return []
+
+
+func _bot_choose_task(enemy: Dictionary) -> Dictionary:
+	# The active hero is targetable only while its tile is in the AI's own sight.
+	# Remembered sites are a snapshot made by _bot_reveal, not live map queries.
+	if int(state.pos) in enemy.get("seen", {}):
+		return {"type": "hunt_opponent", "target": int(state.pos)}
+	var from: int = int(enemy.pos)
+	var center_distance: int = absi(cell(from).x - cell(MID).x) + absi(cell(from).y - cell(MID).y)
+	var best: Dictionary = {}
+	var best_score := 2147483647
+	var known_sites: Dictionary = enemy.get("known_sites", {})
+	var ids: Array = known_sites.keys()
+	ids.sort()
+	for value in ids:
+		var id := int(value)
+		if id in enemy.get("taken", []) or id == from:
+			continue
+		var path: Array = _bot_route(enemy, from, id)
+		if path.is_empty():
+			continue
+		var kind: int = int(known_sites[value].get("kind", -1))
+		var task_type := "collect_resource"
+		var priority := 12
+		if kind in [0, 3, 5, 12, 13, 14, 15, 16, 17, 18]:
+			task_type = "develop"
+			priority = 24 if kind == 0 else 15
+		var score: int = path.size() * 10 - priority
+		if score < best_score:
+			best_score = score
+			best = {"type": task_type, "target": id}
+	# Explore the edge of known territory. Centerward frontiers are also the
+	# no-cheat opponent-search plan; no player coordinates are consulted.
+	var frontier: Dictionary = {}
+	var seen: Dictionary = enemy.get("seen", {})
+	for visible_value in seen:
+		var visible_id := int(visible_value)
+		var origin := cell(visible_id)
+		for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var point: Vector2i = origin + offset
+			if point.x < 0 or point.y < 0 or point.x >= W or point.y >= W:
+				continue
+			var candidate: int = point.x + point.y * W
+			if candidate in seen or (zone(candidate) == 5 and candidate not in GATE):
+				continue
+			frontier[candidate] = true
+	var frontier_ids: Array = frontier.keys()
+	frontier_ids.sort()
+	for value in frontier_ids:
+		var id := int(value)
+		var path: Array = _bot_route(enemy, from, id)
+		if path.is_empty():
+			continue
+		var distance_to_center: int = absi(cell(id).x - cell(MID).x) + absi(cell(id).y - cell(MID).y)
+		var backtrack: int = maxi(0, distance_to_center - center_distance)
+		var task_type := "search_opponent" if distance_to_center < center_distance else "scout"
+		var score: int = path.size() * 10 + backtrack * 2 - (8 if task_type == "search_opponent" else 0)
+		if score < best_score:
+			best_score = score
+			best = {"type": task_type, "target": id}
+	return best
 
 
 func _bot_reveal(enemy: Dictionary, position: int) -> void:
 	if not enemy.has("seen"):
 		enemy.seen = {}
+	if not enemy.has("known_sites"):
+		enemy.known_sites = {}
+	if not enemy.has("known_walls"):
+		enemy.known_walls = {}
+	if not enemy.has("known_roads"):
+		enemy.known_roads = {}
 	var radius := 4 if "vision" in enemy.skills else 3
 	var center := cell(position)
 	for x in range(maxi(0, center.x - radius), mini(W, center.x + radius + 1)):
 		for y in range(maxi(0, center.y - radius), mini(W, center.y + radius + 1)):
 			if center.distance_squared_to(Vector2i(x, y)) <= radius * radius + 1:
-				enemy.seen[x + y * W] = true
+				var visible_id: int = x + y * W
+				enemy.seen[visible_id] = true
+				if state.walls.has(visible_id):
+					enemy.known_walls[visible_id] = true
+				if state.roads.has(visible_id):
+					enemy.known_roads[visible_id] = true
+				if state.sites.has(visible_id):
+					enemy.known_sites[visible_id] = {"kind": int(state.sites[visible_id])}
 
 
 func _bot_gain_experience(enemy: Dictionary, amount: int) -> void:
@@ -628,7 +1272,7 @@ func _bot_gain_experience(enemy: Dictionary, amount: int) -> void:
 
 func _bot_step_cost(enemy: Dictionary, step: int, previous: int) -> int:
 	var base: int = 141 if cell(step).distance_squared_to(cell(previous)) == 2 else 100
-	if step in state.roads:
+	if step in enemy.get("known_roads", {}):
 		return base / 2
 	var army: Array = enemy.army
 	var foreign := 0
@@ -642,6 +1286,9 @@ func _bot_step_cost(enemy: Dictionary, step: int, previous: int) -> int:
 
 
 func _bot_capture_site(enemy: Dictionary, id: int) -> void:
+	# Map sites are exclusive holdings: AI gains are never layered on top of
+	# player income from the same captured mine/town.
+	state.taken.erase(id)
 	enemy.taken.append(id)
 	var kind: int = int(state.sites[id])
 	match kind:
@@ -650,7 +1297,18 @@ func _bot_capture_site(enemy: Dictionary, id: int) -> void:
 				enemy.towns.append(id)
 				enemy.levels[id] = 0
 			state.taken.erase(id)
-			state.factions[state.towns.find(id)] = int(enemy.faction)
+			var town_index: int = state.towns.find(id)
+			if town_index >= 0:
+				state.factions[town_index] = int(enemy.faction)
+				if not enemy.has("levels"):
+					enemy.levels = {}
+				if not enemy.has("districts"):
+					enemy.districts = {}
+				if not enemy.has("built"):
+					enemy.built = {}
+				enemy.levels[id] = int(state.levels[town_index])
+				enemy.districts[id] = int(state.get("districts", {}).get(town_index, 0))
+				enemy.built[id] = int(state.get("built", {}).get(id, 0))
 			if state.has("guards"):
 				state.guards.erase(id)
 		1:
@@ -903,7 +1561,7 @@ func knows(id: String) -> bool:
 func _roll_skills(count: int) -> Array:
 	# P02: стартовые навыки — случайные и разные (ответы-P02).
 	var pool: Array = SKILLS.keys()
-	pool.shuffle()
+	_shuffle(pool)
 	return pool.slice(0, count)
 
 
@@ -920,7 +1578,7 @@ func _fill_offer() -> void:
 		state.pending_levels = 0
 		state.level_offer = []
 		return
-	avail.shuffle()
+	_shuffle(avail)
 	state.level_offer = avail.slice(0, mini(2, avail.size()))
 
 
@@ -1191,11 +1849,23 @@ func arrive(id: int) -> void:
 			var town_index: int = state.towns.find(id)
 			if town_index >= 0:
 				state.factions[town_index] = int(state.home)
-				var bot_towns: Array = state.get("bot_ai", {}).get("towns", [])
+				var bot_ai: Dictionary = state.get("bot_ai", {})
+				var bot_towns: Array = bot_ai.get("towns", [])
 				bot_towns.erase(id)
+				bot_ai.towns = bot_towns
 				if state.has("bot_ai"):
-					state.bot_ai.towns = bot_towns
-			# MQ03 (опрос): здания/запасы переходят, найм — со следующего дня.
+					state.bot_ai = bot_ai
+				var bot_levels: Dictionary = bot_ai.get("levels", {})
+				state.levels[town_index] = int(bot_levels.get(id, state.levels[town_index]))
+				var districts: Dictionary = state.get("districts", {})
+				var bot_districts: Dictionary = bot_ai.get("districts", {})
+				districts[town_index] = int(bot_districts.get(id, districts.get(town_index, 0)))
+				state.districts = districts
+				if not state.has("built"):
+					state.built = {}
+				state.built[id] = state.day
+				# MQ03: city upgrades change owner; recruitment waits until tomorrow.
+				# Weekly reserve accrual then follows the new town faction normally.
 			if not state.has("hire_from"):
 				state.hire_from = {}
 			state.hire_from[id] = state.day + 1
@@ -1530,7 +2200,7 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 	var content := db.duplicate(true)
 	RulesBook.install(content)
 	var troops: Array = request.enemy_army.duplicate()
-	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02"])
+	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02", "SP03", "SP04"])
 	var rival: String = "Соперник"
 	var bh: int = int(state.get("bot_hero", -1))
 	if request.bot and bh in range(3):
@@ -1540,18 +2210,27 @@ func encounter(db: Dictionary, request: Dictionary = {}):
 	content.stages[level][0] = rival if request.bot else "Охрана"
 	var game := BattleRules.new(
 		content, int(request.battle_seed), level, int(request.hero),
-		request.player_army + ["SP02", "SP06", "SP01"]
+		request.player_army + ["SP02", "SP06", "SP01", "SP03", "SP04"]
 	)
 	for side_id in 2:
 		var side: Dictionary = game.sides[side_id]
-		var support: Array = side.hand.filter(
-			func(key): return int(content.cards[key].get("hp", 0)) == 0
-		)
+		var support_instances: Array = []
+		for old_index in side.hand.size():
+			if int(content.cards[side.hand[old_index]].get("hp", 0)) == 0:
+				support_instances.append(side.origins[old_index].duplicate())
 		var actual: Array = request.player_army.duplicate() if side_id == 0 else troops.duplicate()
 		side.roster = actual.duplicate()
 		if side_id == 1:
 			game._shuffle(actual)
-		side.hand = actual + support
+		side.hand = actual
+		side.origins.clear()
+		for old_origin in support_instances:
+			var instance_id: String = String(old_origin.instance_id)
+			var card_id: String = String(side.card_instances[instance_id].definition_id)
+			var index: int = side.hand.size()
+			side.hand.append(card_id)
+			side.origins[index] = old_origin
+			side.card_instances[instance_id].current_zone = "HAND"
 	game.round_limit = 100
 	game.traits = request.hero_modifiers.traits.duplicate()
 	game.hero_atk = int(request.hero_modifiers.atk)

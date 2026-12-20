@@ -6,11 +6,13 @@ extends RefCounted
 ## magic_for как статические) — для переиспользования UI (hub.gd).
 ## Эталон корректности: tests/test_jck_engine.py (pytest, GDD §13).
 
-const START_ENERGY := 3        # EN01: старт 3, +1 за ход, потолок 10
-const MAX_ENERGY := 10
-const FIELD_SLOTS := 4         # EN03
-const COMMIT_LIMIT := 7        # K37: лимит = размер отряда (чат 17.12: отряд7; старая 5→5)
-const METER_FLOP := 5          # K36
+const AlphaRules = preload("res://alpha_combat_rules.gd")
+const START_ENERGY := AlphaRules.STARTING_ACTION_POINTS # Experimental Alpha profile
+const MAX_ENERGY := AlphaRules.MAX_ACTION_POINTS
+const FIELD_SLOTS := AlphaRules.ACTIVE_BATTLE_SLOTS
+const COMMIT_LIMIT := AlphaRules.STRATEGIC_ARMY_CAP
+const MAX_HAND_SIZE := AlphaRules.MAX_HAND_SIZE # experimental support/personal spell cap
+const METER_FLOP := AlphaRules.FLOP_THRESHOLD
 const POISON_DURATION := 3     # старая игра
 const COUNTER_BUDGET := 1      # H25
 # Чат 17.12: флоп-метр и F-карты отключены из билда (структура — заглушки).
@@ -107,6 +109,7 @@ var enemy_hero_atk := 0
 var enemy_hero_def := 0
 var rng := RandomNumberGenerator.new()
 var serial := 0
+var card_serial := 0
 var last_action := "end"
 var last_card := ""
 var last_side := 0
@@ -156,7 +159,7 @@ func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player:
 	rng.seed = initial_seed
 	for p in 2:
 		sides.append(_new_side(p))
-	# стартовые руки: отряд (до7) + до3 карт поддержки из колоды (§6.0)
+	# Experimental Alpha: reserve creatures plus a five-card opening support hand.
 	for p in 2:
 		var squad: Array = _suit_squad("C" if p == 0 else "S")
 		var pool: Array = _support_keys()
@@ -166,15 +169,31 @@ func _init(content: Dictionary, initial_seed: int = 0, _level: int = 0, _player:
 			for k in decks[p]:
 				if not _is_creature(k) and not F_CARDS.has(k):
 					pool.append(k)
-		var hand: Array = squad.duplicate()
-		if p == 1:
-			_shuffle(hand)
+		# Profile decks may contain fewer support cards than the experimental
+		# opening/draw size. Explicit fallback cards fill only that shortfall.
+		var fallback_index := 0
+		while pool.size() < AlphaRules.STARTING_HAND_SIZE + AlphaRules.TURN_START_DRAW:
+			pool.append(
+				AlphaRules.STARTING_SUPPORT_FALLBACK[
+					fallback_index % AlphaRules.STARTING_SUPPORT_FALLBACK.size()
+				]
+			)
+			fallback_index += 1
 		_shuffle(pool)
-		for i in mini(3, pool.size()):
-			hand.append(pool[i])
-		sides[p].hand = hand
-		sides[p].roster = squad  # как в battle.gd: checks.gd roads читает side.roster
-		sides[p].support = pool
+		var side: Dictionary = sides[p]
+		side.hand = squad.duplicate()
+		if p == 1:
+			_shuffle(side.hand)
+		side.roster = squad  # как в battle.gd: checks.gd roads читает side.roster
+		side.support.clear()
+		for key in pool:
+			side.support.append(_create_card_instance(side, String(key), "SUPPORT", "DECK"))
+		for i in AlphaRules.STARTING_HAND_SIZE:
+			var instance_id: String = String(side.support.pop_front())
+			var card_id: String = String(side.card_instances[instance_id].definition_id)
+			var hand_index: int = side.hand.size()
+			side.hand.append(card_id)
+			_register_hand_card(side, hand_index, card_id, "SUPPORT", -1, "", -1, 0, instance_id)
 	_begin_turn(0)
 
 
@@ -199,8 +218,10 @@ func _new_side(p: int) -> Dictionary:
 		"flop": SPECIALS[SPECIAL_QUEUE[p]].duplicate(),
 		"roster": [],
 		"support": [],
+		"support_discard": [],
 		"used": [],
 		"origins": {},
+		"card_instances": {},
 		"energy": START_ENERGY,
 		"turns": 0,
 		"extra": false,
@@ -234,7 +255,7 @@ func _roster(deck: Array) -> Array:
 
 
 static func roster(db: Dictionary, deck: Array) -> Array:
-	# Отряд: до7 существ (E06, чат 17.12; старая игра —5), первый ≤3 — стартовый.
+	# Alpha army cap: roster may include reserves beyond the four battle lanes.
 	var team: Array = []
 	var starter := ""
 	for key in deck:
@@ -242,13 +263,13 @@ static func roster(db: Dictionary, deck: Array) -> Array:
 			continue
 		if int(db[key].get("cost", 9)) <= 3 and starter == "":
 			starter = key
-		if not team.has(key) and team.size() < 7:
+		if not team.has(key) and team.size() < COMMIT_LIMIT:
 			team.append(key)
 	if starter != "" and not team.has(starter) and team.size() > 0:
-		if team.size() < 7:
+		if team.size() < COMMIT_LIMIT:
 			team.append(starter)
 		else:
-			team[6] = starter
+			team[COMMIT_LIMIT - 1] = starter
 	return team
 
 
@@ -291,9 +312,28 @@ static func magic_for(key: String, c: Dictionary) -> int:
 
 
 static func price(u: Dictionary) -> int:
-	# Чат батча-10: ЕДИНАЯ цена атаки с учётом «Ускорения» (haste −1 ОД) —
-	# её видит игрок (окно/хинты) и планирует бот; сама атака в _attack.
-	return maxi(0, int(u.get("attack_cost", 0)) - (1 if int(u.get("haste", 0)) > 0 else 0))
+	# Experimental Alpha profile: Slow +1 AP, Haste -1 AP, minimum 1.
+	# Shared by UI, validation, and bot planning through this helper.
+	return maxi(
+		1,
+		int(u.get("attack_cost", 0))
+		+ int(int(u.get("slow", 0)) > 0)
+		- int(int(u.get("haste", 0)) > 0)
+	)
+
+
+func attack_cost(u: Dictionary) -> int:
+	# API name used by jck_duel for visible price hints and drag validation.
+	return price(u)
+
+
+func play_cost(p: int, index: int) -> int:
+	if p not in range(2) or index < 0 or index >= sides[p].hand.size():
+		return 2147483647
+	var key: String = String(sides[p].hand[index])
+	if _is_creature(key) and not started and not bool(sides[p].deployed):
+		return 0
+	return int(cards[key].cost)
 
 
 func cheap(key: String) -> bool:
@@ -331,9 +371,14 @@ func _begin_turn(p: int) -> void:
 		_emit("win", {"side": 1, "reason": "round_limit"})
 		return
 	var side: Dictionary = sides[p]
+	if int(side.turns) > 0:
+		for draw_index in AlphaRules.TURN_START_DRAW:
+			_support_draw(side)
 	side.energy = mini(
 		MAX_ENERGY,
-		START_ENERGY + int(side.turns) + int(traits[3] if p == 0 else enemy_traits[3])
+		START_ENERGY
+		+ int(side.turns) * AlphaRules.ACTION_POINT_GROWTH
+		+ int(traits[3] if p == 0 else enemy_traits[3])
 	)
 	side.turns = int(side.turns) + 1
 	side.counter = COUNTER_BUDGET
@@ -415,6 +460,7 @@ func _damage(
 	# Броня/мудрость (battle.gd _hit): −1 урона, меткость игнорирует.
 	var protected_hit: bool = (
 		int(target.get("armor", 0)) > 0
+		or int(target.get("fortitude", 0)) > 0
 		or (kind == "magical" and int(target.get("wisdom", 0)) > 0)
 	)
 	if protected_hit and not aimed:
@@ -547,34 +593,136 @@ func _attack(index: int, lane: int) -> bool:
 		return false
 	if tgt not in _valid_targets(att):
 		return false
-	# Чат батча: «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
+	# Experimental Alpha pricing: Slow +1, Haste -1, floor 1; shared with UI/AI.
 	var cost: int = price(att)
 	if cost > int(side.energy):
 		return false
 	side.energy = int(side.energy) - cost
-	# Атака НЕ утомляет: повторы разрешены, лимит — только энергия (чат 17.12,
-	# старая игра: tired ставят только спавн/flip/лёд).
+	# Each basic attack consumes the unit's action; bonus strikes resolve internally.
 	var first: bool = not side.attacked
 	side.attacked = true
 	if first and FLUP_ENABLED:
 		_flup(att, tgt)  # «Флюп» — включён чатом 19.12 (§14#1)
 	_strike(att, tgt, false)
-	# Чат 18.12 + старая battle.gd (`if hit: _reward(u)`): карту личного набора
-	# даёт КАЖДАЯ атака, включая повторные — пул атакующего существа (R02, цикл).
+	att.tired = true # Experimental Alpha: one basic attack per creature turn.
+	# Each successful basic attack awards the next finite personal-book slot.
 	_draw_r01(att)
 	_clean()
+	return true
+
+
+func hand_spell_count(side: Dictionary) -> int:
+	var count := 0
+	for key in side.hand:
+		if cards.has(key) and not _is_creature(key):
+			count += 1
+	return count
+
+
+func _create_card_instance(side: Dictionary, card: String, kind: String, zone: String) -> String:
+	card_serial += 1
+	var instance_id := "%s:%d" % [kind.to_lower(), card_serial]
+	side.card_instances[instance_id] = {
+		"instance_id": instance_id, "definition_id": card,
+		"source_creature_id": "", "owner_id": int(side.index),
+		"current_cost": int(cards[card].cost), "current_zone": zone,
+		"temporary_modifiers": {}
+	}
+	return instance_id
+
+
+func _register_hand_card(
+	side: Dictionary, hand_index: int, card: String, kind: String,
+	source_uid: int = -1, source_key: String = "", source_slot: int = -1,
+	source_magic: int = 0, existing_instance_id: String = ""
+) -> String:
+	var instance_id := existing_instance_id
+	if instance_id.is_empty():
+		instance_id = _create_card_instance(side, card, kind, "HAND")
+	var instance: Dictionary = side.card_instances[instance_id]
+	instance.current_zone = "HAND"
+	instance.source_creature_id = source_key
+	side.origins[hand_index] = {
+		"instance_id": instance_id, "source_uid": source_uid, "source_slot": source_slot,
+		"source_key": source_key, "key": source_key,
+		"magic": source_magic, "uid": source_uid, "kind": kind
+	}
+	return instance_id
+
+
+func _add_hand_card(
+	side: Dictionary, card: String, kind: String,
+	source_uid: int = -1, source_key: String = "", source_slot: int = -1,
+	source_magic: int = 0, existing_instance_id: String = ""
+) -> int:
+	var index: int = side.hand.size()
+	side.hand.append(card)
+	_register_hand_card(
+		side, index, card, kind, source_uid, source_key, source_slot, source_magic,
+		existing_instance_id
+	)
+	return index
+
+
+func _support_draw(side: Dictionary) -> bool:
+	if hand_spell_count(side) >= MAX_HAND_SIZE:
+		return false
+	if side.support.is_empty() and not side.support_discard.is_empty():
+		side.support = side.support_discard.duplicate()
+		side.support_discard.clear()
+		for instance_id in side.support:
+			side.card_instances[instance_id].current_zone = "DECK"
+		_shuffle(side.support)
+	if side.support.is_empty():
+		return false
+	var instance_id: String = String(side.support.pop_front())
+	var card: String = String(side.card_instances[instance_id].definition_id)
+	_add_hand_card(side, card, "SUPPORT", -1, "", -1, 0, instance_id)
 	return true
 
 
 func _draw_r01(u: Dictionary) -> void:
 	if not POOLS.has(u.key):
 		return
-	# Личная книга (grimoire.install, встречи на карте) приоритетнее общего POOLS
-	# — как в battle.gd `_reward`: data.cards[key].get("book", POOLS[key]).
+	# Experimental Alpha: each personal book slot is finite. Cards retain a
+	# per-instance source and zone so Silence/Block Card can gate the right book.
 	var pool: Array = data.cards.get(u.key, {}).get("book", POOLS[u.key])
-	var card: String = pool[int(u.next_card) % pool.size()]
-	sides[int(u.side)].hand.append(card)
-	u.next_card = (int(u.next_card) + 1) % pool.size()
+	var slot: int = int(u.next_card)
+	var side: Dictionary = sides[int(u.side)]
+	if slot >= pool.size() or hand_spell_count(side) >= MAX_HAND_SIZE:
+		return
+	var card: String = String(pool[slot])
+	_add_hand_card(side, card, "PERSONAL", int(u.uid), String(u.key), slot, Book.magic(u))
+	u.next_card = slot + 1
+
+
+func _source_card_blocked(side: Dictionary, index: int) -> bool:
+	if not side.origins.has(index):
+		return false
+	var source_uid: int = int(side.origins[index].get("source_uid", -1))
+	if source_uid < 0:
+		return false
+	for owner in sides:
+		for unit in owner.row:
+			if unit and int(unit.uid) == source_uid:
+				return int(unit.get("silence", 0)) > 0 or int(unit.get("block_card", 0)) > 0
+	return false # already-drawn personal cards remain playable after source death
+
+
+func _remove_hand_card(side: Dictionary, index: int) -> void:
+	if side.origins.has(index):
+		var origin: Dictionary = side.origins[index]
+		var instance_id: String = String(origin.get("instance_id", ""))
+		if side.card_instances.has(instance_id):
+			side.card_instances[instance_id].current_zone = "DISCARD"
+		if origin.get("kind", "") == "SUPPORT":
+			side.support_discard.append(instance_id)
+	side.hand.remove_at(index)
+	var remaining := {}
+	for old_index in side.origins:
+		if int(old_index) != index:
+			remaining[int(old_index) - int(int(old_index) > index)] = side.origins[old_index]
+	side.origins = remaining
 
 
 func _flup(att: Dictionary, tgt: Dictionary) -> void:
@@ -670,10 +818,10 @@ func _advance_meter(side: Dictionary, key: String) -> void:
 	if key in F_CARDS:
 		return
 	side.meter = int(side.meter) + 1
-	if int(side.meter) >= METER_FLOP:
+	if int(side.meter) >= METER_FLOP and hand_spell_count(side) < MAX_HAND_SIZE:
 		side.meter = 0
 		var reward: String = side.flop.pop_front()
-		side.hand.append(reward)
+		_add_hand_card(side, reward, "FLOP")
 		side.flop.append(reward)
 
 
@@ -684,7 +832,9 @@ func _play(index: int, lane: int) -> bool:
 	if index < 0 or index >= side.hand.size():
 		return false
 	var key: String = side.hand[index]
-	var cost: int = int(cards[key].cost)
+	if _source_card_blocked(side, index):
+		return false
+	var cost: int = play_cost(active, index)
 	if cost > int(side.energy):
 		return false
 	if _is_creature(key):
@@ -701,7 +851,7 @@ func _play(index: int, lane: int) -> bool:
 			return false
 	# --- мутации только после полной проверки (O05)
 	side.energy = int(side.energy) - cost
-	side.hand.remove_at(index)
+	_remove_hand_card(side, index)
 	if _is_creature(key):
 		_spawn(active, key, lane)
 		side.deployed = true
@@ -770,6 +920,9 @@ func _spawn(p: int, key: String, lane: int) -> void:
 		"toxic": 0,
 		"reflect": 0,
 		"wisdom": 0,
+		"fortitude": 0,
+		"armor_immunity": 0,
+		"block_card": 0,
 		"weak": 0,
 		"silence": 0,
 		"focus": 0,
@@ -904,9 +1057,41 @@ func _apply_spell(key: String, lane: int) -> void:
 		# --- Книжные заклинания (личная книга; чат батча: статусы карт
 		# срабатывают при сыгровке — семантика Card Wars Kingdom Revised,
 		# в референсе эффекты существ/карт активируются OnDeploy).
+		# Experimental Alpha interpretations for the seven previously BLOCKED
+		# Corn Lab cards; catalog wording remains the reference authority.
+		"Field Dressing":
+			_heal(mine, ceili(int(mine.cap) * 0.25))
+			mine.poison = 0
+			mine.block_card = 0
+		"Yolked Potion":
+			mine.fortitude = maxi(int(mine.get("fortitude", 0)), 2)
+			mine.haste = maxi(int(mine.get("haste", 0)), 2)
+			mine.tired = false
+		"Camp Kernel":
+			for u in units(active):
+				u.fortitude = maxi(int(u.get("fortitude", 0)), 2)
+				u.aim = maxi(int(u.get("aim", 0)), 1)
+		"Royal Revelry":
+			var had_shield: bool = bool(mine.shield)
+			mine.armor = maxi(int(mine.get("armor", 0)), 2)
+			mine.haste = maxi(int(mine.get("haste", 0)), 2)
+			mine.tired = false
+			if had_shield:
+				mine.armor_immunity = maxi(int(mine.get("armor_immunity", 0)), 2)
+		"Husker Garrison":
+			mine.armor_immunity = maxi(int(mine.get("armor_immunity", 0)), 2)
+		"Corn Parthanon":
+			for u in units(active):
+				u.temp = int(u.temp) + ceili(int(u.atk) * 0.75)
+		"Commendation":
+			mine.fortitude = maxi(int(mine.get("fortitude", 0)), 2)
+			if bool(side.deployed_this_turn):
+				mine.haste = maxi(int(mine.get("haste", 0)), 2)
+				mine.tired = false
 		"Ghost of Maize":
 			foe.shield = false
-			foe.armor = 0
+			if int(foe.get("armor_immunity", 0)) <= 0:
+				foe.armor = 0
 			foe.aim = 0
 			foe.counter = 0
 		"Magic Ring":
@@ -1094,10 +1279,14 @@ func bot() -> void:
 		var value := -1.0
 		for i in a.hand.size():
 			var c: Dictionary = cards[a.hand[i]]
-			if _is_creature(a.hand[i]) and int(c.cost) <= int(a.energy):
+			var deploy_cost: int = play_cost(active, i)
+			if _is_creature(a.hand[i]) and deploy_cost <= int(a.energy):
 				var score: float = (
-					float(c.atk) + float(c.hp) / 6.0 - float(c.cost) * 0.5 + rng.randf_range(0.0, 2.5)
-				)
+					float(c.atk)
+					+ float(c.hp) / 6.0
+					- float(deploy_cost) * 0.5
+				+ rng.randf_range(0.0, 2.5)
+			)
 				if score > value:
 					best = i
 					value = score
@@ -1129,7 +1318,7 @@ func bot() -> void:
 		if (
 			(_is_creature(key) and allies.size() >= 3)
 			or key == "SP08"
-			or int(cards[key].cost) > int(a.energy)
+			or play_cost(active, i) > int(a.energy)
 		):
 			continue
 		var lanes := [0, 1, 2, 3]

@@ -92,7 +92,12 @@ func gesture(
 			% [gesture_serial, pos, target, button, caller.get("function", "?"), caller.get("line", -1)]
 		)
 		if gesture_serial == 51:
-			print("VISUAL_GESTURE_STACK " + JSON.stringify(stack))
+			var frame_names: Array[String] = []
+			for frame in stack:
+				frame_names.append(
+					"%s:%s:%s" % [frame.get("source", "?"), frame.get("function", "?"), frame.get("line", -1)]
+				)
+			print("VISUAL_GESTURE_CALL_STACK " + JSON.stringify(frame_names))
 			var controls: Array = scene.get_tree().root.find_children("*", "Control", true, false)
 			for control in controls:
 				if (

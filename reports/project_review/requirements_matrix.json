@@ -1,0 +1,1697 @@
+{
+  "schema_version": 1,
+  "audit_scope": "PROJECT 360 sections 00-05; baseline at 9c27560; pending worktree explicitly unverified",
+  "items": [
+    {
+      "requirement_id": "ALPHA-001",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Main Menu",
+      "expected_behavior": "Menu buttons/Continue/New Game use real UI; no workflow errors.",
+      "actual_behavior": "Главное меню собрано в hub; штатный mouse walkthrough достигал разных экранов и завершился на 9c27560, но общий Mesa smoke выявил Godot error.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "godot.yml Mouse walkthrough; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/jck_duel.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "godot.yml Mouse walkthrough",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Начальный экран и навигация существуют; визуальная регрессия не закрыта.",
+      "proposed_fix": "Разобрать Mesa gesture 51 и получить полный проход без ERROR и с INPUT_OK.",
+      "dependencies": [
+        "Main scene → hub"
+      ],
+      "acceptance_criteria": "Menu buttons/Continue/New Game use real UI; no workflow errors."
+    },
+    {
+      "requirement_id": "ALPHA-002",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "New Game",
+      "expected_behavior": "Игрок выбирает доступные параметры, отмена не портит прежнюю партию, запуск открывает карту.",
+      "actual_behavior": "Создание новой игры/выбор фракции и героя проходят в симулированном viewport walkthrough; это не физический пользовательский плейтест.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd Mouse walkthrough; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/new_game/setup.gd",
+        "godot/journey.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd Mouse walkthrough",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Основной маршрут запуска реализован, но выборы/модальные состояния не получили human acceptance.",
+      "proposed_fix": "Продолжить маршруты всех четырёх фракций и проверить доступность окон.",
+      "dependencies": [
+        "Main Menu",
+        "setup UI"
+      ],
+      "acceptance_criteria": "Игрок выбирает доступные параметры, отмена не портит прежнюю партию, запуск открывает карту."
+    },
+    {
+      "requirement_id": "ALPHA-003",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "World Generation",
+      "expected_behavior": "100 воспроизводимых seed без невалидной геометрии, стартовых зон/путей.",
+      "actual_behavior": "Seeded генерация кампании проверяется в Journey Alpha на 9c27560; новые 100-seed/property тесты из worktree ещё не запускались.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/overland.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Нет зафиксированного runtime результата для расширенной 100-seed карты на текущем изменённом Journey.",
+      "proposed_fix": "Включить и выполнить расширенный seed/route аудит точного source commit.",
+      "dependencies": [
+        "Seed/RNG",
+        "map geometry"
+      ],
+      "acceptance_criteria": "100 воспроизводимых seed без невалидной геометрии, стартовых зон/путей."
+    },
+    {
+      "requirement_id": "ALPHA-004",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Adventure Map",
+      "expected_behavior": "Карта, UI и объектные сведения доступны в нормальном маршруте без engine errors.",
+      "actual_behavior": "Сценарий ввода открывает карту, туман, мини-карту и осмотр через viewport events; Mouse walkthrough passed на 9c27560.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/overland.gd",
+        "godot/adventure/hud.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Общий Mesa route всё ещё выдаёт transform error; успешный отдельный Mouse job не заменяет Mesa pass.",
+      "proposed_fix": "Завершить visual-smoke с реальными кадрами на контрольных состояниях.",
+      "dependencies": [
+        "Campaign hub",
+        "overland HUD"
+      ],
+      "acceptance_criteria": "Карта, UI и объектные сведения доступны в нормальном маршруте без engine errors."
+    },
+    {
+      "requirement_id": "ALPHA-005",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Hero Movement",
+      "expected_behavior": "Перемещение по реальному допустимому пути, цена и лимиты корректны.",
+      "actual_behavior": "На карте герой перемещается по дорогам/клеткам; viewport walkway и Journey checks проходят выбранные шаги.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; Mouse walkthrough run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/overland.gd",
+        "godot/adventure/hud.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "Mouse walkthrough run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Не доказаны все блокировки маршрута, реальные полные пути к победе и UX границ.",
+      "proposed_fix": "Включить обычные перемещения в full E2E, без teleport.",
+      "dependencies": [
+        "Map geometry",
+        "movement points"
+      ],
+      "acceptance_criteria": "Перемещение по реальному допустимому пути, цена и лимиты корректны."
+    },
+    {
+      "requirement_id": "ALPHA-006",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Fog of War",
+      "expected_behavior": "Неизвестные клетки/цели/стены не раскрываются без правила разведки.",
+      "actual_behavior": "World visual/RNG invariants и walkthrough проверяют разведанность/осмотр; run 50684251259 scene job прошёл.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "VERIFIED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "world_visual_rng_check.gd; input_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/overland.gd",
+        "godot/adventure/fog.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "world_visual_rng_check.gd",
+        "input_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Графический Mesa маршрут не прошёл; стратегический AI hidden-information parity требует отдельной полной проверки.",
+      "proposed_fix": "Проверить кадры тумана и запрет утечек для игрока и AI.",
+      "dependencies": [
+        "Map visibility",
+        "AI information"
+      ],
+      "acceptance_criteria": "Неизвестные клетки/цели/стены не раскрываются без правила разведки."
+    },
+    {
+      "requirement_id": "ALPHA-007",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "World Interactions",
+      "expected_behavior": "Каждый доступный объект вызывает ожидаемое действие/бой один раз.",
+      "actual_behavior": "Существуют взаимодействия с городами, ресурсами, объектами и боевыми охранами; часть проходит в input/Journey tests.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "Mouse walkthrough; journey_alpha_check.gd",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/overland.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "Mouse walkthrough",
+        "journey_alpha_check.gd"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Полный registry действий и все типы объектов не прошли трассировку.",
+      "proposed_fix": "Инвентаризировать активные объекты и test every interaction in normal UI.",
+      "dependencies": [
+        "World object registry",
+        "combat"
+      ],
+      "acceptance_criteria": "Каждый доступный объект вызывает ожидаемое действие/бой один раз."
+    },
+    {
+      "requirement_id": "ALPHA-008",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Resources",
+      "expected_behavior": "Дневные/объектные изменения начисляются и сохраняются строго один раз.",
+      "actual_behavior": "Доход кампании и ресурсы AI проверялись Journey Alpha; UI market route был включён в Mouse walkthrough.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; input_check.gd; run 50684251250/259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "input_check.gd",
+        "run 50684251250/259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Не полная сверка всех ресурсов и их сохранения через перезапуск.",
+      "proposed_fix": "Добавить ресурсный state fingerprint до/после save-load и E2E.",
+      "dependencies": [
+        "Town income",
+        "site capture"
+      ],
+      "acceptance_criteria": "Дневные/объектные изменения начисляются и сохраняются строго один раз."
+    },
+    {
+      "requirement_id": "ALPHA-009",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Town Management",
+      "expected_behavior": "UI соответствует выбранному городу/владельцу и не меняет состояние от просмотра.",
+      "actual_behavior": "Town UI вход и сервисные действия входят в viewport walkthrough, прошедший в scene job.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; town_panel_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/orchard.gd",
+        "godot/town_panel_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "town_panel_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Полный runtime UI audit всех фракций/владельцев/посетителей и human review отсутствует.",
+      "proposed_fix": "Выполнить town matrix на актуальном коде с локальным и удалённым городом.",
+      "dependencies": [
+        "Town ownership",
+        "hero presence"
+      ],
+      "acceptance_criteria": "UI соответствует выбранному городу/владельцу и не меняет состояние от просмотра."
+    },
+    {
+      "requirement_id": "ALPHA-010",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Construction",
+      "expected_behavior": "Невозможная постройка не списывает ресурсы; успешная меняет город один раз.",
+      "actual_behavior": "Walkthrough строит dwelling через dialog; отдельные construction checks имеются.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; town_construction_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/town_construction_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "town_construction_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Ворк-три изменения по цене/сохранению ещё не включены в CI; полное здание×фракция не пройдено.",
+      "proposed_fix": "Прогнать construction matrix после интеграции рабочей копии.",
+      "dependencies": [
+        "Resources",
+        "town tiers"
+      ],
+      "acceptance_criteria": "Невозможная постройка не списывает ресурсы; успешная меняет город один раз."
+    },
+    {
+      "requirement_id": "ALPHA-011",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Recruitment",
+      "expected_behavior": "Найм доступен лишь при валидном городе/запасе/ресурсах и обновляет army/garrison один раз.",
+      "actual_behavior": "Recruitment и армейские действия проверены в simulated viewport walkthrough; current scene job passed.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; town_recruit_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/town_recruit_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "town_recruit_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Нет подтверждения всех уровней, фракций и граничных состояний в новом source overlay.",
+      "proposed_fix": "Прогнать dedicated recruit fixtures и UI-маршрут всех фракций.",
+      "dependencies": [
+        "Reserve",
+        "town tier",
+        "gold"
+      ],
+      "acceptance_criteria": "Найм доступен лишь при валидном городе/запасе/ресурсах и обновляет army/garrison один раз."
+    },
+    {
+      "requirement_id": "ALPHA-012",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Garrison",
+      "expected_behavior": "Гарнизон не теряет/не дублирует экземпляры и влияет на оборону/осаду.",
+      "actual_behavior": "Гарнизоны моделируются в Journey; доступные специальные проверки требуют повторного запуска на exact code.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "town_recruit_check.gd (не привязано к зелёному маркеру текущего run)",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/town_recruit_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "town_recruit_check.gd (не привязано к зелёному маркеру текущего run)"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Сквозная осада/перевод экземпляров после перезапуска не доказаны.",
+      "proposed_fix": "Тестировать лимиты, перевод копий, осаду и persistence.",
+      "dependencies": [
+        "Town ownership",
+        "army instances"
+      ],
+      "acceptance_criteria": "Гарнизон не теряет/не дублирует экземпляры и влияет на оборону/осаду."
+    },
+    {
+      "requirement_id": "ALPHA-013",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Heroes",
+      "expected_behavior": "Герой/позиция/army/traits/skills сохраняются при корректном переключении.",
+      "actual_behavior": "Новая игра позволяет выбрать героя; viewport route проверяет выбор и ряд hero UI.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Длительное переключение нескольких героев, party persistence и визуальная приемка не проверены.",
+      "proposed_fix": "Добавить повторные переключения и save/load партии героев.",
+      "dependencies": [
+        "Tavern",
+        "hero state"
+      ],
+      "acceptance_criteria": "Герой/позиция/army/traits/skills сохраняются при корректном переключении."
+    },
+    {
+      "requirement_id": "ALPHA-014",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Army",
+      "expected_behavior": "Up to seven real instances reach the same battle roster without deduplication or loss.",
+      "actual_behavior": "Strategic armies and 48 JCK encounter cases passed on 9c; model separates 7-unit map cap from deployment.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; faction_matrix_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_rules.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "faction_matrix_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "100% variants, garrison transfer, duplicate creature instances and full 320-case target remain open.",
+      "proposed_fix": "Run model tests in pending overlay; validate multiplicity end-to-end.",
+      "dependencies": [
+        "Creature database",
+        "battle roster"
+      ],
+      "acceptance_criteria": "Up to seven real instances reach the same battle roster without deduplication or loss."
+    },
+    {
+      "requirement_id": "ALPHA-015",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Creature Registry",
+      "expected_behavior": "All 20 IDs, actual visual names, stats, images, recruitment and battle paths reconcile.",
+      "actual_behavior": "20 map creature IDs and personal books exist; JCK checks/matrix pass on tested baseline.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "PLACEHOLDER",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "jck_check.gd; faction_matrix_check.gd; docs/progress/ALPHA_CHECKPOINT_2_AUDIT.md",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/grimoire.gd",
+        "godot/puppet.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "jck_check.gd",
+        "faction_matrix_check.gd",
+        "docs/progress/ALPHA_CHECKPOINT_2_AUDIT.md"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Cornataur/Corn Ronin/Husker Giant mapping remains source-unconfirmed; requested creature reference assets incomplete.",
+      "proposed_fix": "Use source-backed mapping; separate active data from placeholders.",
+      "dependencies": [
+        "Card DB",
+        "assets",
+        "world recruitment"
+      ],
+      "acceptance_criteria": "All 20 IDs, actual visual names, stats, images, recruitment and battle paths reconcile."
+    },
+    {
+      "requirement_id": "ALPHA-016",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Battle System",
+      "expected_behavior": "Real encounter starts, accepts normal actions, terminates and returns correct effects.",
+      "actual_behavior": "Active JCK battle initialized in main scene and CI duel; scene run passed. Separate legacy `battle.gd` is not treated as proof.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "jck_check.gd; run 50684251250; input walkthrough run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/jck_rules.gd",
+        "godot/jck_duel.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "jck_check.gd",
+        "run 50684251250",
+        "input walkthrough run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Mesa runtime errors still occur; broad rules gaps and user fight are not accepted.",
+      "proposed_fix": "Audit actual rules and clean Mesa visual outcome; do not substitute legacy engine.",
+      "dependencies": [
+        "Card rules",
+        "formations",
+        "campaign result"
+      ],
+      "acceptance_criteria": "Real encounter starts, accepts normal actions, terminates and returns correct effects."
+    },
+    {
+      "requirement_id": "ALPHA-017",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Card System",
+      "expected_behavior": "All 100 slots resolve from the correct creature source and affect only legal targets.",
+      "actual_behavior": "Finite per-creature books, support cards, costs and status interactions have JCK assertions passing on baseline.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "PLACEHOLDER",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "jck_check.gd; faction_matrix_check.gd; docs/progress/ALPHA_PHASE_H_I_MATRIX.md",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/grimoire.gd",
+        "godot/jck_rules.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "jck_check.gd",
+        "faction_matrix_check.gd",
+        "docs/progress/ALPHA_PHASE_H_I_MATRIX.md"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Targeted PHASE D–G changes in worktree untested; not every one of 100 slots is semantically accepted.",
+      "proposed_fix": "Run all slot effects against active JCK and UI with values, targets, costs and failures.",
+      "dependencies": [
+        "Creature books",
+        "effect rules"
+      ],
+      "acceptance_criteria": "All 100 slots resolve from the correct creature source and affect only legal targets."
+    },
+    {
+      "requirement_id": "ALPHA-018",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Battle AI",
+      "expected_behavior": "Targeted reproducible matrix completes all required encounters with no errors/hangs.",
+      "actual_behavior": "Faction matrix ran 48 baseline games, all completed without round limit; this is not balance certification.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251250 annotation `FACTION_MATRIX_OK games=48`",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/jck_rules.gd",
+        "godot/faction_matrix_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "run 50684251250 annotation `FACTION_MATRIX_OK games=48`"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Expanded 320 cases and expected metrics are only in uncommitted worktree; strategies not human-balanced.",
+      "proposed_fix": "Run exact 320 seeded match matrix and review per-pair outcomes/errors/turns/actions.",
+      "dependencies": [
+        "Combat rules",
+        "faction content"
+      ],
+      "acceptance_criteria": "Targeted reproducible matrix completes all required encounters with no errors/hangs."
+    },
+    {
+      "requirement_id": "ALPHA-019",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Adventure AI",
+      "expected_behavior": "AI observes no hidden map state and acts within the same rules/costs as player.",
+      "actual_behavior": "Journey AI reveal, movement, daily economy, development and recruitment checks passed in `JOURNEY_ALPHA_OK` on 9c.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "NOT_APPLICABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Full campaign strategy/goal-seeking and modified no-hidden-information tests not verified on pending overlay.",
+      "proposed_fix": "Run updated AI fairness tests and multi-seed campaign matches.",
+      "dependencies": [
+        "Map visibility",
+        "economy",
+        "battle"
+      ],
+      "acceptance_criteria": "AI observes no hidden map state and acts within the same rules/costs as player."
+    },
+    {
+      "requirement_id": "ALPHA-020",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Battle Results",
+      "expected_behavior": "Outcome panel matches the actual engine result and applies one persisted result.",
+      "actual_behavior": "JCK UI connects battle outcomes to Journey; end-state logic checks passed; visual victory/defeat panels are unconfirmed.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; input_check.gd; run 50684251259",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/jck_duel.gd",
+        "godot/journey.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "input_check.gd",
+        "run 50684251259"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No successful visual-smoke result screen and not all casualty/reward transfers audited across restart.",
+      "proposed_fix": "Capture result UI, assert losses/rewards and profile state once.",
+      "dependencies": [
+        "JCK winner",
+        "casualty payload",
+        "save"
+      ],
+      "acceptance_criteria": "Outcome panel matches the actual engine result and applies one persisted result."
+    },
+    {
+      "requirement_id": "ALPHA-021",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Progression",
+      "expected_behavior": "XP/level/skills/stats are granted once and restored unchanged after restart.",
+      "actual_behavior": "Hero XP/stat/skill logic is present; existing Journey checks pass some campaign progression behaviors.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; docs/progress/ALPHA_PHASE_J_K_L.md",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/jck_duel.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "docs/progress/ALPHA_PHASE_J_K_L.md"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Full progression path and serialized per-hero offers/skills not proved in live campaign.",
+      "proposed_fix": "Test XP thresholds, choice offers and reload consistency.",
+      "dependencies": [
+        "Battle rewards",
+        "hero state"
+      ],
+      "acceptance_criteria": "XP/level/skills/stats are granted once and restored unchanged after restart."
+    },
+    {
+      "requirement_id": "ALPHA-022",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Victory Conditions",
+      "expected_behavior": "A real rival defeat sets victory exactly once, shows result UI and locks future turns.",
+      "actual_behavior": "Journey Alpha invokes terminal victory and terminal day lock; this is a logic test with direct model setup, not a natural player match.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_duel.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No full UI route to genuine victory or screenshot confirmation.",
+      "proposed_fix": "Reach victory through legal map movement and actual battle actions.",
+      "dependencies": [
+        "Hero encounter",
+        "JCK result"
+      ],
+      "acceptance_criteria": "A real rival defeat sets victory exactly once, shows result UI and locks future turns."
+    },
+    {
+      "requirement_id": "ALPHA-023",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Defeat Conditions",
+      "expected_behavior": "Actual defeat criteria produce terminal state, preserve it, and block economy.",
+      "actual_behavior": "Journey Alpha checks empty-army defeat and terminal lock; it is not a natural fight-driven user route.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_duel.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No naturally played defeat / visible loss screen confirmation.",
+      "proposed_fix": "Reach defeat through genuine battle casualties and verify restart path.",
+      "dependencies": [
+        "Battle losses",
+        "reserve rules"
+      ],
+      "acceptance_criteria": "Actual defeat criteria produce terminal state, preserve it, and block economy."
+    },
+    {
+      "requirement_id": "ALPHA-024",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Save and Load",
+      "expected_behavior": "Save in process A, exit, load in B, continue/save, verify in C; all strategic state matches and no duplicate rewards.",
+      "actual_behavior": "ConfigFile save/load exists in the worktree; `journey_save_process_check.gd` is a new scratch-only process harness but is not committed or run.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "docs/progress/ALPHA_CHECKPOINT_4_AUDIT.md; no CI marker yet",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/journey_save_process_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "docs/progress/ALPHA_CHECKPOINT_4_AUDIT.md",
+        "no CI marker yet"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No actual process exit/relaunch, semantic state fingerprint, migration matrix or battle checkpoint/replay proof.",
+      "proposed_fix": "Commit safe code/test; run process harness on CI with an isolated scratch directory; add migration/corrupt fixtures.",
+      "dependencies": [
+        "Serialization",
+        "RNG",
+        "profile path",
+        "battle tokens"
+      ],
+      "acceptance_criteria": "Save in process A, exit, load in B, continue/save, verify in C; all strategic state matches and no duplicate rewards."
+    },
+    {
+      "requirement_id": "ALPHA-025",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Settings",
+      "expected_behavior": "Each setting is accessible, persists safely, and changes the relevant runtime behavior.",
+      "actual_behavior": "Settings UI and persistence code exist; current main-scene interaction run does not establish all values survive full app restart.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "input_check.gd; options.cfg paths in source",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/soundscape.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "input_check.gd",
+        "options.cfg paths in source"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Complete restart persistence and option behavior not tested.",
+      "proposed_fix": "Exercise each setting through UI, restart isolated profile and compare applied values.",
+      "dependencies": [
+        "Profile config",
+        "audio/render options"
+      ],
+      "acceptance_criteria": "Each setting is accessible, persists safely, and changes the relevant runtime behavior."
+    },
+    {
+      "requirement_id": "ALPHA-026",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Audio",
+      "expected_behavior": "Expected cues play once, mute persists and no missing audio assets/errors occur.",
+      "actual_behavior": "Soundscape implementation and switches exist; CI uses Dummy audio and cannot prove perceptual quality or actual-device output.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "Source inspection; no audio-specific proof in cited run",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/soundscape.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "Source inspection",
+        "no audio-specific proof in cited run"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Audio routing, quality, balance and audible state transitions not reviewed.",
+      "proposed_fix": "Test with a real output device or approved capture path, separately from Dummy CI.",
+      "dependencies": [
+        "Settings",
+        "assets",
+        "platform audio"
+      ],
+      "acceptance_criteria": "Expected cues play once, mute persists and no missing audio assets/errors occur."
+    },
+    {
+      "requirement_id": "ALPHA-027",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Runtime UI",
+      "expected_behavior": "All critical buttons are reachable and UI remains visible/consistent through full campaign.",
+      "actual_behavior": "Main scene Mouse walkthrough passed after the explicit type fix; Mesa visual-smoke still emits a Godot transform error.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251259 scene job",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/hub.gd",
+        "godot/jck_duel.gd",
+        "godot/input_check.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "run 50684251259 scene job"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Full runtime UI, all screens, every resolution and result screens are not visually accepted.",
+      "proposed_fix": "Fix Mesa root and run screenshot atlas at required viewports; request human review.",
+      "dependencies": [
+        "Main scene",
+        "controls",
+        "canvas layers"
+      ],
+      "acceptance_criteria": "All critical buttons are reachable and UI remains visible/consistent through full campaign."
+    },
+    {
+      "requirement_id": "ALPHA-028",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Automated Tests",
+      "expected_behavior": "All regression suites pass on exact release candidate and failures are retained, not hidden.",
+      "actual_behavior": "JCK and Godot routes execute remotely; current source baseline has JCK and Journey passes; Python 138 pass historically.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "VERIFIED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "runs 50684251250/259; reports/worktree changes",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/jck_check.gd",
+        "godot/journey_alpha_check.gd",
+        "godot/input_check.gd",
+        ".github/workflows"
+      ],
+      "relevant_scenes": [
+        "All test target scenes"
+      ],
+      "relevant_tests": [
+        "runs 50684251250/259",
+        "reports/worktree changes"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Current uncommitted test changes and save process harness still require execution at exact commit.",
+      "proposed_fix": "Run every changed test at committed exact HEAD and preserve logs/artifact evidence.",
+      "dependencies": [
+        "Godot 4.4.1 CI",
+        "test fixtures"
+      ],
+      "acceptance_criteria": "All regression suites pass on exact release candidate and failures are retained, not hidden."
+    },
+    {
+      "requirement_id": "ALPHA-029",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Export and Builds",
+      "expected_behavior": "Current exact source produces an artifact that launches on Windows and is identified/hashable.",
+      "actual_behavior": "Godot workflow exported Windows game and verified native EXE on 9c27560; separate Python Windows build also passed.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "VERIFIED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_APPLICABLE",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "NOT_APPLICABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251259 `Export Windows campaign` + `Run native EXE`",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/export_presets.cfg",
+        ".github/workflows/godot.yml"
+      ],
+      "relevant_scenes": [
+        "Godot main project"
+      ],
+      "relevant_tests": [
+        "run 50684251259 `Export Windows campaign` + `Run native EXE`"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Current uncommitted game changes are not in the artifact; final artifact packaging and user smoke not done.",
+      "proposed_fix": "Re-export after all code is committed, record hashes, verify same artifact on native Windows.",
+      "dependencies": [
+        "Godot templates",
+        "Windows runner"
+      ],
+      "acceptance_criteria": "Current exact source produces an artifact that launches on Windows and is identified/hashable."
+    },
+    {
+      "requirement_id": "ALPHA-030",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Visual Smoke",
+      "expected_behavior": "Full run exit0, INPUT_OK, no Godot errors and all expected screenshots non-empty.",
+      "actual_behavior": "Mesa workflow ran and failed; scene job separately passed. Exact observed error at gesture 51: `!is_inside_tree()` → `Transform2D()`.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "FAILED",
+      "runtime_test_status": "FAILED",
+      "ui_test_status": "FAILED",
+      "visual_status": "FAILED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251259; updated diagnostics 13ccc25 pending",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/input_check.gd",
+        ".github/workflows/godot.yml"
+      ],
+      "relevant_scenes": [
+        "Main scene",
+        "Mesa/Xvfb"
+      ],
+      "relevant_tests": [
+        "run 50684251259",
+        "updated diagnostics 13ccc25 pending"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Root cause unresolved; local screenshot/full log retrieval blocked by egress to artifact host.",
+      "proposed_fix": "Inspect next run annotations/summary; fix root with regression test and require Mesa pass.",
+      "dependencies": [
+        ".NET not applicable",
+        "canvas/control lifecycle"
+      ],
+      "acceptance_criteria": "Full run exit0, INPUT_OK, no Godot errors and all expected screenshots non-empty."
+    },
+    {
+      "requirement_id": "ALPHA-031",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Four Faction Integration",
+      "expected_behavior": "All four factions generate coherent maps, armies, battles, costs and terminal states.",
+      "actual_behavior": "Four factions are present in setup/army mapping; matrix on HEAD completed 48 cases (4×4 ordered pairs×3 seed).",
+      "implementation_status": "PARTIAL",
+      "integration_status": "VERIFIED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "PASSED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251250; annotation games=48",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_rules.gd",
+        "godot/faction_matrix_check.gd"
+      ],
+      "relevant_scenes": [
+        "Main scene",
+        "JCK duel"
+      ],
+      "relevant_tests": [
+        "run 50684251250",
+        "annotation games=48"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No complete full campaign through all four sides; worktree 320-case change is untested.",
+      "proposed_fix": "Run expanded 320 games and actual UI/new-game/start/recruit/battle paths per faction.",
+      "dependencies": [
+        "Maps",
+        "army IDs",
+        "battle",
+        "setup"
+      ],
+      "acceptance_criteria": "All four factions generate coherent maps, armies, battles, costs and terminal states."
+    },
+    {
+      "requirement_id": "ALPHA-032",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Object Capture",
+      "expected_behavior": "Capture is legal, removes/retains guards correctly and never duplicates reward.",
+      "actual_behavior": "Journey Alpha checks one-time wood site capture in logic; normal map screen offers object interaction.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; input_check.gd",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/overland.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "input_check.gd"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "All 19 site kinds, ownership/reward and capture after reload not verified.",
+      "proposed_fix": "Build a type-by-type capture matrix with one-time reward and save/reload.",
+      "dependencies": [
+        "Object registry",
+        "guards",
+        "resources"
+      ],
+      "acceptance_criteria": "Capture is legal, removes/retains guards correctly and never duplicates reward."
+    },
+    {
+      "requirement_id": "ALPHA-033",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Day and Income",
+      "expected_behavior": "Each turn advances exactly once and pays only owned eligible income.",
+      "actual_behavior": "Journey Alpha checks day advance and first income; strategic AI turn also executes.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "NOT_APPLICABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Week boundaries, all town/site income and reload continuity need a complete audit.",
+      "proposed_fix": "Test 7-day rollover, growth caps, income by ownership, and persisted day.",
+      "dependencies": [
+        "Town ownership",
+        "resources",
+        "AI turn"
+      ],
+      "acceptance_criteria": "Each turn advances exactly once and pays only owned eligible income."
+    },
+    {
+      "requirement_id": "ALPHA-034",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Full Match",
+      "expected_behavior": "One natural campaign reaches win/loss, records consequences and can restart cleanly.",
+      "actual_behavior": "The code can start a campaign and individual matches; a 48-case AI battle matrix is not a full strategic campaign.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; test plan",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_duel.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "test plan"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No start→real movement→fight→terminal→restart campaign run through UI; no human playtest.",
+      "proposed_fix": "Automate a real command/UI route with legal movement and battle inputs, separate process checkpoints.",
+      "dependencies": [
+        "New Game",
+        "map",
+        "JCK",
+        "save/load"
+      ],
+      "acceptance_criteria": "One natural campaign reaches win/loss, records consequences and can restart cleanly."
+    },
+    {
+      "requirement_id": "ALPHA-035",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "New Match Restart",
+      "expected_behavior": "Restart clears terminal state and creates a coherent new campaign without stale battle ticket.",
+      "actual_behavior": "Journey Alpha logic starts a clean day-one state after victory/defeat; UI restart flow is not confirmed end-to-end.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "A real result panel restart, profile behavior and UI visibility remain untested.",
+      "proposed_fix": "Exercise New Game from both naturally reached terminal result screens.",
+      "dependencies": [
+        "Terminal state",
+        "setup UI"
+      ],
+      "acceptance_criteria": "Restart clears terminal state and creates a coherent new campaign without stale battle ticket."
+    },
+    {
+      "requirement_id": "ALPHA-036",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Battle Result Idempotency",
+      "expected_behavior": "Exactly one accepted outcome; all subsequent copies rejected with no state delta.",
+      "actual_behavior": "Token/idempotency code exists in current worktree, but focused replay-result test is uncommitted and not run on CI.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd modified in worktree",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/jck_duel.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd modified in worktree"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Repeated/stale result after restart and duplicate casualty/reward application not runtime-proved.",
+      "proposed_fix": "Run a ticket matrix: current result, stale token, repeated result, changed army, restart.",
+      "dependencies": [
+        "Battle request token",
+        "pending encounter",
+        "save"
+      ],
+      "acceptance_criteria": "Exactly one accepted outcome; all subsequent copies rejected with no state delta."
+    },
+    {
+      "requirement_id": "ALPHA-037",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Save Compatibility",
+      "expected_behavior": "Each supported legacy fixture loads/migrates with documented defaults and preserved source backup.",
+      "actual_behavior": "Legacy migration/default logic is written in worktree; fixture matrix and backup/rollback behavior are not executed.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "ISOLATED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "ALPHA_CHECKPOINT_4_AUDIT.md; no Godot fixture result",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/journey_save_process_check.gd"
+      ],
+      "relevant_scenes": [
+        "Main scene / test SceneTree"
+      ],
+      "relevant_tests": [
+        "ALPHA_CHECKPOINT_4_AUDIT.md",
+        "no Godot fixture result"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Supported version set and absent-field semantics remain unspecified/untested; unsafe parser behavior needs runtime checks.",
+      "proposed_fix": "Declare supported formats; add golden fixtures, corrupt/unsupported cases, backup and round-trip assertions.",
+      "dependencies": [
+        "ConfigFile",
+        "RNG",
+        "AI state"
+      ],
+      "acceptance_criteria": "Each supported legacy fixture loads/migrates with documented defaults and preserved source backup."
+    },
+    {
+      "requirement_id": "ALPHA-038",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Terminal State",
+      "expected_behavior": "Terminal outcome survives restart, prevents further turns and exposes correct actions.",
+      "actual_behavior": "Journey Alpha asserts victory/defeat values and turn lock; persistence and actual visual result screens are unverified.",
+      "implementation_status": "IMPLEMENTED",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "AVAILABLE",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "journey_alpha_check.gd; run 50684251250",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/hub.gd",
+        "godot/jck_duel.gd"
+      ],
+      "relevant_scenes": [
+        "godot/jck_duel.tscn"
+      ],
+      "relevant_tests": [
+        "journey_alpha_check.gd",
+        "run 50684251250"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "No terminal save/reload or visual state proof; AI/opponent defeat versus player defeat matrix incomplete.",
+      "proposed_fix": "Persist terminal outcomes and verify Continue/New Game behavior after restart.",
+      "dependencies": [
+        "Win/loss",
+        "profile UI"
+      ],
+      "acceptance_criteria": "Terminal outcome survives restart, prevents further turns and exposes correct actions."
+    },
+    {
+      "requirement_id": "ALPHA-039",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Runtime Content Mapping",
+      "expected_behavior": "Every runtime key maps to one correct display name, stats, art, recruitment and battle record.",
+      "actual_behavior": "Runtime IDs, 20 creature books and test engine exist; CP2 source audit marks three Corn Lab identities unresolved.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "PASSED",
+      "runtime_test_status": "VERIFIED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "PLACEHOLDER",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "ALPHA_CHECKPOINT_2_AUDIT.md; JCK matrix on 9c",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/journey.gd",
+        "godot/grimoire.gd",
+        "godot/duel.json",
+        "godot/puppet.gd"
+      ],
+      "relevant_scenes": [
+        "New-game and JCK scenes"
+      ],
+      "relevant_tests": [
+        "ALPHA_CHECKPOINT_2_AUDIT.md",
+        "JCK matrix on 9c"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Some content names/reference identities not source-backed; art visibility is not verified by registry tests.",
+      "proposed_fix": "Reconcile keys/names/assets with authoritative source, preserve explicitly unresolved mapping.",
+      "dependencies": [
+        "Creature source registry",
+        "assets",
+        "recruitment"
+      ],
+      "acceptance_criteria": "Every runtime key maps to one correct display name, stats, art, recruitment and battle record."
+    },
+    {
+      "requirement_id": "ALPHA-040",
+      "source_document": "docs/tasks/PROJECT 360° AUDIT, GAMEPLAY REVIEW & ALPHA COMPLETION PREPARATION.md §05; docs/milestones/ALPHA_0_1_0.md; docs/progress/ALPHA_STATUS.md",
+      "priority": "P0",
+      "description": "Release Candidate",
+      "expected_behavior": "Exact final source has complete matrix, green required CI, inspected package and user-confirmed playtest.",
+      "actual_behavior": "Export infrastructure and a baseline Windows artifact pass exist; no release candidate is established.",
+      "implementation_status": "PARTIAL",
+      "integration_status": "CONNECTED",
+      "logic_test_status": "NOT_TESTED",
+      "runtime_test_status": "NOT_TESTED",
+      "ui_test_status": "NOT_TESTED",
+      "visual_status": "NOT_TESTED",
+      "persistence_status": "NOT_TESTED",
+      "ui_accessibility": "PARTIAL",
+      "art_status": "NOT_APPLICABLE",
+      "human_acceptance": "NOT_REVIEWED",
+      "evidence": [
+        "run 50684251259 baseline export; no RC artifact on current code",
+        "Exact tested source commit: 9c27560; current working-tree overlay is not included in that CI."
+      ],
+      "relevant_files": [
+        "godot/export_presets.cfg",
+        ".github/workflows/godot.yml",
+        "docs/testing/ALPHA_TEST_PLAN.md"
+      ],
+      "relevant_scenes": [
+        "Main scene",
+        "Windows package"
+      ],
+      "relevant_tests": [
+        "run 50684251259 baseline export",
+        "no RC artifact on current code"
+      ],
+      "relevant_commit": "9c27560694b9897381802786fa787946e30caba8 (tested baseline); 13ccc25466476be9d7a3da6feba21a1a1d1ff292 (diagnostic iteration, pending/instrumented Mesa result)",
+      "remaining_gap": "Outstanding P0s, exact worktree testing, package/user guide and human approval.",
+      "proposed_fix": "Finish gates A–F; create release candidate only after user acceptance; do not publish now.",
+      "dependencies": [
+        "All P0 requirements",
+        "build",
+        "manual playtest"
+      ],
+      "acceptance_criteria": "Exact final source has complete matrix, green required CI, inspected package and user-confirmed playtest."
+    }
+  ]
+}

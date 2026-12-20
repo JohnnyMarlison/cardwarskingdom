@@ -33,6 +33,7 @@ func _init() -> void:
 	_test_traits()
 	_test_book_pool()
 	_test_book_status()
+	_test_corn_lab_alpha_effects()
 	_test_flop()
 	_test_flup_enabled()
 	_test_multi_attack()
@@ -68,6 +69,10 @@ func battle(hand0: Array, hand1: Array, seed_v: int = 1) -> Rules:
 	var g = Rules.new(content, seed_v)
 	g.sides[0].hand = hand0.duplicate()
 	g.sides[1].hand = hand1.duplicate()
+	g.sides[0].origins.clear()
+	g.sides[1].origins.clear()
+	g.sides[0].card_instances.clear()
+	g.sides[1].card_instances.clear()
 	g.sides[0].support = []
 	g.sides[1].support = []
 	return g
@@ -84,10 +89,55 @@ func row1(g: Rules) -> Array:
 # ---------------------------------------------------------------- EN: энергия
 
 func _test_energy() -> void:
+	var opening = Rules.new(content, 700)
+	check(opening.hand_spell_count(opening.sides[0]) == 5,
+		"ALPHA starting support hand is five spells (reserve creatures excluded)")
+	var support_before: int = opening.sides[0].support.size()
+	check(opening.act("end") and opening.act("end"), "ALPHA reaches second player turn")
+	check(
+		opening.hand_spell_count(opening.sides[0]) == 6
+		and opening.sides[0].support.size() == support_before - 1,
+		"ALPHA second turn draws one support card from finite draw pile"
+	)
+	var recycle = Rules.new(content, 701)
+	var recycle_side: Dictionary = recycle.sides[0]
+	recycle_side.hand.clear()
+	recycle_side.origins.clear()
+	recycle_side.card_instances.clear()
+	recycle_side.support.clear()
+	var support_instance: String = recycle._create_card_instance(
+		recycle_side, "SP03", "SUPPORT", "DISCARD"
+	)
+	recycle_side.support_discard = [support_instance]
+	check(recycle._support_draw(recycle_side), "ALPHA empty support pile reshuffles played discard")
+	check(
+		recycle_side.hand == ["SP03"]
+		and recycle_side.support_discard.is_empty()
+		and recycle_side.origins[0].instance_id == support_instance
+		and recycle_side.card_instances[support_instance].current_zone == "HAND",
+		"ALPHA support card instance recycles from discard into hand"
+	)
+	recycle._remove_hand_card(recycle_side, 0)
+	check(
+		recycle_side.support_discard == [support_instance]
+		and recycle_side.card_instances[support_instance].current_zone == "DISCARD",
+		"ALPHA played support instance enters discard"
+	)
+	check(
+		recycle._support_draw(recycle_side)
+		and recycle_side.hand == ["SP03"]
+		and recycle_side.origins[0].instance_id == support_instance,
+		"ALPHA recycled support instance can be drawn again"
+	)
+	recycle_side.hand = ["SP01", "SP01", "SP01", "SP01", "SP01", "SP01", "SP01"]
+	recycle_side.support = ["SP02"]
+	check(not recycle._support_draw(recycle_side), "ALPHA full seven-spell hand blocks draw")
+	check(recycle_side.support == ["SP02"], "blocked draw leaves support pile unchanged")
 	var g = battle(["C01"], ["S01"])
 	check(g.sides[0].energy == 3, "EN01 старт3")
-	check(g.act("play", 0, 0), "EN04 первый призыв платный")
-	check(g.sides[0].energy == 1, "EN01 после призыва C01 (3-2=1)")
+	check(g.play_cost(0, 0) == 0, "EN04 первый призыв бесплатен по профилю Alpha")
+	check(g.act("play", 0, 0), "EN04 первый призыв проходит")
+	check(g.sides[0].energy == 3, "EN01 первый бесплатный призыв не списывает ОД")
 	check(g.act("end"), "ход1 завершается")
 	check(g.sides[1].energy == 3, "EN01 свежая энергия соперника")
 	check(g.act("end"), "ход2 завершается")
@@ -98,12 +148,16 @@ func _test_energy() -> void:
 
 
 func _test_summon_costs() -> void:
-	var g = battle(["C01", "C01"], ["S01"])
-	check(g.act("play", 0, 0), "призыв C01")
-	check(g.sides[0].energy == 1, "энергия1 осталась")
-	var hand_before: int = g.sides[0].hand.size()
-	check(not g.act("play", 0, 1), "второй C01 не по карману")
-	check(g.sides[0].hand.size() == hand_before, "O05 рука не изменилась")
+	var g = battle(["C01", "C01", "C01"], ["S01"])
+	check(g.play_cost(0, 0) == 0, "первый C01 бесплатен")
+	check(g.act("play", 0, 0), "первый призыв C01")
+	check(g.sides[0].energy == 3, "энергия не списана за первое выставление")
+	check(g.play_cost(0, 0) == 2, "следующий C01 показывает цену 2")
+	check(g.act("play", 0, 1), "второй C01 оплачивается")
+	check(g.sides[0].energy == 1, "после второго C01 осталось 1 ОД")
+	var hand_before: Array = g.sides[0].hand.duplicate()
+	check(not g.act("play", 0, 2), "третьего C01 за 1 ОД выставить нельзя")
+	check(g.sides[0].hand == hand_before, "O05 рука не изменилась")
 	check(g.sides[0].energy == 1, "O05 энергия не изменилась")
 
 
@@ -325,13 +379,43 @@ func _test_r01_draw() -> void:
 	check(g.sides[0].hand.has("SP03"), "R01 карта из пула C01 (POOLS[C01][0])")
 	check(int(att.next_card) == 1, "R02 индекс личного набора сдвинулся")
 	var hand1: int = g.sides[0].hand.size()
-	g.act("attack", int(att.lane), int(tgt.lane))
-	check(g.sides[0].hand.size() == hand1 + 1, "R01b ПОВТОРНАЯ атака → тоже карта пула")
-	check(int(att.next_card) == 2, "R02b цикл сдвинулся второй раз")
+	check(not g.act("attack", int(att.lane), int(tgt.lane)), "R01 same-turn repeat is rejected")
+	check(g.sides[0].hand.size() == hand1, "R01 rejected repeat draws no card")
+	check(g.act("end") and g.act("end"), "R01 next own turn begins")
+	g.sides[0].energy = 10
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "R01b next-turn attack gets next book slot")
+	check(g.sides[0].hand.size() == hand1 + 1, "R01b next slot drawn on next turn")
+	check(int(att.next_card) == 2, "R02b second book slot advances")
 	var hand2: int = g.sides[0].hand.size()
-	g.act("attack", int(att2.lane), int(tgt.lane))
-	check(g.sides[0].hand.size() == hand2 + 1, "R01c атака другого существа → его пул")
-	check(int(att2.next_card) == 1, "R02c цикл второго бойца сдвинулся")
+	check(g.act("attack", int(att2.lane), int(tgt.lane)), "R01c second ready unit attacks")
+	check(g.sides[0].hand.size() == hand2 + 1, "R01c attack by other creature draws its book")
+	check(int(att2.next_card) == 1, "R02c второй боец выдал свой первый слот")
+
+	var finite = battle([], [])
+	finite._spawn(0, "C01", 0)
+	var carrier: Dictionary = finite.sides[0].row[0]
+	finite.sides[0].hand.clear()
+	finite.sides[0].origins.clear()
+	finite.sides[0].card_instances.clear()
+	for slot in 5:
+		finite._draw_r01(carrier)
+		check(
+			finite.sides[0].hand[slot] == Rules.POOLS.C01[slot]
+			and finite.sides[0].origins[slot].source_slot == slot,
+			"R02 finite book slot %d emitted once" % slot
+		)
+	var finite_hand: Array = finite.sides[0].hand.duplicate()
+	finite._draw_r01(carrier)
+	check(
+		finite.sides[0].hand == finite_hand and int(carrier.next_card) == 5,
+		"R02 six-plus attacks cannot cycle a five-card personal book"
+	)
+	finite.sides[0].hand = ["SP01", "SP01", "SP01", "SP01", "SP01", "SP01", "SP01"]
+	finite._draw_r01(carrier)
+	check(
+		finite.sides[0].hand.size() == Rules.MAX_HAND_SIZE and int(carrier.next_card) == 5,
+		"R03 personal draw respects seven-spell hand cap"
+	)
 
 
 func _test_round_limit() -> void:
@@ -395,6 +479,177 @@ func _test_book_pool() -> void:
 	check(not g.sides[0].hand.has("SP03"), "BOOK общий POOLS[C01][0]=SP03 не выдан")
 
 
+func _test_corn_lab_alpha_effects() -> void:
+	# Explicit experimental Alpha interpretations. Do not treat these as confirmed
+	# source-game semantics; costs and intended text live in corn_lab/catalog.gd.
+	var db: Dictionary = content.duplicate(true)
+	Book.install(db)
+	var g = Rules.new(db, 151)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Field Dressing"]
+	g.sides[0].energy = 10
+	var mine: Dictionary = g.sides[0].row[0]
+	mine.hp = 10
+	mine.cap = 40
+	mine.poison = 2
+	mine.block_card = 2
+	check(g.act("play", 0, 0), "Corn Lab Field Dressing resolves")
+	check(
+		mine.hp == 20 and mine.poison == 0 and mine.block_card == 0,
+		"Field Dressing heals ceil(25% cap) and clears Poison/Block Card"
+	)
+	check(g.sides[0].energy == 8, "Field Dressing spends reference cost 2")
+
+	var source_test := Rules.new(db, 161)
+	source_test._spawn(0, "C03", 0)
+	var source: Dictionary = source_test.sides[0].row[0]
+	source_test.sides[0].hand.clear()
+	source_test.sides[0].origins.clear()
+	source_test.sides[0].card_instances.clear()
+	source_test.sides[0].energy = 10
+	source_test._draw_r01(source)
+	var blocked_instance: String = source_test.sides[0].origins[0].instance_id
+	source.block_card = 1
+	var blocked_hand: Array = source_test.sides[0].hand.duplicate()
+	check(not source_test.act("play", 0, 0), "Block Card rejects its source book card")
+	check(
+		source_test.sides[0].hand == blocked_hand
+		and source_test.sides[0].energy == 10
+		and source_test.sides[0].card_instances[blocked_instance].current_zone == "HAND",
+		"Blocked card rejection is atomic and preserves the hand zone"
+	)
+	source.block_card = 0
+	source.silence = 1
+	check(not source_test.act("play", 0, 0), "Silence rejects its source book card")
+	source.silence = 0
+	check(source_test.act("play", 0, 0), "Source book card works after unblock")
+	check(
+		source_test.sides[0].card_instances[blocked_instance].current_zone == "DISCARD"
+		and source_test.sides[0].origins.is_empty(),
+		"Played personal card enters DISCARD and removes its hand origin"
+	)
+
+	g = Rules.new(db, 152)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Yolked Potion"]
+	g.sides[0].energy = 10
+	mine = g.sides[0].row[0]
+	mine.tired = true
+	check(g.act("play", 0, 0), "Yolked Potion resolves")
+	check(
+		mine.fortitude == 2 and mine.haste == 2 and not mine.tired,
+		"Yolked Potion sets two-turn Fortitude/Haste and readies target"
+	)
+	check(g.sides[0].energy == 7, "Yolked Potion spends reference cost 3")
+	Book.tick(mine)
+	check(mine.fortitude == 1 and mine.haste == 1, "Yolked Potion statuses tick to one turn")
+	Book.tick(mine)
+	check(mine.fortitude == 0 and mine.haste == 0, "Yolked Potion statuses expire after two ticks")
+	mine.fortitude = 2
+	var hp_before: int = mine.hp
+	g._damage(mine, 3, "direct")
+	check(mine.hp == hp_before - 2, "Fortitude reduces one damage")
+
+	g = Rules.new(db, 153)
+	g._spawn(0, "C03", 0)
+	g._spawn(0, "C04", 1)
+	g._spawn(1, "S01", 0)
+	g.sides[0].hand = ["Camp Kernel"]
+	g.sides[0].energy = 10
+	check(g.act("play", 0, 0), "Camp Kernel resolves")
+	for ally in g.units(0):
+		check(
+			ally.fortitude == 2 and ally.aim == 1,
+			"Camp Kernel sets Fortitude 2 and one Aim on every ally"
+		)
+	check(
+		g.sides[1].row[0].fortitude == 0 and g.sides[1].row[0].aim == 0,
+		"Camp Kernel does not affect enemies"
+	)
+	check(g.sides[0].energy == 7, "Camp Kernel spends reference cost 3")
+
+	g = Rules.new(db, 154)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Royal Revelry"]
+	g.sides[0].energy = 10
+	mine = g.sides[0].row[0]
+	mine.shield = true
+	check(g.act("play", 0, 0), "Royal Revelry resolves")
+	check(
+		mine.armor == 2 and mine.haste == 2 and mine.armor_immunity == 2,
+		"Royal Revelry adds Defense/Haste and conditional Armor Immunity with shield"
+	)
+	check(g.sides[0].energy == 8, "Royal Revelry spends reference cost 2")
+	g = Rules.new(db, 155)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Royal Revelry"]
+	g.sides[0].energy = 10
+	mine = g.sides[0].row[0]
+	check(g.act("play", 0, 0), "Royal Revelry resolves without shield")
+	check(mine.armor == 2 and mine.haste == 2 and mine.armor_immunity == 0,
+		"Royal Revelry does not grant conditional Immunity without shield")
+
+	g = Rules.new(db, 156)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Husker Garrison"]
+	g.sides[0].energy = 10
+	mine = g.sides[0].row[0]
+	mine.armor = 3
+	check(g.act("play", 0, 0), "Husker Garrison resolves")
+	check(mine.armor == 3 and mine.armor_immunity == 2,
+		"Husker Garrison protects armor from removal for two turns")
+	check(g.sides[0].energy == 8, "Husker Garrison spends reference cost 2")
+	g = Rules.new(db, 157)
+	g._spawn(0, "C04", 0)
+	g._spawn(1, "S01", 0)
+	g.sides[0].hand = ["Ghost of Maize"]
+	g.sides[0].energy = 10
+	g.sides[1].row[0].armor = 3
+	g.sides[1].row[0].armor_immunity = 2
+	check(g.act("play", 0, 0), "Ghost of Maize resolves")
+	check(g.sides[1].row[0].armor == 3,
+		"Ghost of Maize respects Armor Immunity from Husker Garrison")
+	check(g.sides[0].energy == 8, "Ghost of Maize spends reference cost 2")
+
+	g = Rules.new(db, 158)
+	g._spawn(0, "C03", 0)
+	g._spawn(0, "C04", 1)
+	g._spawn(1, "S01", 0)
+	g.sides[0].hand = ["Corn Parthanon"]
+	g.sides[0].energy = 10
+	var first_atk: int = g.sides[0].row[0].atk
+	var second_atk: int = g.sides[0].row[1].atk
+	check(g.act("play", 0, 0), "Corn Parthanon resolves")
+	check(
+		g.sides[0].row[0].temp == ceili(first_atk * 0.75)
+		and g.sides[0].row[1].temp == ceili(second_atk * 0.75)
+		and g.sides[1].row[0].temp == 0,
+		"Corn Parthanon adds ceil(75% base ATK) to each ally only"
+	)
+	check(g.sides[0].energy == 9, "Corn Parthanon spends reference cost 1")
+
+	g = Rules.new(db, 159)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Commendation"]
+	g.sides[0].energy = 10
+	g.sides[0].deployed_this_turn = true
+	mine = g.sides[0].row[0]
+	mine.tired = true
+	check(g.act("play", 0, 0), "Commendation resolves after deployment")
+	check(mine.fortitude == 2 and mine.haste == 2 and not mine.tired,
+		"Commendation grants Fortitude and conditional Haste")
+	g = Rules.new(db, 160)
+	g._spawn(0, "C03", 0)
+	g.sides[0].hand = ["Commendation"]
+	g.sides[0].energy = 10
+	mine = g.sides[0].row[0]
+	mine.tired = true
+	check(g.act("play", 0, 0), "Commendation resolves without deployment")
+	check(mine.fortitude == 2 and mine.haste == 0 and mine.tired,
+		"Commendation does not grant Haste absent same-turn deployment")
+	check(g.sides[0].energy == 8, "Commendation spends reference cost 2")
+
+
 func _test_book_status() -> void:
 	# Чат батча (п.5+п.6): книжные заклинания срабатывают при сыгровке,
 	# «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
@@ -421,6 +676,15 @@ func _test_book_status() -> void:
 	var tgt = row1(g)[0]
 	tgt.hp = 100
 	check(int(att.attack_cost) == 2, "BST базовая цена атаки C01 = 2")
+	check(g.attack_cost(att) == Rules.price(att), "BST UI API and resolver share price")
+	att.slow = 2
+	att.haste = 0
+	check(Rules.price(att) == 3, "BST Slow повышает цену атаки на 1 AP")
+	att.haste = 2
+	check(Rules.price(att) == 2, "BST Haste и Slow cancel each other")
+	att.slow = 0
+	check(Rules.price(att) == 1, "BST Haste снижает цену, минимум 1 AP")
+	att.haste = 3
 	check(g.act("attack", int(att.lane), int(tgt.lane)), "BST атака с haste проходит")
 	check(int(g.sides[0].energy) == 4, "BST haste удешевляет атаку на 1 ОД (5−1)")
 	var mri: int = g.sides[0].hand.find("Magic Ring")
@@ -475,9 +739,10 @@ func _test_flup_enabled() -> void:
 
 
 func _test_multi_attack() -> void:
-	# Чат 17.12: существо атакует сколько раз, пока хватает энергии (старая игра).
+	# Experimental Alpha profile: one basic attack per unit turn; bonus strikes
+	# from card/ability resolvers do not consume another basic action.
 	var g = battle(["N02"], ["I03"])
-	g.act("play", 0, 0)  # N02 стоимость3
+	g.act("play", 0, 0)  # first deployment is free
 	g.act("end")
 	g.sides[1].energy = 10
 	var i1: int = g.sides[1].hand.find("I03")
@@ -487,13 +752,16 @@ func _test_multi_attack() -> void:
 	var att = row0(g)[0]
 	var tgt = row1(g)[0]
 	tgt.hp = 100
-	check(g.act("attack", int(att.lane), int(tgt.lane)), "1-я атака")
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "первая базовая атака проходит")
 	var hp1: int = int(tgt.hp)
-	check(not att.tired, "атака не утомляет существо")
+	check(att.tired, "базовая атака утомляет существо до следующего хода")
 	check(int(g.sides[0].energy) == 7, "энергия 10-3")
-	check(g.act("attack", int(att.lane), int(tgt.lane)), "2-я атака тем же существом")
-	check(int(tgt.hp) < hp1, "цель получила урон второй раз")
-	check(int(g.sides[0].energy) == 4, "энергия 10-3-3")
+	check(not g.act("attack", int(att.lane), int(tgt.lane)), "повторная базовая атака запрещена")
+	check(int(tgt.hp) == hp1 and int(g.sides[0].energy) == 7,
+		"повторная атака не меняет HP и ОД")
+	check(g.act("end") and g.act("end"), "оба хода проходят для восстановления")
+	check(not att.tired, "новый ход восстанавливает право на атаку")
+	check(g.act("attack", int(att.lane), int(tgt.lane)), "существо атакует один раз в новом ходу")
 
 
 func _test_roster_seven() -> void:

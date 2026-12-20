@@ -26,10 +26,14 @@ const FRONTIER = {
 }
 const BOOK = {
 	"C06": ["Primal Rage", "Cornish Rage", "Cornlands", "Cripple Seeds", "Ghost of Maize"],
-	"C01": ["Toxic Toughness", "Frenzy Ring", "Brazenness", "Lucky Penny", "Lost Kung Fu Manual"],
+	# Alpha 0.1.0 experiment: the C01 runtime kit carries the Corn Ronin
+	# reference set; this does not assert that legacy C01 is the same creature.
+	"C01": ["Lucky Penny", "Husker Garrison", "Corn Parthanon", "Commendation", "Homefield Advantage"],
 	"C02": ["Underdogs", "Frenzy Ring", "Frenzy Ring", "Genie's Wish", "BFFs"],
 	"C04": ["Maize Arrow", "Legion of Pops", "Ring of Damage", "Cornlands", "Gang Up"],
-	"C03": ["Hoe of Ro", "Homefield Advantage", "Genie's Wish", "Cornlands", "Lost Kung Fu Manual"],
+	# Alpha 0.1.0 experiment: preserve legacy runtime keys while exposing the
+	# Cornataur reference kit on the provisional C03 test mapping.
+	"C03": ["Field Dressing", "Yolked Potion", "Ghost of Maize", "Camp Kernel", "Royal Revelry"],
 	"I02":
 	["Wizard Rawk", "Abraca Amadeus", "Cave of Solitude", "Glowing Green Shot", "Crystal Skin"],
 	"I01": ["Abraca Amadeus", "Portal To Nowhere", "Cave of Solitude", "Blue Comet", "Wizard Rawk"],
@@ -55,7 +59,17 @@ const SPELLS = {
 	"Cornish Rage": [1, "Контрудар до следующего хода"],
 	"Cornlands": [4, "Кукурузная земля: +1 атаки кукурузным"],
 	"Cripple Seeds": [0, "Замедление на 2 хода, снять землю"],
-	"Ghost of Maize": [2, "Снять щит, броню, меткость и контрудар"],
+	"Ghost of Maize": [2, "Снять щит, броню, меткость и контрудар; броня защищена иммунитетом"],
+	# Experimental Alpha semantics for previously BLOCKED Corn Lab cards.
+	"Field Dressing": [2, "Лечение 25% макс. HP; снять яд и блок карт источника"],
+	"Yolked Potion": [3, "Fortitude и Haste на 2 хода"],
+	"Camp Kernel": [3, "Всем союзникам Fortitude на 2 хода и меткость на 1 атаку"],
+	"Royal Revelry": [
+		2, "Одному союзнику: Defense Up и Haste на 2 хода; иммунитет брони при активном щите"
+	],
+	"Husker Garrison": [2, "Иммунитет к снятию брони на 2 хода"],
+	"Corn Parthanon": [1, "Всем союзникам +75% атаки до конца хода"],
+	"Commendation": [2, "Fortitude на 2 хода; Haste, если союзник выставлен в этом ходу"],
 	"Toxic Toughness": [1, "+150% атаки и яд при ударе"],
 	"Frenzy Ring": [1, "Ускорение на 3 хода"],
 	"Brazenness": [2, "Ускорение на 2 хода, +100% атаки, потеря 25% HP"],
@@ -116,11 +130,11 @@ static func install(db: Dictionary) -> void:
 static func tick(u: Dictionary) -> void:
 	if u.get("regen", 0) > 0:
 		u.hp = mini(u.cap, u.hp + 1)
-	if u.get("slow", 0) > 0:
-		u.tired = true
-	if u.get("haste", 0) > 0:
-		u.tired = false
-	for flag in ["haste", "slow", "regen", "armor", "counter", "aim", "toxic", "reflect", "wisdom"]:
+	# Slow/Haste affect attack cost; they are not hard action locks.
+	for flag in [
+		"haste", "slow", "regen", "armor", "fortitude", "armor_immunity",
+		"block_card", "counter", "aim", "toxic", "reflect", "wisdom"
+	]:
 		if u.get(flag, 0) > 0:
 			u[flag] -= 1
 
@@ -149,7 +163,8 @@ static func cast(g, k: String, x, y) -> bool:
 		match k:
 			"Ghost of Maize":
 				y.shield = false
-				y.armor = 0
+				if int(y.get("armor_immunity", 0)) <= 0:
+					y.armor = 0
 				y.aim = 0
 				y.counter = 0
 			"Magic Ring":
@@ -171,6 +186,43 @@ static func cast(g, k: String, x, y) -> bool:
 		return true
 	if not x:
 		return false
+	match k:
+		"Field Dressing":
+			x.hp = mini(int(x.cap), int(x.hp) + ceili(int(x.cap) * 0.25))
+			x.poison = 0
+			x.block_card = 0
+			return true
+		"Yolked Potion":
+			x.fortitude = maxi(int(x.get("fortitude", 0)), 2)
+			x.haste = maxi(int(x.get("haste", 0)), 2)
+			x.tired = false
+			return true
+		"Camp Kernel":
+			for ally in allies:
+				ally.fortitude = maxi(int(ally.get("fortitude", 0)), 2)
+				ally.aim = maxi(int(ally.get("aim", 0)), 1)
+			return true
+		"Royal Revelry":
+			var had_shield := bool(x.shield)
+			x.armor = maxi(int(x.get("armor", 0)), 2)
+			x.haste = maxi(int(x.get("haste", 0)), 2)
+			x.tired = false
+			if had_shield:
+				x.armor_immunity = maxi(int(x.get("armor_immunity", 0)), 2)
+			return true
+		"Husker Garrison":
+			x.armor_immunity = maxi(int(x.get("armor_immunity", 0)), 2)
+			return true
+		"Corn Parthanon":
+			for ally in allies:
+				ally.temp = int(ally.temp) + ceili(int(ally.atk) * 0.75)
+			return true
+		"Commendation":
+			x.fortitude = maxi(int(x.get("fortitude", 0)), 2)
+			if bool(side.get("deployed", false)):
+				x.haste = maxi(int(x.get("haste", 0)), 2)
+				x.tired = false
+			return true
 	var percent := 0
 	var draws := 0
 	var hits := 0
