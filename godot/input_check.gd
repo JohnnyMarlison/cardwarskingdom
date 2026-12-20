@@ -1,4 +1,4 @@
-# gdlint: disable=max-returns
+# gdlint: disable=max-returns,max-file-lines
 extends RefCounted
 const Atlas = preload("res://atlas.gd")
 const Rank = preload("res://rank.gd")
@@ -282,9 +282,11 @@ func run(scene) -> bool:
 	# бестиарий и окно героя снимаем напрямую, showcase открываем вызовом.
 	scene.hub._bestiary(0)
 	await scene.get_tree().process_frame
+	print("QA_CAPTURE_bestiary")
 	await snapshot(scene, "bestiary")
 	scene.hub._hero()
 	await scene.get_tree().process_frame
+	print("QA_CAPTURE_hero")
 	await snapshot(scene, "hero")
 	scene.hub.home()
 	await scene.get_tree().process_frame
@@ -292,6 +294,7 @@ func run(scene) -> bool:
 	await scene.get_tree().process_frame
 	if not scene.showcase or scene.game.units(0).size() != 4:
 		return fail("T09")
+	print("QA_CAPTURE_showcase")
 	await snapshot(scene, "showcase")
 	for biome in [1, 2, 3]:
 		scene.border.grow(scene, biome)
@@ -300,6 +303,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(60, 100))
 	if not scene.hub.visible:
 		return fail("T10")
+	print("QA_CAPTURE_preview")
 	await snapshot(scene, "preview")
 	await gesture(scene, scene.panel.offset + Vector2(650, 605))
 	if scene.hub.visible:
@@ -307,6 +311,7 @@ func run(scene) -> bool:
 	await gesture(scene, scene.panel.offset + Vector2(89, 542))
 	if not scene.hub.visible:
 		return fail("T12")
+	print("QA_CAPTURE_flop")
 	await snapshot(scene, "flop")
 	await gesture(scene, scene.panel.offset + Vector2(630, 624))
 	if scene.hub.visible:
@@ -329,6 +334,7 @@ func run(scene) -> bool:
 		await scene.get_tree().process_frame
 	if not scene.guide.ghost or scene.guide.cost != 1:
 		return fail("T15")
+	print("QA_CAPTURE_drag")
 	await snapshot(scene, "drag")
 	press.position = from_px
 	press.pressed = false
@@ -340,6 +346,7 @@ func run(scene) -> bool:
 	await gesture(scene, from_px, moved, MOUSE_BUTTON_MIDDLE)
 	if scene.hub.visible or absf(scene.angle) < 1:
 		return fail("T17")
+	print("QA_CAPTURE_orbit")
 	await snapshot(scene, "orbit")
 	await gesture(scene, moved, from_px, MOUSE_BUTTON_MIDDLE)
 	for lane in [2, 1, 3, 0]:
@@ -352,11 +359,13 @@ func run(scene) -> bool:
 		if lane != 0:
 			await snapshot(scene, "rig%d" % lane)
 			await gesture(scene, scene.panel.offset + Vector2(712, 611))
+	print("QA_CAPTURE_equipped")
 	await snapshot(scene, "equipped")
 	await gesture(scene, scene.panel.offset + Vector2(712, 611))
 	if scene.hub.visible:
 		return fail("T19")
 	await gesture(scene, from_px)
+	print("QA_CAPTURE_target")
 	await snapshot(scene, "target")
 	await gesture(scene, scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3))
 	if scene.game.impact != 2 or scene.game.sides[0].energy != 4:
@@ -379,6 +388,7 @@ func run(scene) -> bool:
 	ally = scene.camera.unproject_position(scene.point(0, 0) + Vector3.UP * 0.3)
 	var enemy: Vector2 = scene.camera.unproject_position(scene.point(2, 1) + Vector3.UP * 0.3)
 	var second: Vector2 = scene.camera.unproject_position(scene.point(1, 0) + Vector3.UP * 0.3)
+	print("QA_CAPTURE_duel")
 	await snapshot(scene, "duel")
 	await gesture(scene, scene.panel.offset + Vector2(1190, 640))
 	await gesture(scene, ally, enemy)
@@ -397,6 +407,7 @@ func run(scene) -> bool:
 	scene.hub.model.start(0)
 	scene.hub.campaign()
 	await scene.get_tree().process_frame
+	print("QA_CAPTURE_campaign")
 	await snapshot(scene, "campaign")
 	scene.hub.begin(0, false)
 	await scene.get_tree().process_frame
@@ -421,14 +432,18 @@ func run(scene) -> bool:
 	scene.refresh()
 	if scene.model.p.wins != 1 or scene.model.p.stage != 1:
 		return fail("T27")
+	print("QA_CAPTURE_reward")
 	await snapshot(scene, "reward")
 	await gesture(scene, scene.panel.offset + Vector2(230, 526))
 	await gesture(scene, scene.panel.offset + Vector2(190, 599))
+	print("QA_CAPTURE_collection")
 	await snapshot(scene, "collection")
 	await gesture(scene, scene.panel.offset + Vector2(145, 621))
+	print("QA_CAPTURE_team")
 	await snapshot(scene, "team")
 	await gesture(scene, scene.panel.offset + Vector2(134, 575))
 	await gesture(scene, scene.panel.offset + Vector2(445, 184))
+	print("QA_CAPTURE_inspect")
 	await snapshot(scene, "inspect")
 	var ok_final: bool = (
 		scene.hub.visible and scene.hub.draft == scene.model.p.deck and scene.model.p.xp == 50
