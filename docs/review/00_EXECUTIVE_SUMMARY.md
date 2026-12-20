@@ -19,7 +19,7 @@
 13. **Что требует балансировки?** 48 игр проверены по завершению, не являются широким баланс-анализом. 320 seed matrix из uncommitted source ещё не выполнена.
 14. **Что мешает завершить матч?** Нет воспроизводимого обычного UI/перезапуска/терминального end-to-end и user confirmation; visual gate красный.
 15. **Что нужно для Alpha?** Закрыть P0 матрицы и blockers; подтвердить save/reload/rewards; пройти faction/full-match routes; исправить Mesa; собрать exact-HEAD Windows release candidate; получить человеческий плейтест и подтверждение пользователя.
-16. **Что воспроизводится на последнем проверенном коммите?** На `8b445ac` прошли JCK, 100-seed maps, 320 encounters, Journey strategic audit, scratch-only save/load и Mouse walkthrough. Campaign/JCK duel fail на elimination regression; Mesa всё ещё падает на gesture 51 после диагностики Control-local geometry. Это не подтверждает, что единственной причиной был `get_global_rect()`. Windows build passed. Следующий шаг упрощает probe до безопасной enumeration count и логирует push/frame stages, а также очищает reserve в poison-elimination fixture.
+16. **Что воспроизводится на последнем проверенном коммите?** На `363acbb` прошли JCK, 100-seed maps, 320 encounters, Journey audit, scratch-only save/load, Mouse walkthrough и campaign compilation. JCK/native campaign упали на `targeting` regression; Mesa всё ещё выдал transform error при gesture 51. В следующем CI добавлен точный targeting stage и корреляция engine error с input-stage markers.
 
 ## Текущий статус checkpoints 1–5
 

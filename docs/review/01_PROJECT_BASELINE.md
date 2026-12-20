@@ -3,7 +3,7 @@
 ## Repository snapshot
 
 - Branch: `arena/8d63dd10-cardwarskingdom` (active; branch name fixed).
-- Latest completed CI source at snapshot: `8b445ac` (`Remove transform-sensitive visual probe and fix elimination fixture`). Current worktree removes per-Control diagnostic getters entirely, adds stage markers around enumeration/input, and corrects the poison-elimination fixture; CI is pending.
+- Latest completed CI source at snapshot: `363acbb` (`Instrument gesture 51 input stages and fix poison elimination case`). New CI confirms the poison-elimination fixture correction; remaining current workflow additions identify the exact failed targeting subassertion and associate each Mesa engine error with the latest input stage.
 - Base/task movement: `b10bc14` → `4971a0b` (fast-forward adding the full PROJECT 360° task) → `9c27560` (fix parser failure) → `13ccc25` (Mesa context instrumentation) → `bc78d97` (export selected trace lines in GitHub annotations).
 - The newest ten commits at this point are `bc78d97`, `13ccc25`, `9c27560`, `4971a0b`, `b10bc14`, `d90f2e1`, `5aac575`, `021e7bd`, `789d536`, `58315b1`.
 - Working tree is **not clean**. The 360° source task is committed. The PHASE D–M changes, save-process test harness and audit reports were committed together at `3fc28fb` and therefore are exercised by its newly triggered CI. A separate pre-existing untracked Windows HUD ZIP remains intentionally untouched.
@@ -60,6 +60,9 @@
 | `50688077911` / `8b445ac` | JCK rules **FAILED at elimination regression** | JCK, 100-seed maps, 320 encounters, Journey strategic checks, and cross-process save/load passed. JCK duel still failed `Campaign check failed: elimination`; later smoke was skipped. Check `156408689959`. |
 | `50688077987` / `8b445ac` | Godot 3D replay **FAILED** | Mouse walkthrough passed; native campaign failed the same elimination check. Mesa error remained at gesture 51 after per-Control global-rect query had already been replaced by local position/size reads; therefore the cause is not yet isolated to `get_global_rect()`. Check-runs `156408690522`, `156408690145`. |
 | `50688077884` / `8b445ac` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
+| `50688461831` / `363acbb` | JCK rules **FAILED at targeting regression** | JCK, 100-seed maps, 320 encounters, Journey audit, and cross-process save/load passed; JCK duel then failed `Campaign check failed: targeting`. Check `156409911895`. |
+| `50688461849` / `363acbb` | Godot 3D replay **FAILED after Mouse walkthrough passed** | Native campaign stopped at same targeting check. Mesa still emitted gesture-51 transform errors after enumeration and viewport input stage markers were added; a stage-correlated error annotation is being added now. Check-runs `156409912326`, `156409912540`. |
+| `50688461820` / `363acbb` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
 
 The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`. Godot runtime was therefore **restored via CI** at that commit; local runtime remains unavailable. Instrumentation at `13ccc25`/`bc78d97` did not close Mesa: repeated scan messages are visible via check annotations, but output omits the call stack and failure root. The subsequent `3fc28fb` tests exposed a new headless JCK failure and an input walkthrough timeout; targeted workflow log excerpts are now being added so the next CI run reports exact failing assertions without requiring external artifact hosts.
 

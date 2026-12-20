@@ -166,7 +166,7 @@ jobs:
             fi
           done
           if [ "$failures" -gt 0 ]; then
-            awk '/VISUAL_GESTURE_BEGIN/ { gesture=$0 } /ERROR: Condition "!is_inside_tree\(\)"/ { print "::error title=Visual root context::" gesture " | " $0 }' visual.log || true
+            awk '/VISUAL_GESTURE_BEGIN id=51/ { gesture=$0 } /^VISUAL_DIAG_STAGE/ { stage=$0 } /ERROR: Condition "!is_inside_tree\(\)"/ { print "::error title=Visual root context::" gesture " | " stage " | " $0 }' visual.log || true
             grep 'ALPHA_ASSERT_FAIL\|Mouse failed\|SCRIPT ERROR\|ERROR:' visual.log | while read -r line; do echo "::error title=Visual assertion::$line"; done || true
             awk '
               /^VISUAL_GESTURE_BEGIN id=51/ { active=1; print; next }

@@ -188,26 +188,43 @@ func targeting(db: Dictionary) -> bool:
 	g._spawn(1, "S01", 3)
 	g._begin()
 	if a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS or g.act("attack", 0, 2):
+		push_error("TARGETING_FAIL initial budget or empty lane")
 		return false
 	if not g.act("attack", 0, 3) or g.impact != 3 or g.last_lane != 0:
+		push_error(
+			"TARGETING_FAIL valid attack redirect impact=%s lane=%s" % [g.impact, g.last_lane]
+		)
 		return false
 	if a.energy != 1 or not a.row[0].tired or a.row[1].tired:
+		push_error(
+			"TARGETING_FAIL attack budget/exhaustion energy=%s row=%s"
+			% [a.energy, [a.row[0].tired, a.row[1].tired]]
+		)
 		return false
 	g.act("end")
 	if g.sides[1].energy != Rules.AlphaRules.STARTING_ACTION_POINTS:
+		push_error("TARGETING_FAIL opponent turn budget=%s" % g.sides[1].energy)
 		return false
 	g.act("end")
 	if a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS + Rules.AlphaRules.ACTION_POINT_GROWTH:
+		push_error("TARGETING_FAIL grown budget=%s" % a.energy)
 		return false
 	g._spawn(1, "C06", 2)
 	var victim: Dictionary = g.sides[1].row[2]
 	var before: int = victim.hp
 	a.hand = ["SP01"]
 	if not g.act("play", 0, 2) or victim.hp != before - 4 or a.energy != 3:
+		push_error(
+			"TARGETING_FAIL spell damage hp=%s expected=%s energy=%s"
+			% [victim.hp, before - 4, a.energy]
+		)
 		return false
 	g.turn = 15
 	g._begin()
-	return a.energy == 10
+	if a.energy != 10:
+		push_error("TARGETING_FAIL action point cap=%s" % a.energy)
+		return false
+	return true
 
 
 func cycles(db: Dictionary) -> bool:
