@@ -1335,12 +1335,19 @@ func _dismiss(dialog: Node) -> void:
 
 
 func _world() -> void:
-	if not trip.state.is_empty() and not String(trip.state.get("outcome", "")).is_empty():
+	var state: Dictionary = trip.state
+	var outcome := String(state.get("outcome", "")) if not state.is_empty() else ""
+	var mt: int = int(state.get("meet", -1)) if not state.is_empty() else -1
+	_route_diag_stage("world-entry outcome=%s meet=%d" % [outcome, mt])
+	if not outcome.is_empty():
+		_route_diag_stage("world-game-over-begin")
 		_game_over()
+		_route_diag_stage("world-game-over-end")
 		return
-	var mt: int = int(trip.state.get("meet", -1)) if not trip.state.is_empty() else -1
-	if mt >= 0 and mt in trip.state.party:
+	if mt >= 0 and mt in state.party:
+		_route_diag_stage("world-meet-exchange-begin")
 		_exchange()  # H12: встреча героев — сразу экран обмена
+		_route_diag_stage("world-meet-exchange-end")
 		return
 	_route_diag_stage("world-show-begin")
 	show()
