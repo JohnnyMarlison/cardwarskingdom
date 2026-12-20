@@ -1,0 +1,41 @@
+name: Archer Dan production lab
+on:
+  push:
+    paths: [DAN-VISUAL-CAPTURE]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Import and test Godot rig
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          GODOT="$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64"
+          trap 'tail -80 "$RUNNER_TEMP/dan.log" | while IFS= read -r line; do echo "::error title=Archer Dan::$line"; done' ERR
+          timeout 180 "$GODOT" --headless --editor --path godot --import > "$RUNNER_TEMP/dan.log" 2>&1
+          ! grep -q 'SCRIPT ERROR\|Parse Error' "$RUNNER_TEMP/dan.log"
+          timeout 90 "$GODOT" --headless --path godot --script res://production/archer_dan/rig_check.gd > "$RUNNER_TEMP/dan.log" 2>&1
+          grep -q DAN_RIG_OK "$RUNNER_TEMP/dan.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/dan.log"
+          timeout 120 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot res://production/archer_dan/viewer.tscn -- --dan-capture > "$RUNNER_TEMP/dan.log" 2>&1
+          grep -q DAN_VIEWER_CAPTURE_OK "$RUNNER_TEMP/dan.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/dan.log"
+          for f in idle_0 attack_6 attack_8 hurt_5; do test -s "godot/dan_viewer_$f.png"; done
+      - name: Save genuine Godot captures
+        run: |
+          mkdir -p godot/production/archer_dan/previews
+          for f in idle_0 attack_6 attack_8 hurt_5; do cp "godot/dan_viewer_$f.png" "godot/production/archer_dan/previews/viewer_$f.png"; done
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f godot/production/archer_dan/previews/viewer_*.png
+          git rm --cached -q DAN-VISUAL-CAPTURE
+          git commit -m "Capture Archer Dan Godot lab [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
