@@ -14,9 +14,14 @@ class Head extends Node2D:
 		draw_colored_polygon(PackedVector2Array([Vector2(-20,-100),Vector2(0,-135),Vector2(20,-100),Vector2(24,-83),Vector2(-24,-83)]), Color("dc9771"))
 		draw_line(Vector2(-18,-103),Vector2(18,-88),Color("b7644a"),2,true)
 		draw_line(Vector2(18,-103),Vector2(-18,-88),Color("b7644a"),2,true)
-		draw_line(Vector2(-14,-58),Vector2(-3,-58),Color("645a31"),maxf(2.0,blink*6.0),true)
-		draw_line(Vector2(5,-58),Vector2(16,-58),Color("645a31"),maxf(2.0,blink*6.0),true)
-		draw_arc(Vector2(1,-39), 10, 0.2 + expression * 0.4, PI - 0.2 - expression * 0.4, 14, Color("7d683c"), 3, true)
+		# Reference faces use a small eye and an irregular, open mouth.
+		draw_line(Vector2(-16,-68), Vector2(-8,-66), Color("8d8040"), 2, true)
+		draw_line(Vector2(8,-70), Vector2(16,-65), Color("8d8040"), 2, true)
+		draw_line(Vector2(-13,-56),Vector2(-6,-56),Color("645a31"),maxf(2.0,blink*4.0),true)
+		draw_line(Vector2(7,-56),Vector2(14,-56),Color("645a31"),maxf(2.0,blink*4.0),true)
+		var mouth := PackedVector2Array([Vector2(-9,-40),Vector2(-5,-48),Vector2(6,-49),Vector2(12,-44),Vector2(8,-33),Vector2(2,-39),Vector2(-5,-32)])
+		draw_colored_polygon(mouth, Color("8a753d"))
+		draw_circle(Vector2(3,-44), 2.5 + expression, Color("f7efae"))
 		if skeleton:
 			draw_line(Vector2.ZERO,Vector2(0,-100),Color("ff65e6"),3,true)
 			draw_circle(Vector2.ZERO,5,Color("fff574"))
@@ -58,8 +63,8 @@ func pose(action: String, t: float) -> void:
 	weight = strike
 	club_angle = -0.65 + strike * 1.0
 	impact = maxf(0.0, 1.0 - absf(t-0.75)/0.16) if action == "heavy" else 0.0
-	left_head.rotation = sin(t * 2.1) * 0.035 - strike * 0.09
-	right_head.rotation = sin(t * 1.7 + 1.5) * 0.05 + strike * 0.12
+	left_head.rotation = -0.24 + sin(t * 2.1) * 0.035 - strike * 0.09
+	right_head.rotation = 0.24 + sin(t * 1.7 + 1.5) * 0.05 + strike * 0.12
 	left_head.blink = 0.1 if fposmod(t, 3.1) < 0.12 else 1.0
 	right_head.blink = 0.1 if fposmod(t + 1.3, 4.3) < 0.12 else 1.0
 	left_head.expression = strike * 0.5
@@ -93,12 +98,15 @@ func _draw() -> void:
 	var tip := hand + dir * 105
 	draw_line(hand, tip, Color("5c7734"), 20, true)
 	draw_line(hand, tip, Color("a8be55"), 11, true)
-	draw_circle(tip,42,Color("618b3e"))
-	draw_circle(tip,35,Color("ebcf58"))
-	for y in [-18,-6,6,18]:
-		draw_line(tip+Vector2(-27,y),tip+Vector2(27,y),Color("b89936"),2,true)
-	for x in [-18,-6,6,18]:
-		draw_line(tip+Vector2(x,-27),tip+Vector2(x,27),Color("b89936"),2,true)
+	# Long ear of corn wrapped in a leaf, not a circular mace head.
+	var normal := Vector2(-dir.y, dir.x)
+	var cob := PackedVector2Array([tip-dir*30-normal*21, tip+dir*12-normal*25, tip+dir*49-normal*15, tip+dir*72, tip+dir*49+normal*15, tip+dir*12+normal*25, tip-dir*30+normal*21])
+	draw_colored_polygon(cob,Color("e4d977"))
+	cob.append(cob[0]); draw_polyline(cob,Color("897631"),3,true)
+	for n in [-16,0,16,32,48]:
+		draw_line(tip+dir*n-normal*16,tip+dir*n+normal*16,Color("a18b39"),2,true)
+	draw_line(tip-dir*15,tip+dir*54,Color("a18b39"),2,true)
+	draw_colored_polygon(PackedVector2Array([tip-dir*32-normal*24,tip+dir*9-normal*22,tip+dir*30,tip-dir*8+normal*24,tip-dir*32+normal*20]),Color("458b3a"))
 	if impact > 0.0:
 		draw_arc(Vector2(-112,-3), 24+impact*72, PI, TAU, 30, Color(0.9,0.8,0.5,impact), 5, true)
 	if skeleton:

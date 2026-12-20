@@ -19,8 +19,8 @@ class BladeArm extends Node2D:
 		draw_circle(hand, 7, Color("4c7037"))
 		draw_line(hand - Vector2(8, -4), hand + Vector2(8, 4), Color("664520"), 6, true)
 		draw_line(hand, tip, edge, 11, true)
-		draw_line(hand, tip, Color("dce6bf"), 6, true)
-		draw_line(hand, tip, Color("f8f8d0"), 2, true)
+		draw_line(hand, tip, Color("4a963c"), 6, true)
+		draw_line(hand, tip, Color("a5d26a"), 2, true)
 		if trail > 0.0:
 			draw_arc(hand, 112, -0.95, -0.16, 22, Color(0.88, 0.98, 0.7, trail * 0.65), 7, true)
 		if skeleton:
@@ -108,10 +108,25 @@ func _draw() -> void:
 	for y in [-158,-144,-130,-116,-102]:
 		draw_line(Vector2(-43,y),Vector2(43,y),Color("7b6528"),3,true)
 	draw_colored_polygon(PackedVector2Array([Vector2(-53,-92),Vector2(53,-92),Vector2(67,-58),Vector2(25,-66),Vector2(0,-53),Vector2(-25,-66),Vector2(-67,-58)]),Color("527a36"))
-	draw_circle(Vector2(0,-210), 31, Color("dfbf4a"))
-	draw_colored_polygon(PackedVector2Array([Vector2(-32,-214),Vector2(-31,-238),Vector2(-16,-252),Vector2(0,-245),Vector2(17,-252),Vector2(31,-238),Vector2(32,-214)]),Color("4d7534"))
-	draw_arc(Vector2(0,-221), 40, PI*1.1, PI*1.9, 25, Color("91b45b"), 6, true)
-	draw_line(Vector2(-23,-213),Vector2(23,-213),Color("4a351e"),6,true)
+	# Layered gold kabuto, pointed faceplate and green curling crest.
+	draw_colored_polygon(PackedVector2Array([Vector2(-24,-233),Vector2(24,-233),Vector2(28,-195),Vector2(0,-179),Vector2(-28,-195)]), Color("d7ae30"))
+	draw_polyline(PackedVector2Array([Vector2(-24,-233),Vector2(-28,-195),Vector2(0,-179),Vector2(28,-195),Vector2(24,-233)]), Color("675020"), 3, true)
+	draw_line(Vector2(0,-226),Vector2(0,-187),Color("9c7927"),2,true)
+	for side in [-1,1]:
+		for y in [-221,-208,-195]:
+			draw_line(Vector2(side*24,y),Vector2(side*42,y-4),Color("ad8a27"),9,true)
+			draw_line(Vector2(side*24,y-3),Vector2(side*40,y-7),Color("f0d158"),3,true)
+		draw_arc(Vector2(side*22,-244), 21, PI*1.05 if side < 0 else PI*1.5, PI*1.5 if side < 0 else PI*1.95, 20, Color("52933e"), 8, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(-28,-231),Vector2(-22,-247),Vector2(0,-251),Vector2(22,-247),Vector2(28,-231)]),Color("759443"))
+	draw_line(Vector2(-24,-230),Vector2(24,-230),Color("d9b53e"),6,true)
+	# Apron scales and voluminous armored thighs.
+	draw_colored_polygon(PackedVector2Array([Vector2(-39,-66),Vector2(-58,-62),Vector2(-78,-31),Vector2(-68,-22),Vector2(-48,-27),Vector2(-22,-60)]), Color("8f9b27"))
+	draw_colored_polygon(PackedVector2Array([Vector2(39,-66),Vector2(58,-62),Vector2(78,-31),Vector2(68,-22),Vector2(48,-27),Vector2(22,-60)]), Color("8f9b27"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-17,-79),Vector2(17,-79),Vector2(28,-37),Vector2(-28,-37)]),Color("e3c33f"))
+	for y in [-68,-58,-48]:
+		draw_line(Vector2(-20,y),Vector2(20,y),Color("9c7924"),2,true)
+	for x in [-10,0,10]:
+		draw_line(Vector2(x,-75),Vector2(x,-38),Color("9c7924"),2,true)
 	if skeleton:
 		draw_polyline(PackedVector2Array([Vector2(-62,-15),Vector2(-20,-65),Vector2(0,-130),Vector2(20,-65),Vector2(65,-15)]), Color("ff65e6"), 3, true)
 		draw_line(Vector2(0,-130),Vector2(0,-210),Color("ff65e6"),3,true)
