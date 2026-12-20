@@ -67,7 +67,10 @@ func _process(delta: float) -> void:
 		duration = 0.26
 	if mode == "attack" and not release_sent and time >= duration * 0.67:
 		release_sent = true
-		projectile_released.emit(to_global(Vector2(560, 385)), Vector2.RIGHT.rotated(global_rotation))
+		projectile_released.emit(
+			rig_root.to_global(Vector2(560, 385)),
+			Vector2.RIGHT.rotated(rig_root.global_rotation)
+		)
 	if mode in ["attack", "hurt"] and time >= duration:
 		play_animation("idle")
 		return
