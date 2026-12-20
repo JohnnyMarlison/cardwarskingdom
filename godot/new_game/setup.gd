@@ -20,6 +20,8 @@ func build(owner_hub) -> void:
 	name = "NewGameSetup"
 	theme = SetupTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_recenter()
+	get_viewport().size_changed.connect(_on_viewport_resize)
 	var dim := ColorRect.new()
 	dim.color = Color("090e18ed")
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -77,7 +79,8 @@ func build(owner_hub) -> void:
 	for i in 2:
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override(
-			"panel", SetupTheme.box("1b304b" if i == 0 else "192b46", "9b6252" if i == 0 else "536f9b")
+			"panel",
+			SetupTheme.box("1b304b" if i == 0 else "192b46", "9b6252" if i == 0 else "536f9b")
 		)
 		players_page.add_child(row_panel)
 		var row := PlayerRow.new()
@@ -156,18 +159,38 @@ func build(owner_hub) -> void:
 	_refresh()
 
 
+func _on_viewport_resize() -> void:
+	call_deferred("_recenter")
+
+
+func _recenter() -> void:
+	# Hub uses a centred 1280×720 canvas offset; the setup covers the whole viewport.
+	if not is_instance_valid(hub):
+		return
+	offset_left = -hub.offset.x
+	offset_right = -hub.offset.x
+	offset_top = -hub.offset.y
+	offset_bottom = -hub.offset.y
+
+
 func _options(opponent: bool) -> Array:
 	var result := [[], [], []]
 	if opponent:
-		for group in result:
-			group.append(
+		var explanations := [
+			"Фракция соперника выбирается случайно при начале партии.",
+			"Имя соперника не задано; используется общее имя «Соперник».",
+			"Дар не задан: дополнительный боец сопернику не добавляется."
+		]
+		for i in result.size():
+			result[i].append(
 				{
 					"id": -1,
-					"name": "Случайно",
-					"description": "Случайный выбор при начале партии",
+					"name": "Случайно" if i == 0 else "Не задано",
+					"description": explanations[i],
 					"glyph": "?"
 				}
 			)
+
 	for i in hub.trip.REALMS.size():
 		result[0].append(
 			{
@@ -186,8 +209,16 @@ func _options(opponent: bool) -> Array:
 			{
 				"id": i,
 				"name": hub.trip.GIFTS[i],
-				"description": "Стартовый дар: " + hub.trip.GIFTS[i],
-				"glyph": "◆"
+				"description":
+				(
+					(
+						"Выбранный дар даёт противнику дополнительного бойца. "
+						if opponent
+						else "Стартовый дар: "
+					)
+					+ hub.trip.GIFTS[i]
+				),
+				"resource": i
 			}
 		)
 	return result
@@ -214,7 +245,15 @@ func _change(row: int, col: int, value: int) -> void:
 
 
 func _refresh() -> void:
-	var valid: bool = hub.foe_f < 0 or hub.foe_f != hub.realm
+	var valid: bool = (
+		hub.realm in range(hub.trip.REALMS.size())
+		and hub.leader in range(hub.db.heroes.size())
+		and hub.gift in range(hub.trip.GIFTS.size())
+		and hub.foe_f in range(-1, hub.trip.REALMS.size())
+		and hub.foe_h in range(-1, hub.db.heroes.size())
+		and hub.foe_g in range(-1, hub.trip.GIFTS.size())
+		and (hub.foe_f < 0 or hub.foe_f != hub.realm)
+	)
 	warning.text = "Выберите другую фракцию соперника или случайный выбор." if not valid else ""
 	start_button.disabled = not valid or launching
 	summary.text = (

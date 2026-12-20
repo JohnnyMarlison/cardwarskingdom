@@ -2,6 +2,7 @@ extends VBoxContainer
 ## One selector for faction, hero and gift. IDs are independent of display text.
 signal changed(value: int)
 const Art = preload("res://paintings.gd")
+const GiftIcon = preload("res://new_game/gift_icon.gd")
 
 var entries: Array = []
 var value := 0
@@ -10,6 +11,7 @@ var caption: Label
 var popup: PopupPanel
 var previous: Button
 var next: Button
+var glyph
 
 
 func build(options: Array, current: int) -> void:
@@ -29,7 +31,12 @@ func build(options: Array, current: int) -> void:
 	face.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	face.expand_icon = true
 	face.pressed.connect(_open)
+	face.gui_input.connect(_face_input)
 	line.add_child(face)
+	glyph = GiftIcon.new()
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.add_child(glyph)
 	next = _button("›", 26)
 	next.tooltip_text = "Следующий вариант"
 	next.pressed.connect(_step.bind(1))
@@ -88,6 +95,13 @@ func _pick(id: int) -> void:
 	changed.emit(value)
 
 
+func _face_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_LEFT or event.keycode == KEY_RIGHT:
+			_step(-1 if event.keycode == KEY_LEFT else 1)
+			face.accept_event()
+
+
 func _open() -> void:
 	if not entries.is_empty():
 		popup.popup_centered()
@@ -104,6 +118,8 @@ func refresh() -> void:
 		if int(entry.id) != value:
 			continue
 		found = true
+		glyph.gift_id = int(entry.get("resource", -1))
+		glyph.queue_redraw()
 		caption.text = String(entry.name)
 		face.tooltip_text = String(entry.description)
 		face.icon = (
@@ -112,10 +128,16 @@ func refresh() -> void:
 			else null
 		)
 		face.text = (
-			"?" if value < 0 else (String(entry.get("glyph", "◆")) if face.icon == null else "")
+			"?"
+			if value < 0
+			else (
+				String(entry.get("glyph", "◆")) if face.icon == null and glyph.gift_id < 0 else ""
+			)
 		)
 		break
 	if not found:
+		glyph.gift_id = -1
+		glyph.queue_redraw()
 		caption.text = "Нет вариантов"
 		face.text = "—"
 		face.icon = null

@@ -110,7 +110,22 @@ func run(scene) -> bool:
 	scene.hub._expedition()
 	await scene.get_tree().process_frame
 	# The setup uses containers, so address controls rather than fixed coordinates.
+	for repetition in 20:
+		scene.hub._expedition()
+		await scene.get_tree().process_frame
 	var setup = scene.hub.screen.get_node("NewGameSetup")
+	# All options wrap without changing the existing journey or losing state.
+	for row in setup.rows:
+		for selector in row.selectors:
+			var before: int = selector.value
+			for index in selector.entries.size():
+				selector._step(1)
+			if selector.value != before or scene.hub.trip.state.day != 21:
+				return fail("T01-selector-cycle")
+	setup.rows[1].selectors[0]._pick(scene.hub.realm)
+	if not setup.start_button.disabled:
+		return fail("T01-invalid-faction")
+	setup.rows[1].selectors[0]._pick(-1)
 	var city = setup.rows[0].selectors[0]
 	await gesture(scene, scene.panel.offset + city.next.get_global_rect().get_center())
 	if scene.hub.realm != 1 or scene.hub.trip.state.day != 21:
