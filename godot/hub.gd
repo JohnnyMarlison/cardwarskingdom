@@ -1256,7 +1256,7 @@ func _meet_done() -> void:
 	trip.meet_done()
 	_route_diag_stage("world-refresh-begin")
 	_world()
-	_route_diag_stage("world-refresh-end")
+	_route_diag_stage("world-refresh-return")
 
 
 func _level_screen() -> void:
@@ -1335,7 +1335,9 @@ func _dismiss(dialog: Node) -> void:
 
 
 func _world() -> void:
+	_route_diag_stage("world-function-entry")
 	var state: Dictionary = trip.state
+	_route_diag_stage("world-state-captured")
 	var outcome := String(state.get("outcome", "")) if not state.is_empty() else ""
 	var mt: int = int(state.get("meet", -1)) if not state.is_empty() else -1
 	_route_diag_stage("world-entry outcome=%s meet=%d" % [outcome, mt])

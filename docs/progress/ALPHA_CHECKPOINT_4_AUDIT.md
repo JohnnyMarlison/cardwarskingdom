@@ -15,7 +15,7 @@
 - `bash -n tools/check_journey_process_save.sh` — passed.
 - `git diff --check` — passed.
 - `PYTHONPATH=. .venv/bin/python -m pytest -q` — **138 passed**. These Python tests are not evidence for the Godot Journey runtime.
-- Godot 4.4.1 cross-process harness step — **PASSED** in nine runs (`50687448666`, `50687744183`, `50689152847`, `50689731547`, `50690034956`, `50690315360`, `50690649935`, `50691001313`, `50691313495`); process restart/reload/continuation and corrupted-profile isolation ran against an explicit temporary scratch path. It did not use or alter the user's save profile.
+- Godot 4.4.1 cross-process harness step — **PASSED** in ten runs (`50687448666`, `50687744183`, `50689152847`, `50689731547`, `50690034956`, `50690315360`, `50690649935`, `50691001313`, `50691313495`, `50691650013`); process restart/reload/continuation and corrupted-profile isolation ran against an explicit temporary scratch path. It did not use or alter the user's save profile.
 - Save-load smoke success is not a manual campaign playtest or proof of all legacy/current-save compatibility requirements.
 - Local `godot`/`godot4` is still unavailable; remote Actions is the supported runtime verification path.
 
