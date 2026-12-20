@@ -90,9 +90,18 @@ func run(scene) -> bool:
 	await capture(scene, "battle")
 	scene.set_process(false)
 	# Play a real creature via the same command path as the UI, then let enemy act.
-	scene.command("play", 0, 0)
+	scene.select_card(0)
+	scene.choose(Vector2i(0, 0), Vector2.ZERO)
 	if g.units(0).is_empty():
 		return fail("deploy actual army")
+	var shield_index: int = g.sides[0].hand.find("SP06")
+	if shield_index < 0:
+		return fail("starting spell")
+	scene.select_card(shield_index)
+	scene.choose(Vector2i(0, 0), Vector2.ZERO)
+	if not bool(g.sides[0].row[0].shield):
+		return fail("play real shield card")
+	await capture(scene, "spell")
 	scene.command("end", 0, 0)
 	for i in 20:
 		if not g.units(1).is_empty() or g.winner != -1 or g.active == 0:
@@ -103,9 +112,16 @@ func run(scene) -> bool:
 	await capture(scene, "deployment")
 	# Use the actual rules AI for both sides; do not assign winner or synthesize losses.
 	var steps := 0
+	var saw_attack := false
 	while g.winner == -1 and steps < 10000:
 		g.bot()
 		steps += 1
+		if not saw_attack and g.last_action == "attack" and g.winner == -1:
+			saw_attack = true
+			scene.refresh()
+			await capture(scene, "attack")
+	if not saw_attack:
+		return fail("no attack observed")
 	if g.winner == -1 or steps == 0:
 		return fail("battle did not finish")
 	var outcome: int = g.winner
