@@ -87,6 +87,7 @@ func check_all_book_effects(raw: Dictionary) -> bool:
 			var ally: Dictionary = game.sides[0].row[0]
 			ally.hp = 2
 			ally.tired = true
+			ally.shield = false
 			var foe: Dictionary = game.sides[1].row[0]
 			foe.shield = true
 			foe.armor = 1
