@@ -720,21 +720,7 @@ func command(kind: String, i: int, j: int) -> void:
 		tile.configure(played, game.data.cards[played], Color("ffcc63"), 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tile)
-		# The tile is a sibling of `hand` in the same CanvasLayer. Compose the
-		# local origin directly: global_position asks CanvasItem for a global
-		# transform and is invalid while a hand card is being reparented/rebuilt.
-		var source_slot: Control = slots[i]
-		var source_position := hand.position
-		if is_instance_valid(source_slot):
-			source_position += source_slot.position
-			if not source_slot.is_inside_tree():
-				print(
-					"VISUAL_CARD_SOURCE expected=live_hand_slot actual=detached card=%s path=%s"
-					% [played, source_slot.get_path()]
-				)
-		else:
-			print("VISUAL_CARD_SOURCE expected=live_hand_slot actual=invalid card=%s" % played)
-		tile.position = guide.ghost.position if guide.ghost else source_position
+		tile.position = guide.ghost.position if guide.ghost else slots[i].global_position
 		var fly := tile.create_tween().set_parallel()
 		var end := camera.unproject_position(
 			point(j, 1 if played in ["SP01", "SP04", "SP05", "SP07", "F01"] else 0)

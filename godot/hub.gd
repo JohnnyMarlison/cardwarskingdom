@@ -194,7 +194,7 @@ func home() -> void:
 		],
 		["Новая игра", _expedition, true],
 		["Тренировка • 4 действия", begin.bind(0, true), true],
-		["Бестиарий", _bestiary.bind(0), true],
+		["Бестиарий", _deferred_bestiary.bind(0), true],
 		["Настройки и правила", options, true],
 		["Выход из игры", _quit_game, true],
 	]
@@ -615,6 +615,12 @@ func _credits() -> void:
 	_btn("Вернуться в долину", 321, 490, 395, campaign, true)
 
 
+func _deferred_bestiary(page: int) -> void:
+	# Rebuilding the active Control tree inside Button.pressed makes Godot's
+	# GUI post-dispatch hover update query the old, detached Control transform.
+	call_deferred("_bestiary", page)
+
+
 func _bestiary(page: int = 0) -> void:
 	reset("Бестиарий", home)
 	var prefix: String = BESTIARY[page][1]
@@ -624,7 +630,7 @@ func _bestiary(page: int = 0) -> void:
 			keys.append(k)
 	keys.sort()
 	for t in BESTIARY.size():
-		_btn(BESTIARY[t][0], 48 + t * 160, 88, 150, _bestiary.bind(t), t == page)
+		_btn(BESTIARY[t][0], 48 + t * 160, 88, 150, _deferred_bestiary.bind(t), t == page)
 	_label(
 		"Клик по существу — карта, характеристики, модель и личная книга.",
 		48,
@@ -654,7 +660,7 @@ func _bestiary(page: int = 0) -> void:
 		pick.position = Vector2(x, y)
 		pick.size = Vector2(190, 240)
 		pick.tooltip_text = c.text
-		pick.pressed.connect(_beast.bind(k, _bestiary.bind(page), "Бестиарий"))
+		pick.pressed.connect(_beast.bind(k, _deferred_bestiary.bind(page), "Бестиарий"))
 		screen.add_child(pick)
 	message.text = "Фракция «%s» — %d существ. Всего в бестиарии — существа всех фракций." % [
 		BESTIARY[page][0], keys.size()
@@ -666,7 +672,8 @@ func _beast(key: String, back: Callable, label: String) -> void:
 	Rules.Book.install(content)
 	var demo := Rules.new(content, 1)
 	demo._spawn(0, key, 0)
-	examine(get_parent(), demo.sides[0].row[0], demo, back, label)
+	# Defer teardown until the pressed Control's GUI input dispatch is complete.
+	call_deferred("examine", get_parent(), demo.sides[0].row[0], demo, back, label)
 
 
 ## Чат батча-10 (референс HoMM3, окно героя): портрет, уровень и опыт,
