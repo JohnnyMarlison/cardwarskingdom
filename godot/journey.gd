@@ -163,7 +163,6 @@ func start(
 		"meet": -1
 	}
 	state.bot_ai.levels[BASE[foe]] = 0
-	state.bot_ai.skills = _roll_skills(2)
 	for slot in 2:
 		var initial_unit: String = ARMY[foe][slot]
 		state.bot_ai.reserve[initial_unit] = int(state.bot_ai.reserve.get(initial_unit, 0)) + 1
@@ -176,9 +175,6 @@ func start(
 			state.bot_ai.ore += 4
 		3, 4, 5, 6:
 			state.bot_ai.rare[bot_gift - 3] += 2
-		7:
-			var bot_relic: int = randi_range(0, 3)
-			state.bot_ai.traits[bot_relic] += 1
 	if gift == 0:
 		state.gold += 500
 	elif gift == 1:
@@ -228,6 +224,10 @@ func start(
 	# Навыки катим ПОСЛЕ стартового раскрытия: стартовое окно всегда
 	# радиус 3 (регрессия checks/туман), эффекты действуют дальше.
 	state.skills = _roll_skills(2)
+	state.bot_ai.skills = _roll_skills(2)
+	if bot_gift == 7:
+		var bot_relic: int = randi_range(0, 3)
+		state.bot_ai.traits[bot_relic] += 1
 	# Выносливость (пул P02): первый день тоже с бонусом (фл.39).
 	state.moves = 900 if knows("endur") else 800
 	pending = -1
@@ -458,6 +458,7 @@ func _bot_economy(enemy: Dictionary) -> void:
 	if bool(enemy.get("academy_pending", false)) and int(enemy.gold) >= 1000:
 		enemy.gold = int(enemy.gold) - 1000
 		enemy.atk = int(enemy.atk) + 1
+		enemy.def = maxi(0, int(enemy.def) - 1)
 		enemy.erase("academy_pending")
 	if week() > 1 and posmod(int(state.day) - 1, 7) == 0:
 		for town_id in enemy.towns:
@@ -467,9 +468,9 @@ func _bot_economy(enemy: Dictionary) -> void:
 				enemy.reserve[unit] = int(enemy.reserve.get(unit, 0)) + 1
 
 
-func _bot_price(enemy: Dictionary, economy: bool, tier: int) -> Array:
+func _bot_price(enemy: Dictionary, town_id: int, economy: bool, tier: int) -> Array:
 	if economy:
-		var price_e: Array = price_at(0, true, tier)
+		var price_e: Array = price_at(town_id, true, tier)
 		return [price_e[0], price_e[1], price_e[2], true]
 	var faction_id: int = int(enemy.faction)
 	var rare_discount := tier == 2 and int(enemy.rare[faction_id]) > 0
@@ -478,41 +479,53 @@ func _bot_price(enemy: Dictionary, economy: bool, tier: int) -> Array:
 
 func _bot_develop_and_recruit(enemy: Dictionary) -> void:
 	var home: int = int(enemy.home)
-	var level: int = int(enemy.levels.get(home, 0))
+	var cities: Array = [home]
+	for town_id in enemy.towns:
+		if int(town_id) != home:
+			cities.append(int(town_id))
 	var did_build := false
-	if level < 3:
-		var cost := _bot_price(enemy, false, level)
-		if int(enemy.gold) >= cost[0] and int(enemy.wood) >= cost[1] and int(enemy.ore) >= cost[2]:
+	for town_id in cities:
+		var level: int = int(enemy.levels.get(town_id, 0))
+		if level < 3:
+			var cost := _bot_price(enemy, town_id, false, level)
+			if int(enemy.gold) < cost[0] or int(enemy.wood) < cost[1] or int(enemy.ore) < cost[2]:
+				continue
 			enemy.gold = int(enemy.gold) - cost[0]
 			enemy.wood = int(enemy.wood) - cost[1]
 			enemy.ore = int(enemy.ore) - cost[2]
 			if bool(cost[3]):
 				enemy.rare[int(enemy.faction)] = int(enemy.rare[int(enemy.faction)]) - 1
-			enemy.levels[home] = level + 1
+			enemy.levels[town_id] = level + 1
 			var new_unit: String = ARMY[int(enemy.faction)][2 + level]
 			enemy.reserve[new_unit] = int(enemy.reserve.get(new_unit, 0)) + 1
 			did_build = true
-	elif int(enemy.districts.get(home, 0)) < 3:
-		var district_level: int = int(enemy.districts.get(home, 0))
-		if district_level <= level:
-			var cost_e := price_at(0, true, district_level)
-			if int(enemy.gold) >= cost_e[0] and int(enemy.wood) >= cost_e[1] and int(enemy.ore) >= cost_e[2]:
-				enemy.gold = int(enemy.gold) - cost_e[0]
-				enemy.wood = int(enemy.wood) - cost_e[1]
-				enemy.ore = int(enemy.ore) - cost_e[2]
-				enemy.districts[home] = district_level + 1
-				did_build = true
+			break
+		var district_level: int = int(enemy.districts.get(town_id, 0))
+		if district_level >= 3 or district_level > level:
+			continue
+		var cost_e: Array = price_at(town_id, true, district_level)
+		if int(enemy.gold) < cost_e[0] or int(enemy.wood) < cost_e[1] or int(enemy.ore) < cost_e[2]:
+			continue
+		enemy.gold = int(enemy.gold) - cost_e[0]
+		enemy.wood = int(enemy.wood) - cost_e[1]
+		enemy.ore = int(enemy.ore) - cost_e[2]
+		enemy.districts[town_id] = district_level + 1
+		did_build = true
+		break
 	# Identical unit price, reserve, and seven-creature cap as player recruitment.
 	if not did_build and enemy.army.size() < 7 and int(enemy.gold) >= RECRUIT_COST:
-		var max_slot: int = 2 + int(enemy.levels.get(home, 0))
-		for slot in max_slot:
-			var key: String = ARMY[int(enemy.faction)][slot]
-			if int(enemy.reserve.get(key, 0)) <= 0 or key in enemy.army:
-				continue
-			enemy.reserve[key] = int(enemy.reserve[key]) - 1
-			enemy.gold = int(enemy.gold) - RECRUIT_COST
-			enemy.army.append(key)
-			break
+		for town_id in cities:
+			var max_slot: int = 2 + int(enemy.levels.get(town_id, 0))
+			for slot in max_slot:
+				var key: String = ARMY[int(enemy.faction)][slot]
+				if int(enemy.reserve.get(key, 0)) <= 0 or key in enemy.army:
+					continue
+				enemy.reserve[key] = int(enemy.reserve[key]) - 1
+				enemy.gold = int(enemy.gold) - RECRUIT_COST
+				enemy.army.append(key)
+				break
+			if enemy.army.size() >= 7 or int(enemy.gold) < RECRUIT_COST:
+				break
 
 
 func _bot_move(enemy: Dictionary) -> void:
@@ -664,6 +677,7 @@ func _bot_capture_site(enemy: Dictionary, id: int) -> void:
 			if int(enemy.gold) >= 1000:
 				enemy.gold = int(enemy.gold) - 1000
 				enemy.atk = int(enemy.atk) + 1
+				enemy.def = maxi(0, int(enemy.def) - 1)
 			else:
 				enemy.academy_pending = true
 		16:

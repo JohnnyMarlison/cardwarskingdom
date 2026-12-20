@@ -11,7 +11,14 @@ func _initialize() -> void:
 	var trip = Journey.new()
 	trip.file = ""
 	trip.configure_content(raw)
-	trip.start(0, 0, 0, 1)
+	trip.start(0, 0, 0, 1, -1, 0)
+	check(trip.state.army.size() == trip.state.bot_ai.army.size(), "J equal visible starting armies")
+	check(int(trip.state.gold) == int(trip.state.bot_ai.gold), "J selected gift grants equal starting gold")
+	check(trip.state.skills.size() == 2 and trip.state.bot_ai.skills.size() == 2,
+		"J equal skill counts, no hidden AI skill advantage")
+	for unit in Journey.ARMY[0].slice(0, 2):
+		check(int(trip.state.reserve.get(unit, 0)) == int(trip.state.bot_ai.reserve.get(unit, 0)),
+			"J starting weekly reserves match for " + unit)
 	var bot_home: int = int(trip.state.bot_ai.home)
 	var bot_start: int = int(trip.state.bot)
 	var gold_start: int = int(trip.state.gold)
