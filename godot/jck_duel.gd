@@ -120,7 +120,7 @@ func _ready() -> void:
 			card.hp = 7 + 2 * int(card.hp)
 			card.atk = maxi(2, int(card.atk))
 	board_content.cards.C06.text = "Приём: +1 ATК всем кукурузным"
-	board_content.cards.SP08.text = "Снять яд и лёд, восстановить 2 HP"
+	board_content.cards.SP08.text = "Вернуть союзника в резерв"
 	for id in ["N01", "N02", "B02"]:
 		board_content.cards[id].text = (
 			"Приём: взять карту из личной пятёрки" + (" • крит 12%" if id == "N02" else "")

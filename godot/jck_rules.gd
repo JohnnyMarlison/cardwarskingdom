@@ -20,6 +20,11 @@ const FLUP_ENABLED := true     # «Флюп»-эффекты существ
 const FLOP_ENABLED := true     # флоп-метр и выдача F-карт (аудит: включены)
 const SHIELD_SPAWN := ["S02", "C05"]
 const F_CARDS := ["F01", "F02", "F03", "F04", "F05", "F06"]
+# Explicit registry: unknown support cards must never spend energy as no-ops.
+const BASE_SPELLS := [
+	"SP01", "SP02", "SP03", "SP04", "SP05", "SP06", "SP07", "SP08",
+	"SP09", "SP10", "SP11", "SP12", "F01", "F02", "F03", "F04", "F05", "F06"
+]
 const LAND_KEYS := ["L01", "L02", "L03", "L04"]
 const EARTH := ["L01", "L02", "L03", "L04"]     # имя из battle.gd (UI)
 const Book = preload("res://grimoire.gd")       # данные карт: имена/цели/книга
@@ -199,6 +204,7 @@ func _new_side(p: int) -> Dictionary:
 		"attacked": false,
 		"counter": COUNTER_BUDGET,
 		"deployed": false,
+		"deployed_this_turn": false,
 		"commit": COMMIT_LIMIT,
 	}
 
@@ -329,6 +335,7 @@ func _begin_turn(p: int) -> void:
 	side.turns = int(side.turns) + 1
 	side.counter = COUNTER_BUDGET
 	side.attacked = false
+	side.deployed_this_turn = false
 	if p == 0:
 		turn += 1
 	_emit("turn", {"side": p, "energy": side.energy, "turn": turn})
@@ -694,6 +701,7 @@ func _play(index: int, lane: int) -> bool:
 	if _is_creature(key):
 		_spawn(active, key, lane)
 		side.deployed = true
+		side.deployed_this_turn = true
 		if not started and sides[0].deployed and sides[1].deployed:
 			started = true
 	elif key in LAND_KEYS:
@@ -774,6 +782,8 @@ func _spawn(p: int, key: String, lane: int) -> void:
 
 
 func _validate_spell(key: String, lane: int) -> bool:
+	if key not in BASE_SPELLS and key not in Book.SPELLS:
+		return false
 	var mine = unit_at(active, lane)
 	var foe = unit_at(1 - active, lane)
 	var need_enemy := key in ["SP01", "SP04", "SP05", "SP07", "F01"]
@@ -939,7 +949,7 @@ func _apply_spell(key: String, lane: int) -> void:
 			_book_buff(mine, 50)
 			mine.counter = 1
 		"BFFs":
-			_book_buff(mine, 150 if bool(side.deployed) else 50)
+			_book_buff(mine, 150 if bool(side.deployed_this_turn) else 50)
 		"Maize Arrow":
 			mine.aim = maxi(int(mine.get("aim", 0)), 1)
 		"Legion of Pops":
@@ -950,7 +960,7 @@ func _apply_spell(key: String, lane: int) -> void:
 			mine.hp = int(mine.hp) - ceili(int(mine.cap) * 0.1)
 		"Gang Up":
 			mine.aim = maxi(int(mine.get("aim", 0)), 1)
-			if bool(side.deployed):
+			if bool(side.deployed_this_turn):
 				for u in units(active):
 					u.temp = int(u.temp) + int(u.atk)
 		"Homefield Advantage":
@@ -1095,16 +1105,18 @@ func bot() -> void:
 			foes.sort_custom(func(l, r): return int(l.hp) + int(int(l.shield)) * 4 < int(r.hp) + int(int(r.shield)) * 4)
 			allies.sort_custom(func(l, r): return power(l) * price(r) > power(r) * price(l))
 			for u in allies:
+				var target = _auto_target(u)
 				if (
-					not foes[0].shield
-					and power(u) >= int(foes[0].hp)
-					and act("attack", int(u.lane), int(foes[0].lane))
+					target != null and not target.shield
+					and power(u) >= int(target.hp)
+					and act("attack", int(u.lane), int(target.lane))
 				):
 					return
 			if _tactic(a, allies, foes):
 				return
 			for u in allies:
-				if act("attack", int(u.lane), int(foes[0].lane)):
+				var target = _auto_target(u)
+				if target != null and act("attack", int(u.lane), int(target.lane)):
 					return
 	var order := range(a.hand.size())
 	order.sort_custom(func(i, j): return int(cards[a.hand[i]].cost) > int(cards[a.hand[j]].cost))
@@ -1217,6 +1229,17 @@ func _tactic(a: Dictionary, allies: Array, foes: Array) -> bool:
 					lane = int(wounded.lane)
 			"SP12":
 				score = 30
+		if score == 0 and k in Book.SPELLS:
+			var use_book_card := true
+			if k in BOOK_HOSTILE:
+				lane = int(foe.lane)
+			elif k == "Wizard Rawk":
+				lane = int(ready.lane)
+				use_book_card = int(turn) != 1 and int(a.energy) < MAX_ENERGY
+			else:
+				lane = int(ready.lane)
+			if use_book_card:
+				score = 38
 		if score > best:
 			best = score
 			choice = [i, lane]

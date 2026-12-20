@@ -4,6 +4,7 @@ extends SceneTree
 ## CI: печатает JCK_OK при успехе, JCK_FAIL <n> при провале.
 
 const Rules = preload("res://jck_rules.gd")
+const Book = preload("res://grimoire.gd")
 
 var fails := 0
 var content: Dictionary = {}
@@ -43,6 +44,9 @@ func _init() -> void:
 	_test_return_to_hand()
 	_test_determinism()
 	_test_ai_duel()
+	_test_turn_deploy_and_unknown_card()
+	_test_status_stack_interaction()
+	_test_ai_taunt_target()
 	if fails == 0:
 		print("JCK_OK")
 		quit(0)
@@ -394,7 +398,6 @@ func _test_book_status() -> void:
 	# Чат батча (п.5+п.6): книжные заклинания срабатывают при сыгровке,
 	# «Ускорение» (haste) удешевляет атаку существа на 1 ОД.
 	var db: Dictionary = content.duplicate(true)
-	var Book = preload("res://grimoire.gd")
 	Book.install(db)
 	var g = Rules.new(db, 11)
 	g.sides[0].hand = ["C01", "Frenzy Ring", "Magic Ring"]
@@ -632,3 +635,58 @@ func _test_ai_duel() -> void:
 	var res := _run_ai(3)
 	check(int(res.winner) in [0, 1], "AI-дуэль доходит до победы")
 	print("  info AI-партия: ходов ", res.steps, ", победитель ", res.winner)
+
+
+func _test_turn_deploy_and_unknown_card() -> void:
+	var db: Dictionary = content.duplicate(true)
+	Book.install(db)
+	db.cards["NOOP"] = {"name": "Unknown", "cost": 1, "hp": 0, "atk": 0}
+	var g = Rules.new(db, 7)
+	g.sides[0].hand = ["C01", "BFFs", "NOOP"]
+	g.sides[1].hand = ["S01"]
+	g.sides[0].energy = 10
+	check(g.act("play", 0, 0), "H/I deploy for BFF")
+	check(g.sides[0].deployed_this_turn, "H/I deploy tracked this turn")
+	var u: Dictionary = g.sides[0].row[0]
+	var buff_before: int = int(u.temp)
+	check(g.act("play", g.sides[0].hand.find("BFFs"), 0), "H/I BFF same turn")
+	check(int(u.temp) - buff_before == ceili(float(u.atk) * 1.5), "H/I BFF summon bonus")
+	var before: Dictionary = g.sides[0].duplicate(true)
+	check(not g.act("play", g.sides[0].hand.find("NOOP"), 0), "H/I reject unknown card")
+	check(g.sides[0] == before, "H/I rejected card is atomic")
+	g.act("end")
+	g.act("end")
+	check(not g.sides[0].deployed_this_turn, "H/I summon bonus reset next turn")
+	check(g.sides[0].deployed, "H/I retain initial deployment state")
+
+
+func _test_status_stack_interaction() -> void:
+	var g = battle([], [], 19)
+	g._spawn(0, "C01", 0)
+	var u: Dictionary = g.sides[0].row[0]
+	var base: int = g.power(u)
+	u.temp = 3
+	u.weak = 1
+	check(g.power(u) == base + 2, "H/I attack buff and weak debuff combine additively")
+	u.slow = 2
+	u.haste = 2
+	u.tired = true
+	Book.tick(u)
+	check(not bool(u.tired), "H/I haste overrides slow action lock on the same tick")
+	check(int(u.slow) == 1 and int(u.haste) == 1, "H/I slow and haste durations tick together")
+
+
+func _test_ai_taunt_target() -> void:
+	var g = battle([], [], 9)
+	g._spawn(0, "C02", 0)
+	g._spawn(1, "C05", 0)
+	g._spawn(1, "S03", 1)
+	g.started = true
+	g.sides[0].energy = 10
+	g.sides[0].row[0].tired = false
+	g.sides[1].row[0].shield = false
+	g.sides[1].row[1].hp = 1
+	var hp: int = int(g.sides[1].row[0].hp)
+	g.bot()
+	check(g.sides[1].row[0] == null or int(g.sides[1].row[0].hp) < hp,
+		"H/I AI attacks legal guard instead of illegal weaker target")

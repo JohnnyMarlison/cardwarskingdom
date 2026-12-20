@@ -35,7 +35,19 @@ const BOOK = {
 	"I01": ["Abraca Amadeus", "Portal To Nowhere", "Cave of Solitude", "Blue Comet", "Wizard Rawk"],
 	"I03": ["Elf Blood", "Illusory Anchor", "Arcane Shield", "Blood Transfusion", "Magic Ring"],
 	"I05": ["Abraca Amadeus", "Infant Scholar", "Ghost Thief", "School House", "Elven Bullying"],
-	"I04": ["Abraca Amadeus", "Crystal Skin", "Ghost Thief", "Wizard Rawk", "Blue Eye Ring"]
+	"I04": ["Abraca Amadeus", "Crystal Skin", "Ghost Thief", "Wizard Rawk", "Blue Eye Ring"],
+	# Four-faction lineups. Shared card effects are reused, but each creature
+	# receives a curated five-slot tactical package rather than a generic pool.
+	"S01": ["Crystal Skin", "Cornish Rage", "Genie's Wish", "Ghost Thief", "Blood Transfusion"],
+	"S02": ["Cave of Solitude", "Elf Blood", "Arcane Shield", "Magic Ring", "Portal To Nowhere"],
+	"S03": ["Frenzy Ring", "Blue Comet", "Wizard Rawk", "Illusory Anchor", "Glowing Green Shot"],
+	"S04": ["Ghost Thief", "Blood Transfusion", "Cave of Solitude", "School House", "Crystal Skin"],
+	"S05": ["Homefield Advantage", "Elven Bullying", "Blue Eye Ring", "Magic Ring", "Infant Scholar"],
+	"B01": ["Toxic Toughness", "Hoe of Ro", "Brazenness", "Underdogs", "Lost Kung Fu Manual"],
+	"B02": ["Ring of Damage", "Genie's Wish", "Cornish Rage", "Ghost of Maize", "Frenzy Ring"],
+	"B03": ["Toxic Toughness", "Brazenness", "Primal Rage", "Legion of Pops", "Lucky Penny"],
+	"B04": ["Maize Arrow", "Gang Up", "Homefield Advantage", "Genie's Wish", "Underdogs"],
+	"B05": ["Illusory Anchor", "Cripple Seeds", "Hoe of Ro", "Ghost of Maize", "Magic Ring"]
 }
 const HOSTILE = ["Cripple Seeds", "Ghost of Maize", "Hoe of Ro", "Illusory Anchor", "Magic Ring"]
 const SPELLS = {
