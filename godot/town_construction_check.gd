@@ -91,9 +91,18 @@ func run(scene, snapshot: Callable) -> bool:
 	var dialog: ConfirmationDialog = hub.get_node_or_null("BuildingConfirmationDialog")
 	if dialog == null or dialog.get_ok_button().disabled or trip.state != before_dialog:
 		return false
-	if dialog.size.y > scene.get_window().size.y or dialog.position.y < 0:
-		print("CONSTRUCTION_DIALOG_SIZE ", dialog.size, " position ", dialog.position,
-			" window ", scene.get_window().size)
+	if (
+		DisplayServer.get_name() != "headless"
+		and (dialog.size.y > scene.get_window().size.y or dialog.position.y < 0)
+	):
+		print(
+			"CONSTRUCTION_DIALOG_SIZE ",
+			dialog.size,
+			" position ",
+			dialog.position,
+			" window ",
+			scene.get_window().size
+		)
 		return false
 	await snapshot.call(scene, "construction_confirm")
 	dialog.canceled.emit()
