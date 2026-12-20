@@ -553,7 +553,7 @@ func refresh_hand() -> void:
 				btn.position = Vector2(
 					(n - (tray.size() - 1) * .5) * spacing, spread * spread * .48 - 1
 				)
-			var source_blocked := game._source_card_blocked(game.sides[0], i)
+			var source_blocked: bool = game._source_card_blocked(game.sides[0], i)
 			btn.disabled = locked() or source_blocked
 			if source_blocked:
 				btn.tooltip_text += "\nЗаблокировано: Silence / Block Card на источнике"

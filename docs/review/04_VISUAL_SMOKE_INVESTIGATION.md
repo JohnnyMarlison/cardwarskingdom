@@ -61,7 +61,7 @@ The workflow uploaded artifact `Mesa-Visual-Diagnostics-50684251259` (artifact I
 
 ## Required next action
 
-1. Baseline `bc78d97` is complete; its run `50684958906` failed Mesa and annotations prove the scan executes, but no stack/caller is exposed and the root remains unknown. New committed overlay `3fc28fb` has not completed Mesa at the latest snapshot because its Mouse walkthrough timed out first in the scene job.
-2. Current uncommitted workflow-only changes add bounded failing-assertion/tail annotations for JCK and Mouse walkthrough timeouts. If committed, use the next run to obtain exact test failure context; no gameplay behavior change is justified until a failure source is known.
+1. Baseline `bc78d97` is complete; its run `50684958906` failed Mesa and annotations prove the scan executes, but no stack/caller is exposed and the root remains unknown. On `3fc28fb`, run `50685509798` found a GDScript parse error before the Mesa gate: `jck_duel.gd:556` could not infer `source_blocked`, so Mouse walkthrough timed out at 124 and later scene checks were skipped. The separate Mesa job status was still in progress at last API poll.
+2. Failure-output improvements are committed in `cb30d54` and targeted to identify the exact assertion/parser line without downloading external artifacts. Local fix now explicitly types `source_blocked`; JCK's conflicting Haste/Slow expectation is corrected to the documented behavior (status modifiers adjust attack cost; they do not clear exhaustion). Both source edits await CI; no Mesa root cause is claimed.
 3. Once the actual caller is known, add a narrow regression assertion and repair that source. Do not remove the error detector, increase timeout as a workaround, force UI state, or claim a pass when the process lacks `INPUT_OK`.
 4. Push only to `arena/8d63dd10-cardwarskingdom`; rerun the complete Godot 3D workflow and confirm Mesa `visual-smoke` success plus required screenshots.

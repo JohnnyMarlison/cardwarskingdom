@@ -937,11 +937,15 @@ func _test_status_stack_interaction() -> void:
 	u.temp = 3
 	u.weak = 1
 	check(g.power(u) == base + 2, "H/I attack buff and weak debuff combine additively")
+	u.attack_cost = 2
 	u.slow = 2
 	u.haste = 2
 	u.tired = true
 	Book.tick(u)
-	check(not bool(u.tired), "H/I haste overrides slow action lock on the same tick")
+	check(
+		bool(u.tired) and Rules.price(u) == 2,
+		"H/I status tick keeps exhaustion; Slow/Haste alter attack cost only"
+	)
 	check(int(u.slow) == 1 and int(u.haste) == 1, "H/I slow and haste durations tick together")
 
 
