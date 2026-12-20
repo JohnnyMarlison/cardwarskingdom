@@ -91,6 +91,18 @@ func gesture(
 			marker
 			% [gesture_serial, pos, target, button, caller.get("function", "?"), caller.get("line", -1)]
 		)
+		if gesture_serial == 51:
+			print("VISUAL_GESTURE_STACK " + JSON.stringify(stack))
+			var controls := scene.get_tree().root.find_children("*", "Control", true, false)
+			for control in controls:
+				if not control.is_inside_tree() or not control.is_visible_in_tree():
+					continue
+				var rect: Rect2 = control.get_global_rect()
+				if rect.has_point(pos) or rect.has_point(pos - scene.panel.offset):
+					print(
+						"VISUAL_HIT_CONTROL path=%s class=%s rect=%s visible=%s"
+						% [control.get_path(), control.get_class(), rect, control.is_visible_in_tree()]
+					)
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button
