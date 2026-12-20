@@ -35,3 +35,4 @@ func _draw() -> void:
 	draw_line(Vector2(-53,-205)+o, Vector2(-58,-126)+o, Color("49331f"), 8, true)
 	for i in [1, 3]:
 		limb(i, Color("bd823a"), 23, Color("563821"))
+	draw_skeleton()

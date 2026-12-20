@@ -48,3 +48,4 @@ func _draw() -> void:
 	spear(hand, -0.65 + pulse * 0.8 if mode == "support" else -0.24 - pulse * 0.2, 125)
 	if mode == "support" and pulse > 0.15:
 		draw_arc(Vector2(90, -10), 20 + pulse * 65, PI, TAU, 32, Color(0.6, 0.9, 0.35, pulse * 0.8), 4, true)
+	draw_skeleton()

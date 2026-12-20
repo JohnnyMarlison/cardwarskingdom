@@ -9,6 +9,7 @@ var clock := 0.0
 var mode := "idle"
 var elapsed := 0.0
 var moving := false
+var skeleton := false
 var feet: Array[Vector2] = []
 var hips: Array[Vector2] = []
 var saddle_anchor: Node2D
@@ -98,3 +99,15 @@ func shifted(points: Array, offset: Vector2) -> PackedVector2Array:
 	for point in points:
 		result.append(point + offset)
 	return result
+
+
+func draw_skeleton() -> void:
+	if not skeleton:
+		return
+	for i in 4:
+		var hip: Vector2 = hips[i] + body_offset
+		var foot: Vector2 = feet[i]
+		var knee := hip.lerp(foot, 0.53) + Vector2(-11 if i < 2 else 11, 0)
+		draw_polyline(PackedVector2Array([hip, knee, foot]), Color("ff65e6"), 3, true)
+		for point in [hip, knee, foot]:
+			draw_circle(point, 4, Color("fff574"))
