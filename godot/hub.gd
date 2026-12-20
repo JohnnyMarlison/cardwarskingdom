@@ -1601,7 +1601,7 @@ func _tavern(selected: int = -1) -> void:
 		_icon(Art.find("H%d" % h), x + 17, 194, 100)
 		_label(String(db.heroes[h]), x + 128, 197, 200, 18, GOLD)
 		_label("2500 золота", x + 128, 232, 200, 16)
-		_label("Без армии при найме", x + 17, 274, 300, 14)
+		_label("Без армии при найме", x + 128, 270, 200, 14)
 		var reason := _tavern_reason(q, h)
 		var state_label := _label("Доступен" if reason.is_empty() else reason, x + 17, 305, 306, 14, MINT)
 		state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
