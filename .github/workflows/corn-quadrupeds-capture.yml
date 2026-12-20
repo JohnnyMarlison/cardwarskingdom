@@ -1,0 +1,40 @@
+name: Corn quadruped lab
+on:
+  push:
+    paths: [CORN-QUADRUPED-CAPTURE]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Godot import, gait tests and capture
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          curl -fL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/SHA512-SUMS.txt -o "$RUNNER_TEMP/sums"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  godot.zip"}' "$RUNNER_TEMP/sums" | (cd "$RUNNER_TEMP" && sha512sum -c -)
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          GODOT="$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64"
+          trap 'tail -100 "$RUNNER_TEMP/quad.log" | while IFS= read -r line; do echo "::error title=Quadrupeds::$line"; done' ERR
+          timeout 180 "$GODOT" --headless --editor --path godot --import > "$RUNNER_TEMP/quad.log" 2>&1
+          ! grep -q 'SCRIPT ERROR\|Parse Error' "$RUNNER_TEMP/quad.log"
+          timeout 90 "$GODOT" --headless --path godot --script res://production/corn_quadrupeds/check.gd > "$RUNNER_TEMP/quad.log" 2>&1
+          grep -q QUADRUPED_CHECK_OK "$RUNNER_TEMP/quad.log"
+          ! grep -q 'ERROR:' "$RUNNER_TEMP/quad.log"
+          mkdir -p godot/production/corn_quadrupeds/previews
+          timeout 120 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot res://production/corn_quadrupeds/showcase.tscn -- --quad-capture > "$RUNNER_TEMP/quad.log" 2>&1
+          grep -q QUADRUPED_CAPTURE_OK "$RUNNER_TEMP/quad.log"
+          ! grep -q 'SCRIPT ERROR\|ERROR:' "$RUNNER_TEMP/quad.log"
+          for f in comparison walk_00 walk_01 walk_02 walk_03 walk_04 walk_05 walk_06 walk_07 attack support; do test -s "godot/production/corn_quadrupeds/previews/$f.png"; done
+      - name: Save captures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f godot/production/corn_quadrupeds/previews/*.png
+          git rm --cached -q CORN-QUADRUPED-CAPTURE
+          git commit -m "Capture quadruped Godot lab [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
