@@ -111,13 +111,11 @@ func gesture(
 					"VISUAL_SCAN_BEGIN path=%s in_tree=%s queued=%s"
 					% [control.get_path(), control.is_inside_tree(), control.is_queued_for_deletion()]
 				)
-				var rect: Rect2 = control.get_global_rect()
-				print("VISUAL_SCAN_RECT path=%s rect=%s" % [control.get_path(), rect])
-				if rect.has_point(pos) or rect.has_point(pos - scene.panel.offset):
-					print(
-						"VISUAL_HIT_CONTROL path=%s class=%s rect=%s visible=%s"
-						% [control.get_path(), control.get_class(), rect, control.is_visible_in_tree()]
-					)
+				var local_rect := Rect2(control.position, control.size)
+				print(
+					"VISUAL_SCAN_LOCAL_RECT path=%s class=%s rect=%s visible=%s"
+					% [control.get_path(), control.get_class(), local_rect, control.is_visible_in_tree()]
+				)
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = button

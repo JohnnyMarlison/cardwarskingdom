@@ -1,6 +1,6 @@
 # Alpha 0.1.0 — Checkpoint 4 audit: Phase M Save and Load
 
-**Status: PARTIAL — isolated cross-process smoke passes; full persistence acceptance remains open.** Local Godot is unavailable, but remote Godot 4.4.1 CI is working. In run `50687448666` on `c1fff39`, the `Cross-process campaign save/load smoke test` step passed after the strategic Journey checks. This confirms the scratch-profile writer/resume/verify/corrupt stages execute in separate processes; it does not prove legacy-fixture coverage, UI-driven continue/finish, battle checkpoint semantics, or full campaign persistence acceptance.
+**Status: PARTIAL — isolated cross-process smoke passes; full persistence acceptance remains open.** Local Godot is unavailable, but remote Godot 4.4.1 CI is working. In runs `50687448666` (`c1fff39`) and `50687744183` (`7e1d297`), the `Cross-process campaign save/load smoke test` step passed after the strategic Journey checks. This confirms the scratch-profile writer/resume/verify/corrupt stages execute in separate processes; it does not prove legacy-fixture coverage, UI-driven continue/finish, battle checkpoint semantics, or full campaign persistence acceptance.
 
 ## Changes in this checkpoint
 
@@ -15,7 +15,7 @@
 - `bash -n tools/check_journey_process_save.sh` — passed.
 - `git diff --check` — passed.
 - `PYTHONPATH=. .venv/bin/python -m pytest -q` — **138 passed**. These Python tests are not evidence for the Godot Journey runtime.
-- Godot 4.4.1 cross-process harness step — **PASSED** in run `50687448666` on `c1fff39`; process restart/reload/continuation and corrupted-profile isolation ran against an explicit temporary scratch path. It did not use or alter the user's save profile.
+- Godot 4.4.1 cross-process harness step — **PASSED** twice (`50687448666`, `50687744183`); process restart/reload/continuation and corrupted-profile isolation ran against an explicit temporary scratch path. It did not use or alter the user's save profile.
 - Save-load smoke success is not a manual campaign playtest or proof of all legacy/current-save compatibility requirements.
 - Local `godot`/`godot4` is still unavailable; remote Actions is the supported runtime verification path.
 

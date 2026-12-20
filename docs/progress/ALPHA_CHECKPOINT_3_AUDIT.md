@@ -32,7 +32,7 @@ The audit also found that AI capture of a mine left the mine in the player's inc
 - `git diff --check` — **passed**.
 - `PYTHONPATH=. .venv/bin/pytest -q` — **138 passed**. These Python tests do not execute the Godot strategic runtime.
 - Godot 4.4.1 JCK workflow `50686862780` on `908a4d3`: **100 seeded maps** generated, `sites=16300`, `failures=0`; map/reachability and AI no-hidden-info/task checks passed. **320/320** faction encounters completed, wins `[110,53,41,116]`, zero errors/hangs/round-limit, maximum 323 actions and turn 47. This exact matrix is successful evidence.
-- On `c1fff39`, 100-seed maps, 320 encounters, all strategic audit assertions, and the scratch-only cross-process save/load smoke test passed in sequence. The later JCK duel visual check failed on its campaign elimination assertion, so this is substantial but not complete checkpoint evidence. `journey_alpha_check.gd` no longer emits the prior district/garrison/damage assertion failures.
+- On `7e1d297`, 100-seed maps, 320 encounters, all strategic audit assertions, and the scratch-only cross-process save/load smoke test passed. The JCK duel check then failed its campaign elimination regression because the test had not emptied the opponent's reserve hand in one scenario; the latest local correction clears that hand before expecting elimination. The Mouse walkthrough itself passes now, but native campaign still waits behind the failing elimination check.
 
 ## Acceptance evidence still required
 

@@ -19,7 +19,7 @@
 13. **Что требует балансировки?** 48 игр проверены по завершению, не являются широким баланс-анализом. 320 seed matrix из uncommitted source ещё не выполнена.
 14. **Что мешает завершить матч?** Нет воспроизводимого обычного UI/перезапуска/терминального end-to-end и user confirmation; visual gate красный.
 15. **Что нужно для Alpha?** Закрыть P0 матрицы и blockers; подтвердить save/reload/rewards; пройти faction/full-match routes; исправить Mesa; собрать exact-HEAD Windows release candidate; получить человеческий плейтест и подтверждение пользователя.
-16. **Что воспроизводится на последнем проверенном коммите?** На `c1fff39` прошли 100-seed карты, 320 encounter matrix, CP3 strategic checks и изолированный multi-process save/load smoke. JCK duel потерпел отдельный elimination assertion; UI/Mesa walkthrough остановились на T22 из-за устаревшего ожидания tired после атаки. Локальные правки обновляют эти тесты; повторная CI проверка ожидается. Windows build passed.
+16. **Что воспроизводится на последнем проверенном коммите?** На `7e1d297` прошли JCK, 100-seed maps, 320 encounters, Journey strategic audit и scratch-only process save/load. Mouse walkthrough теперь passed; позже JCK duel/native campaign провалились на тесте elimination с оставшимися enemy reserve units. Mesa достиг gesture 51 и выдал Transform2D error сразу после диагностического `get_global_rect()` первого scan control; локальная правка исключает этот getter из диагностики. Windows build passed; новая CI проверка ещё ожидается.
 
 ## Текущий статус checkpoints 1–5
 

@@ -284,6 +284,7 @@ func elimination(db: Dictionary) -> bool:
 		var a: Dictionary = g.sides[0]
 		g._spawn(0, "C02", 0)
 		g._spawn(1, "C01", 3)
+		g.sides[1].hand.clear()
 		g._begin()
 		if a.has("hp") or g.act("attack", 0, 0) or a.energy != Rules.AlphaRules.STARTING_ACTION_POINTS:
 			return false

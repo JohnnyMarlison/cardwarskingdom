@@ -3,7 +3,7 @@
 ## Repository snapshot
 
 - Branch: `arena/8d63dd10-cardwarskingdom` (active; branch name fixed).
-- Latest completed CI source at snapshot: `c1fff39` (`Correct strategic audit assertions and failure traces`). The current follow-up fixes align the tutorial and duel-elimination assertions with the one-basic-attack-per-turn and reserve-elimination rules.
+- Latest completed CI source at snapshot: `7e1d297` (`Align duel acceptance tests with turn and reserve rules`). Current worktree removes the intrusive `get_global_rect()` diagnostic scan and finishes aligning elimination tests with reserve rules; both are awaiting CI.
 - Base/task movement: `b10bc14` → `4971a0b` (fast-forward adding the full PROJECT 360° task) → `9c27560` (fix parser failure) → `13ccc25` (Mesa context instrumentation) → `bc78d97` (export selected trace lines in GitHub annotations).
 - The newest ten commits at this point are `bc78d97`, `13ccc25`, `9c27560`, `4971a0b`, `b10bc14`, `d90f2e1`, `5aac575`, `021e7bd`, `789d536`, `58315b1`.
 - Working tree is **not clean**. The 360° source task is committed. The PHASE D–M changes, save-process test harness and audit reports were committed together at `3fc28fb` and therefore are exercised by its newly triggered CI. A separate pre-existing untracked Windows HUD ZIP remains intentionally untouched.
@@ -54,6 +54,9 @@
 | `50687448666` / `c1fff39` | JCK rules **FAILED after advanced checks** | JCK, 100-seed map tests, 320-game matrix, Journey strategic assertions, and isolated cross-process save/load all passed. `JCK duel scene` then failed its `Campaign check failed: elimination` assertion (check `156406687051`); Python AI sandbox was skipped. |
 | `50687448696` / `c1fff39` | Godot 3D replay **FAILED** | Replay, animation, fog/RNG passed. Mouse walkthrough stopped at `T22` because the test expected a unit not to be `tired` after one basic attack, contrary to the current one-attack-per-turn rule. Mesa run also failed at the same input gate (`T22`); no gesture-51 transform trace occurred before abort. Check-runs `156406687587` (scene), `156406687241` (Mesa). |
 | `50687448701` / `c1fff39` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
+| `50687744183` / `7e1d297` | JCK rules **FAILED at duel regression** | JCK, 100-seed maps, 320 encounters, Journey audit, and cross-process save/load passed. JCK duel scene then failed `Campaign check failed: elimination`; Python sandbox skipped. Check `156407636774`. |
+| `50687744200` / `7e1d297` | Godot 3D replay **FAILED after Mouse walkthrough passed** | Native campaign/balance stopped on the same elimination check. Mesa reached gesture 51; annotation ordering shows `VISUAL_SCAN_BEGIN` for `.../@Button@8712` followed by `!is_inside_tree()` before any scan-rect output. This implicates the diagnostic `get_global_rect()` call but is not yet proven. Check-runs `156407636940`, `156407636762`. |
+| `50687744256` / `7e1d297` | Windows build **PASSED** | Python suite/build/smoke passed; not Godot export evidence. |
 
 The 4971 parser error was corrected by explicit `Array` annotation in `9c27560`. Godot runtime was therefore **restored via CI** at that commit; local runtime remains unavailable. Instrumentation at `13ccc25`/`bc78d97` did not close Mesa: repeated scan messages are visible via check annotations, but output omits the call stack and failure root. The subsequent `3fc28fb` tests exposed a new headless JCK failure and an input walkthrough timeout; targeted workflow log excerpts are now being added so the next CI run reports exact failing assertions without requiring external artifact hosts.
 
