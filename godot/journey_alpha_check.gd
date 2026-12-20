@@ -18,7 +18,7 @@ func _initialize() -> void:
 		"J equal skill counts, no hidden AI skill advantage")
 	for side in [trip.state, trip.state.bot_ai]:
 		for slot in 2:
-			var unit: String = Journey.ARMY[int(side.faction)][slot]
+			var unit: String = Journey.ARMY[int(side["faction"])][slot]
 			check(int(side.reserve.get(unit, 0)) == 1,
 				"J starting weekly reserve matches for " + unit)
 	var bot_home: int = int(trip.state.bot_ai.home)
