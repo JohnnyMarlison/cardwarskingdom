@@ -19,8 +19,8 @@ func _ready() -> void:
 	centaur.scale = Vector2.ONE * 1.02
 	add_child(centaur)
 	dan = Dan.new()
-	dan.position = Vector2(60, 72)
-	dan.scale = Vector2.ONE * 0.72
+	dan.position = Vector2(-110, 125)
+	dan.scale = Vector2.ONE * 0.65
 	add_child(dan)
 	add_label("CORN CREATURE LAB  /  QUADRUPED STUDY", Vector2(35, 20), 26, Color("f7d894"))
 	add_label("ARCHER DAN", Vector2(132, 615), 16, Color("d7e5b8"))
