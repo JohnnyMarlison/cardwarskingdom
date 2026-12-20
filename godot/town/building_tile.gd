@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var sky := ["536e50", "895c76", "395d57", "414a69"][faction]
+	var sky: String = ["536e50", "895c76", "395d57", "414a69"][faction]
 	var roof := Color(["b94b28", "d23873", "385344", "4f70a1"][faction])
 	var wall := Color(["e4bd77", "f5d5c3", "a6a385", "998db6"][faction])
 	var dark := Color("1a2230")
@@ -71,7 +71,7 @@ func _draw() -> void:
 		draw_rect(Rect2(x, base.position.y + 9, 5, 7), Color("ffe7a0"))
 	if economy:
 		for side in [-1, 1]:
-			var x := center + side * (width * .48)
+			var x: float = center + side * (width * .48)
 			draw_rect(Rect2(x - 5, base.position.y - 9, 10, height + 9), wall)
 			draw_colored_polygon(
 				PackedVector2Array(
