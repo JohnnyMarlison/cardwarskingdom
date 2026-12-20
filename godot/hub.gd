@@ -1826,7 +1826,14 @@ func _building_dialog(q: int, economy: bool, index: int) -> void:
 	details.add_child(title)
 	var effect := Label.new()
 	effect.text = _building_description(q, economy, index)
-	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not economy:
+		var key: String = trip.ARMY[trip.faction(q)][index]
+		effect.text = "Открывает жилище: %s.\nЗапас при постройке: +1." % db.cards[key].name
+	else:
+		effect.text = (
+			"Базовый доход: %d золота/день.\nНавыки учитываются отдельно."
+			% [250, 400, 650][index]
+		)
 	details.add_child(effect)
 	var req := Label.new()
 	req.name = "BuildingRequirements"
@@ -1840,7 +1847,6 @@ func _building_dialog(q: int, economy: bool, index: int) -> void:
 		req.text += "исчерпан" if trip.state.built.get(q, 0) == trip.state.day else "свободен"
 		if not info.reasons.is_empty():
 			req.text += "\n" + "\n".join(info.reasons)
-	req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(req)
 	var costs := Label.new()
 	costs.name = "BuildingCosts"
