@@ -59,7 +59,10 @@ static func mount(r, mini := false) -> void:
 	r.gait = "trot" if dog else ("float" if r.key in flies else "march")
 	var joints := {
 		"spine": Vector3.UP * r.height,
-		"neck": Vector3(0, .29, .52 if dog else .04),
+		# Чат 20.12: у псов z=.52 отрывал голову от корпуса (грудь лишь
+		# .23 в глубину) — «модели не целостны»; .16 держит голову у
+		# передней части груди. Таблица зеркальна paint_roster.py.
+		"neck": Vector3(0, .29, .16 if dog else .04),
 		"tail": Vector3(0, 0, -.48),
 		"arm-1": Vector3(-.34, .01, .06),
 		"arm1": Vector3(.34, .01, .06)

@@ -1104,7 +1104,10 @@ func _setup(row: int, index: int) -> void:
 			218,
 			140,
 			14,
-			GOLD if realm == i else PALE
+			# Чат 20.12: у выбранного игрока золотой фон тайла — золотой
+			# текст тонул в нём («подписи пропадают при их выборе»),
+			# поэтому выделение читается тёмной краской.
+			Color("121f32") if realm == i else PALE
 		)
 		tile_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var pick := Button.new()
@@ -1119,7 +1122,14 @@ func _setup(row: int, index: int) -> void:
 		_box(x, 280, 190, 74, GOLD if leader == h else Color("121f32"))
 		_icon(Art.find("H%d" % h), x + 6, 286, 62)
 		_label(
-			db.heroes[h], x + 76, 306, 110, 15, GOLD if leader == h else PALE
+			# Как и у тайла: выбранного героя подсвечивает золотой фон,
+			# подпись на нём — тёмной краской (чат 20.12).
+			db.heroes[h],
+			x + 76,
+			306,
+			110,
+			15,
+			Color("121f32") if leader == h else PALE
 		)
 		var pick := Button.new()
 		pick.flat = true
@@ -1599,6 +1609,17 @@ func _town(target: int = -1) -> void:
 		hit.tooltip_text = town.HOMES[f][j] + " • " + content.cards[trip.ARMY[f][j]].name
 		hit.chosen.connect(_recruit.bind(j))
 		screen.add_child(hit)
+	# Чат 20.12: у Зала строительства не было визуального жилища на
+	# панораме замка — хулл hulls[6] (само здание рисуется в orchard.gd
+	# после пяти жилищ) кликается в своё окно совета.
+	if town.hulls.size() > 6:
+		var hall_hit := Lot.new()
+		hall_hit.position = view.position
+		hall_hit.size = Vector2(town.size)
+		hall_hit.hull = town.hulls[6]
+		hall_hit.tooltip_text = "Зал строительства"
+		hall_hit.chosen.connect(_council)
+		screen.add_child(hall_hit)
 	_box(902, 99, 360, 479, Color("502332"))
 	_label("День %d   •   +%d золота/день" % [s.day, trip.income(q)], 920, 111, 325, 20, GOLD)
 	_label("Жилища %d/5	 Хозяйство %d/3" % [level + 2, trip.district(q)], 920, 154, 328, 17)
@@ -1804,9 +1825,12 @@ func _fort() -> void:
 		var pool: int = int(s.get("reserve", {}).get(k, 0))
 		var y := 140 + i * 76
 		_box(42, y, 700, 66, Color("282137" if built else "1d1a26"))
-		_label("%d. %s" % [i + 1, homes[i]], 56, y + 8, 400, 16, GOLD if built else Color("8a8494"))
+		# Чат 20.12: в форте не было иллюстраций существ — каждая строка
+		# жилища получает модельный рендер слева, подписи сдвинуты вправо.
+		_icon(Art.card_face(k, c), 50, y + 5, 56)
+		_label("%d. %s" % [i + 1, homes[i]], 118, y + 8, 460, 16, GOLD if built else Color("8a8494"))
 		var state_line := ("запас %d" % pool) if built else "жилище не построено"
-		_label(c.name + " • " + state_line, 56, y + 34, 500, 15, MINT if built else Color("8a8494"))
+		_label(c.name + " • " + state_line, 118, y + 34, 560, 15, MINT if built else Color("8a8494"))
 		if built:
 			hireable += pool
 		else:

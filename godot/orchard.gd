@@ -3,6 +3,10 @@ extends "res://overland.gd"
 const LOTS = [
 	Vector2(-6.8, 3.1), Vector2(5.8, 3.6), Vector2(-6, -1.4), Vector2(6.8, -1.8), Vector2(.2, 1.25)
 ]
+# Чат 20.12: отдельное место «Зала строительства» — слева между центральным
+# жилищем и «Конюшнями»: центр занял бы хулл «Кузни», а передний ряд —
+# дорожку к левому жилищу. Хулл hulls[6] после пяти жилищ.
+const HALL := Vector2(-3.75, 0.6)
 const WALL = ["dca856", "ffd0b1", "67654a", "483c64"]
 const TILE = ["b94b28", "d23873", "385344", "282049"]
 const LIGHT = ["ffcc54", "fff7dc", "ffd560", "77f6ff"]
@@ -259,6 +263,13 @@ func build(level: int, faction: int = 0, tier: int = 0) -> void:
 			for i in 4:
 				part(3, WALL[realm], -.52 + i * .29, .46, .12, .23, .44, .23)
 		_project(first)
+	# Чат 20.12: визуальное жилище Зала строительства — после пяти жилищ,
+	# чтобы хулл замка (hulls[0]) и жилищ (hulls[1..5]) сохранили порядок.
+	origin = Vector3(HALL.x, 0, HALL.y)
+	var hall_first: Array = batches.map(func(group): return group.size())
+	_deck()
+	_hall()
+	_project(hall_first)
 	origin = Vector3.ZERO
 	_flush()
 	for child in get_children():
@@ -459,3 +470,21 @@ func _lodge(j: int) -> void:
 	else:
 		part(0, TILE[realm], 0, h + .33, 0, 2.47, .17, 2.37)
 	_ornament(j, h + .35)
+
+
+func _hall() -> void:
+	# Чат 20.12: Зал строительства — визуальное жилище на панораме замка:
+	# шире и выше жилищ, с венцом и стягом, чтобы читаться как общественный
+	# зал, а не как ещё одно жилище существ.
+	var h := 1.62
+	part(0, WALL[realm], 0, .29 + h * .5, 0, 2.34, h, 1.92)
+	for d in [-1, 1]:
+		part(0, BARK, d * .82, .29 + h * .5, .97, .08, h, .1)
+		part(0, LIGHT[realm], d * .82, .47 + h * .55, 1.03, .4, .48, .06)
+	for y in [.35, h + .24]:
+		part(0, TILE[realm], 0, y, 0, 2.5, .19, 2.14)
+	part(0, BARK, 0, .84, .98, .66, 1.16, .13)
+	part(2, LIGHT[realm], .19, .82, 1.06, .09, .09, .09)
+	_crown(0, h + .32, 0, 2.66)
+	part(3, BARK, 0, h + .96, 0, .07, 1.12, .07)
+	part(0, LIGHT[realm], .3, h + 1.32, 0, .55, .4, .05)

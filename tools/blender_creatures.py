@@ -258,6 +258,10 @@ def _build_joint(kind: str, key: str, suit_style: tuple, scale: float) -> dict:
         parts.append(_add_sphere((0, -0.06, 0.18), (0.1, 0.05, 0.06), m_det, seg=10))
     elif kind in ("arm1", "arm-1"):
         sx = 1 if kind == "arm1" else -1
+        # Чат 20.12 («модели не целостны»): шар плеча уходит ВГЛУБЬ
+        # корпуса от точки сустава — рука срастается с торсом у любой
+        # ширины тела (ранее руки висели рядом с телом с зазором).
+        parts.append(_add_sphere((-sx * 0.05, -0.1, 0), (0.14, 0.17, 0.14), m_body))
         parts.append(_add_sphere((sx * 0.03, -0.17, 0), (0.1, 0.27, 0.1), m_body))
         parts.append(_add_sphere((sx * 0.04, -0.42, 0.02), (0.1, 0.1, 0.1), m_acc))
         if key == "C04" and kind == "arm-1":
@@ -347,25 +351,42 @@ def _existing_joints(key: str) -> set:
     return set(json.loads(path.read_text())) if path.exists() else {"spine", "neck"}
 
 
+def _pose(key: str) -> dict:
+    """Мировые позы суставов — зеркало таблицы из godot/harvest.gd.
+
+    Превью и Harvest.blend обязаны собирать модель так же, как бой:
+    расхождение поз (чат 20.12) давало «нецелостные» модели — голова
+    пса в одних координатах, в игре в других. Спина на UP*height,
+    остальные — прибавки к ней.
+    """
+    dog = key in DOGS
+    h = 0.61 if dog else (1.15 if key == "C06" else 0.98)
+    off = {
+        "spine": (0.0, h, 0.0),
+        "neck": (0.0, h + 0.29, 0.16 if dog else 0.04),
+        "tail": (0.0, h, -0.48),
+        "arm1": (0.34, h + 0.01, 0.06),
+        "arm-1": (-0.34, h + 0.01, 0.06),
+    }
+    for j in range(4):
+        off["leg%d" % j] = (
+            0.18 if j % 2 else -0.18,
+            h - 0.14,
+            ((0.32 if j < 2 else -0.32) if dog else 0.0),
+        )
+    return off
+
+
 def _preview(key: str, mesh: dict) -> None:
     """Ортопревью Cycles CPU — для отчёта и контроля качества."""
     _reset()
     # Собрать все суставы в мировую позу (как mount() в harvest.gd).
     import math
 
+    pose = _pose(key)
     for kind, data in mesh.items():
         verts, faces, colors = data
-        if kind in ("arm1", "arm-1"):
-            off = (0.34 if kind == "arm1" else -0.34, 0.99, 0.06)
-        elif kind == "neck":
-            off = (0, 1.27, 0.0)
-        elif kind == "tail":
-            off = (0, 0.98, -0.48)
-        elif kind.startswith("leg"):
-            idx = int(kind[-1])
-            off = (0.18 if idx % 2 else -0.18, 0.84, 0.32 if idx < 2 else -0.32)
-        else:
-            off = (0, 0.98, 0)
+        off = pose.get(kind, pose["spine"])
         me = bpy.data.meshes.new(kind)
         me.from_pydata([verts[i] for i in range(len(verts))], [], faces)
         mats = {}
@@ -460,22 +481,14 @@ def _save_blend() -> None:
     for idx, path in enumerate(files):
         if path.endswith("0.art"):
             continue                          # LOD1 — эталон, LOD0 пропускаем
-        name = Path(path).name[:-5]           # fighterC0111.art → fighterC0111
+        name = Path(path).name[:-5]           # fighterC011.art → fighterC011
+        key = "C06" if name.startswith("guardian") else name[len("fighter"):-1]
+        pose = _pose(key)
         data = json.loads(open(path, encoding="utf-8").read())
         base_x = (idx % 6) * 3.0
         base_y = -(idx // 6) * 3.0
         for kind, (verts, faces, colors) in data.items():
-            if kind in ("arm1", "arm-1"):
-                off = (0.34 if kind == "arm1" else -0.34, 0.99, 0.06)
-            elif kind == "neck":
-                off = (0, 1.27, 0.0)
-            elif kind == "tail":
-                off = (0, 0.98, -0.48)
-            elif kind.startswith("leg"):
-                leg_i = int(kind[-1])
-                off = (0.18 if leg_i % 2 else -0.18, 0.84, 0.32 if leg_i < 2 else -0.32)
-            else:
-                off = (0, 0.98, 0)
+            off = pose.get(kind, pose["spine"])
             me = bpy.data.meshes.new(f"{name}_{kind}")
             me.from_pydata([list(v) for v in verts], [], [list(f) for f in faces])
             mats: dict = {}

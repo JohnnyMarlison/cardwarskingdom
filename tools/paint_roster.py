@@ -12,7 +12,9 @@ def render(key):
     parts = json.loads((ROOT / "godot" / f"{src}1.art").read_text())
     dog = key in ("C01", "C02", "I04", "B04")
     pivot = {
-        "neck": (0, 0.29, 0.52 if dog else 0.04),
+        # Чат 20.12: у псов .52 отрывало голову от корпуса — .16, как
+        # в godot/harvest.gd (одна таблица поз на рендер и на бой).
+        "neck": (0, 0.29, 0.16 if dog else 0.04),
         "tail": (0, 0, -0.48),
         "arm1": (0.34, 0.01, 0.06),
         "arm-1": (-0.34, 0.01, 0.06),
