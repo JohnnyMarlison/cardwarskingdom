@@ -92,9 +92,10 @@ func check_all_book_effects(raw: Dictionary) -> bool:
 			foe.armor = 1
 			foe.aim = 1
 			foe.counter = 1
+			var energy_before: int = int(game.sides[0].energy)
 			var before_effect: String = str([
 				game.sides[0].row, game.sides[1].row, game.sides[0].lands,
-				game.sides[0].hand, game.sides[0].extra
+				game.sides[0].extra
 			])
 			var lane := int(foe.lane) if spell in Rules.BOOK_HOSTILE else int(ally.lane)
 			if not game.act("play", 0, lane):
@@ -102,10 +103,10 @@ func check_all_book_effects(raw: Dictionary) -> bool:
 				return false
 			var after_effect: String = str([
 				game.sides[0].row, game.sides[1].row, game.sides[0].lands,
-				game.sides[0].hand, game.sides[0].extra
+				game.sides[0].extra
 			])
 			if spell == "Wizard Rawk":
-				if int(game.sides[0].energy) <= 10 - int(game.cards[spell].cost):
+				if int(game.sides[0].energy) <= energy_before - int(game.cards[spell].cost):
 					fail("card has no effect " + spell)
 					return false
 			elif before_effect == after_effect:
