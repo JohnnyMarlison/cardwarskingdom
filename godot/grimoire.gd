@@ -94,7 +94,10 @@ static func install(db: Dictionary) -> void:
 	for key in FRONTIER:
 		db.cards[key].name = FRONTIER[key]
 	for key in BOOK:
-		db.cards[key].name = NAMES[key]
+		var card_name: String = String(
+			NAMES.get(key, FRONTIER.get(key, db.cards[key].get("name", key)))
+		)
+		db.cards[key].name = card_name
 		db.cards[key].book = BOOK[key]
 		for spell in BOOK[key]:
 			var spec: Array = SPELLS[spell]
