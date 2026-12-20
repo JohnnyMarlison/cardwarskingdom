@@ -25,6 +25,7 @@ jobs:
           timeout 90 "$GODOT" --headless --path godot --script res://production/archer_dan/cards/lab_check.gd > "$RUNNER_TEMP/cards.log" 2>&1
           grep -q CARD_LAB_OK "$RUNNER_TEMP/cards.log"
           ! grep -q 'ERROR:' "$RUNNER_TEMP/cards.log"
+          mkdir -p godot/production/archer_dan/cards/previews
           timeout 120 xvfb-run -a "$GODOT" --audio-driver Dummy --path godot res://production/archer_dan/cards/lab.tscn -- --card-capture > "$RUNNER_TEMP/cards.log" 2>&1
           ! grep -q 'ERROR:\|SCRIPT ERROR' "$RUNNER_TEMP/cards.log"
           for f in overview maize_arrow legion_of_pops ring_of_damage cornlands gang_up hover targeting result; do test -s "godot/production/archer_dan/cards/previews/$f.png"; done
