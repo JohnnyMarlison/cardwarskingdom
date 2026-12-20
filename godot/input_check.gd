@@ -175,7 +175,7 @@ func run(scene) -> bool:
 		return fail("T03-inspect")
 	if not map03.tooltip_text.is_empty():
 		return fail("duplicate-map-tooltip")
-	await snapshot(scene, "inspect")
+	await snapshot(scene, "map_inspect")
 	var inspect_up := InputEventMouseButton.new()
 	inspect_up.button_index = MOUSE_BUTTON_RIGHT
 	inspect_up.position = inspect_pos

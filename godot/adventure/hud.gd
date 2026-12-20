@@ -280,6 +280,11 @@ func _menu() -> void:
 	atlas.inspect.hide()
 	menu = PopupPanel.new()
 	menu.name = "AdventureMenu"
+	var menu_style := SkinTheme.box("101f35", "d6ae69", 2)
+	menu_style.set_content_margin_all(9)
+	menu_style.shadow_color = Color("000000aa")
+	menu_style.shadow_size = 6
+	menu.add_theme_stylebox_override("panel", menu_style)
 	add_child(menu)
 	var list := VBoxContainer.new()
 	menu.add_child(list)

@@ -25,7 +25,7 @@ jobs:
           mkdir -p screenshots/adventure
           cp godot/atlas.png screenshots/adventure/01_adventure.png
           cp godot/pass.png screenshots/adventure/02_pass.png
-          cp godot/inspect.png screenshots/adventure/03_inspect.png
+          cp godot/map_inspect.png screenshots/adventure/03_inspect.png
           cp godot/adventure_menu.png screenshots/adventure/04_menu.png
           timeout 420 xvfb-run -a "$RUNNER_TEMP/Godot_v4.4.1-stable_linux.x86_64" --resolution 1920x1080 --audio-driver Dummy --path godot -- --check-input --capture > "$RUNNER_TEMP/visual-1080.log" 2>&1
           grep -q INPUT_OK "$RUNNER_TEMP/visual-1080.log"
