@@ -5,4 +5,4 @@
 <linearGradient id="leather" x2=".8" y2="1"><stop stop-color="#c58b50"/><stop offset=".5" stop-color="#8b4e29"/><stop offset="1" stop-color="#4d2b22"/></linearGradient>
 <linearGradient id="steel" x2="1" y2="1"><stop stop-color="#f5e2ad"/><stop offset=".5" stop-color="#ac9b74"/><stop offset="1" stop-color="#584737"/></linearGradient>
 <clipPath id="headclip"><path d="M273 207 Q279 126 365 120 Q452 123 461 212 L454 294 Q443 347 365 353 Q283 348 273 294Z"/></clipPath>
-</defs><ellipse cx="484" cy="385" rx="22" ry="21" fill="url(#gold)" stroke="#71421c" stroke-width="2"/><path d="M478 377 Q488 372 498 378 M477 385 Q489 381 498 385 M478 393 Q488 389 496 392" fill="none" stroke="#a96e25" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>
+</defs><path d="M467 374 Q479 365 491 370 L502 379 L500 394 Q495 403 482 403 L469 398Z" fill="#318943" stroke="#144a2c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" /><path d="M479 378 L495 379 M478 386 L497 386 M479 394 L494 393" fill="none" stroke="#7cb977" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>

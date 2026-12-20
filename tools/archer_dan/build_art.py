@@ -26,72 +26,101 @@ def path(d,fill,stroke='#332820',w=4,extra=''):
 def ellipse(x,y,rx,ry,fill,stroke='#71421c',w=2): return f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>'
 def dots(points,color='#e8c887',r=1.8): return ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>' for x,y in points)
 parts={}
-# Art is authored at the common 768-square registration, so every piece retains its pivot.
-parts['quiver'] = ''.join([
- path('M236 278 Q241 260 269 258 L300 280 L278 520 Q258 535 232 514 L211 298Z','url(#leather)'),
- path('M213 296 Q247 282 286 299 L281 314 Q248 300 217 312Z','#784322'),
- path('M228 322 L269 335 L259 494 L239 486Z','#6d3c25','#aa6c3c',2),
- path('M239 295 L215 206 M254 293 L244 194 M269 298 L273 212','none','#d6a55c',5),
- path('M215 216 Q198 206 194 187 Q210 190 219 201 Q220 185 232 180 Q234 201 222 218Z','url(#leaf)'),
- path('M245 205 Q229 194 229 175 Q244 181 248 193 Q254 177 266 175 Q263 196 251 210Z','url(#leaf)'),
- dots([(225+i*6,303+i*2) for i in range(8)])])
-parts['leg_back']=path('M301 529 Q321 524 337 541 L330 617 L298 616Z','#567a31')+path('M294 598 Q312 590 337 601 L342 632 Q351 643 355 655 Q338 673 286 669 Q272 665 279 650 L291 631Z','url(#leather)')+path('M282 652 Q312 647 350 654 L354 661 Q326 676 285 668Z','#553021')+path('M294 612 Q315 619 337 613','none','#e1af70',2)
-parts['leg_front']=path('M397 531 Q417 525 434 542 L442 616 L411 619Z','#567a31')+path('M405 602 Q423 593 445 603 L450 633 Q469 640 476 651 Q477 668 422 670 Q400 669 400 655Z','url(#leather)')+path('M406 653 Q444 650 473 654 L476 662 Q457 674 419 670Z','#553021')+path('M405 614 Q425 620 446 614','none','#e1af70',2)
-parts['bow_arm']=path('M437 351 Q460 342 477 353 L572 380 Q592 384 602 379 L611 397 Q599 420 570 416 L462 398 Q440 389 437 351Z','url(#leaf)')+path('M505 372 L580 382 L573 414 L500 399Z','url(#leather)')+path('M516 378 L565 387 M513 386 L563 395 M510 394 L560 403','none','#ddb979',2)+ellipse(605,396,18,20,'url(#gold)')
+# Archer Dan design study from the user-supplied screenshot (2026-12-20).
+# The original shows a rear/three-quarter pose: no eyes or mouth are visible.
+parts['quiver']=''.join([
+ path('M287 342 Q269 359 271 388 L301 476 Q310 485 327 475 L321 377Z','#194d2f','#123d27',5),
+ path('M280 351 Q249 311 201 300 Q223 337 272 369Z','#2d8b45','#124c2b',4),
+ path('M289 352 Q258 287 224 267 Q232 314 278 366Z','#328d42','#124c2b',4),
+ path('M299 352 Q283 281 257 249 Q259 310 288 365Z','#39954a','#124c2b',4),
+ path('M308 360 Q304 290 282 268 Q284 321 297 367Z','#287f3e','#124c2b',4),
+ path('M207 305 Q248 336 280 360 M230 274 Q264 329 289 354 M263 256 Q280 310 299 352','none','#79b96d',2.5),
+ path('M264 359 Q288 348 317 357 L321 373 Q289 365 273 376Z','#185d34','#103b26',4),
+ path('M278 379 L310 375 L321 460 L307 465Z','#21653a','#123d27',3),
+ path('M281 389 L313 387 M287 405 L316 404','none','#7cb173',2)])
+parts['leg_back']=''.join([
+ path('M333 497 Q350 491 363 508 L341 578 L312 675 Q304 682 282 674 L297 593 L316 510Z','#2f8741','#17492b',5),
+ path('M320 527 L307 595 L292 658','none','#62a65b',3),
+ path('M283 664 L311 670 L309 691 L299 700 L277 699 L276 685Z','#23683a','#123e29',4),
+ path('M280 685 Q293 680 308 686 L311 700 L298 709 L273 708 L272 699Z','#287b3d','#123e29',4),
+ path('M279 690 L302 692 M278 701 L303 702','none','#73ac6a',2)])
+parts['leg_front']=''.join([
+ path('M372 505 Q388 491 401 502 L425 575 L452 659 Q451 670 430 677 L396 592 L371 535Z','#327f3d','#17492b',5),
+ path('M393 528 L413 585 L438 656','none','#69a45b',3),
+ path('M430 663 L451 655 L460 682 L453 691 L433 691Z','#206234','#123e29',4),
+ path('M431 684 Q444 675 457 684 L474 693 Q480 704 467 708 L430 706Z','#287b3d','#123e29',4),
+ path('M437 689 L456 689 M449 697 L469 699','none','#77b170',2)])
+parts['bow_arm']=''.join([
+ path('M407 348 Q423 341 439 350 L486 369 Q526 374 577 371 L598 382 L596 402 Q570 410 547 405 L482 407 L431 393Z','#2c7d3f','#13472b',5),
+ path('M455 358 Q477 372 503 376 L495 397 L464 389Z','#368f48','#174b2d',3),
+ path('M495 375 L554 376 L554 404 L493 400Z','#246e38','#17492b',3),
+ path('M508 382 L547 383 M507 390 L548 391','none','#69a966',2),
+ path('M581 377 Q589 369 600 376 L611 387 L609 402 L597 408 L584 399Z','#348a46','#164729',4)])
 parts['body']=''.join([
- path('M301 338 Q326 318 365 325 Q411 319 441 344 Q460 385 452 456 L472 536 Q433 574 365 575 Q300 573 264 535 L281 450 Q267 386 301 338Z','url(#leaf)'),
- path('M286 381 Q246 351 238 327 Q279 327 320 369 L352 450 Q309 438 286 381Z','url(#leaf)'),
- path('M441 380 Q477 350 486 329 Q454 329 412 366 L382 448 Q425 437 441 380Z','url(#leaf)'),
- path('M285 381 Q316 396 349 449 M441 381 Q415 398 383 447','none','#b8d96a',3),
- path('M365 351 Q324 373 302 418 L288 521 Q331 507 365 459 Q400 509 444 521 L426 416 Q404 373 365 351Z','#4e8135'),
- path('M365 360 Q347 427 365 522 M315 403 Q333 433 356 449 M416 405 Q395 434 374 450','none','#9fbe5b',3),
- path('M292 478 Q331 493 442 478 L445 507 Q367 524 287 505Z','url(#leather)'),
- path('M348 484 Q363 480 381 483 L382 509 Q365 512 347 509Z','url(#steel)'),
- path('M355 490 L374 490 L374 502 L355 502Z','#6b492b','#3e2b20',2),
- path('M300 391 L427 485 L417 495 L289 406Z','url(#leather)'),
- path('M308 407 L398 475','none','#e5b879',2, 'stroke-dasharray="3 7"'),
- path('M287 500 Q322 519 349 524 Q340 567 305 601 Q274 586 251 567Z','url(#leaf)'),
- path('M349 521 Q365 525 382 522 L401 587 Q372 616 347 594Z','url(#leaf)'),
- path('M382 523 Q411 518 442 500 L477 566 Q458 593 428 601 Q398 568 382 523Z','url(#leaf)'),
- path('M268 566 Q306 544 339 524 M369 526 L371 591 M465 566 Q430 542 394 524','none','#9abe55',3),
- path('M292 449 Q269 446 265 461 L267 505 Q284 517 309 507 L311 461Z','url(#leather)'),
- path('M269 462 Q289 472 307 463 L307 480 Q289 488 269 479Z','#754426'),
- ellipse(288,477,3,3,'#d3a864','#8c622d',1)])
-head=[path('M273 207 Q279 126 365 120 Q452 123 461 212 L454 294 Q443 347 365 353 Q283 348 273 294Z','#b97825')]
-head.append('<g clip-path="url(#headclip)">')
-for row,y in enumerate(range(143,342,25)):
- for col,x in enumerate(range(273-(row%2)*13,470,26)):
-  # Organic kernels vary subtly in width, height, and offset; the clipped outer
-  # rows follow the curved cob rather than forming a square checkerboard.
-  cx = x + 12 + 1.8 * sin(row * 1.6 + col * 2.3)
-  cy = y + 12 + 1.1 * sin(col * 1.7 + row)
-  edge = abs(cx - 365) / 110
-  rx = (11.5 + 1.1 * sin(col * 2 + row)) * (1 - .18 * min(edge, 1))
-  ry = 10.5 + 1.2 * sin(row * 2.4 + col * .8)
-  head.append(ellipse(round(cx, 2), round(cy, 2), round(rx, 2), round(ry, 2), 'url(#kernel)', '#ae6e24', 2))
-  head.append(f'<path d="M{cx-5:.1f} {cy-3:.1f} Q{cx-3:.1f} {cy-7:.1f} {cx+3:.1f} {cy-6:.1f}" fill="none" stroke="#fff4b0" stroke-width="2" stroke-linecap="round" opacity=".65"/>')
-head.append('</g>')
-head += [ellipse(337,240,13,19,'#30251f','#30251f',1),ellipse(404,240,13,19,'#30251f','#30251f',1),ellipse(333,234,4,6,'#fff7dc','#fff7dc',0),ellipse(400,234,4,6,'#fff7dc','#fff7dc',0),path('M347 277 Q367 295 389 276','none','#483023',5),path('M312 214 Q325 207 341 212 M398 212 Q413 208 423 215','none','#895321',3),ellipse(315,267,10,4,'#ed9653','#ed9653',0),ellipse(425,267,10,4,'#ed9653','#ed9653',0)]
+ path('M321 337 Q339 322 371 324 Q402 324 416 343 L426 402 L408 463 L415 504 L395 528 L323 521 L312 473 L291 407 L299 361Z','#195d35','#103f28',5),
+ path('M307 350 Q330 345 359 358 L348 392 Q322 383 309 372Z','#287f40','#124c2b',3),
+ path('M397 345 Q410 344 419 357 L423 381 L397 389 L379 370Z','#267c3d','#124c2b',3),
+ path('M312 377 Q338 389 370 382 Q398 378 420 391 L408 464 Q368 450 322 468Z','#27743a','#12492a',4),
+ path('M317 397 Q341 407 363 429 L347 462 Q328 443 314 435Z','#368e45','#144e2d',3),
+ path('M402 397 Q382 407 360 430 L379 457 Q398 439 413 423Z','#246b37','#144e2d',3),
+ path('M337 389 Q355 406 369 428 M405 392 Q389 405 376 424','none','#6eae6b',2.5),
+ # Pointed leaves radiating from the back/left shoulder; individually drawn but baked into body.
+ path('M350 376 Q311 361 279 329 Q287 370 330 390Z','#369447','#155b31',4),
+ path('M354 373 Q315 346 301 305 Q294 345 330 382Z','#2e8a43','#155b31',4),
+ path('M358 374 Q343 336 344 303 Q325 336 337 381Z','#398f45','#155b31',4),
+ path('M290 337 Q318 364 344 378 M305 314 Q321 352 345 373 M345 313 L346 371','none','#82bd73',2),
+ # Sweeping crossed leaf straps are important to the reference silhouette.
+ path('M301 386 Q333 378 358 388 L409 401 L399 414 Q365 404 340 406 L298 399Z','#236b38','#12472b',4),
+ path('M320 426 Q355 403 409 393 L420 402 Q381 418 339 444Z','#3a9648','#14502e',4),
+ path('M328 426 Q367 410 401 403','none','#80bc73',2.5),
+ path('M326 460 Q365 448 408 463 L414 489 Q374 482 322 489Z','#164d30','#103a25',4),
+ path('M319 480 Q364 470 412 481 L412 501 Q365 492 320 500Z','#246b38','#103e27',4),
+ path('M351 477 L376 477 L376 501 L351 501Z','#388d48','#124c2d',3),
+ path('M354 480 L373 480 L373 497 L354 497Z','#226b38','#1b5432',2),
+ path('M337 507 Q355 514 382 509 L398 543 L372 558 L351 536Z','#1b6034','#10452a',4)])
+# The reference head is an elongated ear of corn, mostly hidden by the hat and scarf;
+# its visible side carries no eyes or mouth. Vary the individual curved kernels.
+head=[path('M337 208 Q346 193 367 194 Q391 194 399 209 L406 311 Q397 324 367 328 Q341 325 331 313Z','#a97619','#593f14',4)]
+for row in range(5):
+ y=207+row*21
+ for col in range(3):
+  x=339+col*20+int(2*sin(row*.9+col))
+  rw=18+int(1.3*sin(row+col*2)); rh=19+int(1.1*cos(row*1.8+col))
+  head.append(path(f'M{x} {y+4} Q{x+2} {y} {x+rw-3} {y+1} Q{x+rw} {y+3} {x+rw} {y+6} L{x+rw-1} {y+rh-4} Q{x+rw-3} {y+rh} {x+3} {y+rh-1} Q{x} {y+rh-3} {x} {y+rh-6}Z','url(#kernel)','#b77a19',1.5))
+  head.append(path(f'M{x+4} {y+5} Q{x+7} {y+3} {x+rw-5} {y+4}','none','#fff2a6',1.5))
+head.append(path('M338 313 Q366 323 402 312 L403 322 Q370 336 332 322Z','#266f39','#16492c',3))
 parts['head']=''.join(head)
 parts['hat']=''.join([
- path('M292 157 Q282 120 297 83 Q303 60 338 65 Q407 69 435 135 L448 159Z','url(#leaf)'),
- path('M311 110 Q314 89 321 81 M333 76 Q395 83 423 137','none','#bedb79',3),
- path('M300 137 Q367 151 432 134 L441 154 Q367 172 294 157Z','url(#leather)'),
- path('M290 146 Q243 143 226 163 Q239 196 295 195 Q377 178 447 196 Q476 199 492 181 Q463 163 437 150 Q367 165 290 146Z','url(#leaf)'),
- path('M247 169 Q282 157 322 163 M365 171 Q422 164 475 183','none','#c4dc80',3),
- path('M311 141 Q257 114 226 122 Q247 98 278 107 Q251 84 226 83 Q257 68 288 90 Q289 68 281 57 Q309 66 318 91 Q329 81 338 81 Q335 116 311 141Z','url(#leaf)'),
- path('M239 83 Q279 101 313 130 M249 121 Q278 117 302 130','none','#c3d970',2),
- path('M316 140 Q327 127 337 124 Q350 137 356 149 L342 155Z','#d3aa5d','#5c3f25',3)])
-parts['arm_upper']=path('M296 349 Q313 340 331 347 L391 361 Q407 376 390 398 L332 410 Q306 412 290 392Z','url(#leaf)')+path('M303 369 Q339 365 380 375','none','#a9cf6c',3)
-parts['arm_fore']=path('M383 361 Q398 355 409 364 L481 367 Q498 382 483 405 L409 406 Q396 412 384 401Z','url(#leather)')+path('M404 368 Q415 386 403 403 M473 370 Q464 387 473 402','none','#edbf80',3)+path('M423 371 L417 400 M433 372 L427 400 M443 372 L437 401','none','#e9ba7b',2)+dots([(449+i*5,376) for i in range(5)])
-parts['hand']=ellipse(484,385,22,21,'url(#gold)')+path('M478 377 Q488 372 498 378 M477 385 Q489 381 498 385 M478 393 Q488 389 496 392','none','#a96e25',2)
-parts['bow']=''.join([path('M575 154 Q563 166 578 190 Q615 244 615 310 Q613 345 594 379 Q612 415 610 455 Q605 517 565 575 Q554 593 564 606 Q577 609 581 588 Q629 525 640 456 Q645 415 627 379 Q646 339 641 307 Q638 236 594 183 Q590 153 575 154Z','url(#leaf)'),path('M579 165 Q578 179 589 190 Q626 251 628 310 Q627 345 609 379 Q625 417 622 455 Q616 525 569 592','none','#b8d378',4),path('M596 360 Q610 353 628 360 L629 399 Q612 405 596 398Z','#6d462c'),path('M597 366 L627 370 M598 375 L628 379 M598 384 L628 388 M597 393 L628 397','none','#e4c087',2)])
-parts['arrow']=path('M484 383 L651 383 L651 389 L484 389Z','#bf9257','#543b25',2)+path('M648 378 L674 386 L648 394 L653 386Z','url(#steel)')+path('M490 385 Q476 366 460 371 L473 385 Q462 390 459 399 Q477 397 490 386Z','url(#leaf)')+path('M466 374 L485 385 L465 396','none','#d4e595',2)
-# Longer legs and a slightly narrower lifted cob improve the requested tall archer silhouette.
-for n in ('leg_back', 'leg_front'):
- parts[n] = f'<g transform="translate(0 -149.8) scale(1 1.28)">{parts[n]}</g>'
-for n in ('head', 'hat'):
- parts[n] = f'<g transform="translate(365 -22) scale(.88 1) translate(-365 0)">{parts[n]}</g>'
+ path('M334 208 Q334 175 337 148 Q337 124 324 115 Q329 108 344 113 Q327 98 332 89 Q342 86 355 95 Q342 82 349 78 Q362 78 381 93 Q401 111 398 149 L406 206Z','#368e46','#184e2e',5),
+ path('M344 97 Q359 100 367 111 M350 116 Q361 121 369 134','none','#70b56d',2.5),
+ path('M336 148 Q318 156 320 177 L333 203 L398 206 Q413 200 412 186 L401 172Z','#256c37','#16482b',4),
+ path('M320 180 Q304 185 309 202 Q323 217 363 216 L407 211 Q421 206 419 196 Q404 185 395 185 Q362 195 320 180Z','#328945','#164a2c',5),
+ path('M320 198 Q365 207 407 198','none','#70b269',3),
+ path('M338 178 Q367 185 401 178 L404 188 Q370 196 337 188Z','#1d5b32','#17492a',3)])
+parts['arm_upper']=''.join([
+ path('M294 357 Q309 344 330 349 L391 361 Q402 379 389 398 L335 410 Q305 411 289 394Z','#2c8041','#134c2c',5),
+ path('M302 367 Q341 368 379 380','none','#78b970',2.5),
+ path('M297 380 Q318 379 336 388 L330 403 Q310 405 294 393Z','#246f39','#174c2e',3)])
+parts['arm_fore']=''.join([
+ path('M382 362 Q395 356 409 365 L474 367 Q490 374 490 391 Q487 404 473 407 L407 406 Q391 410 381 400Z','#266f39','#13472a',5),
+ path('M398 367 Q405 383 397 402 M471 371 Q465 386 472 401','none','#6aad68',3),
+ path('M415 374 L459 376 M415 382 L458 383 M414 390 L457 391','none','#64a461',2)])
+parts['hand']=path('M467 374 Q479 365 491 370 L502 379 L500 394 Q495 403 482 403 L469 398Z','#318943','#144a2c',4)+path('M479 378 L495 379 M478 386 L497 386 M479 394 L494 393','none','#7cb977',2)
+parts['bow']=''.join([
+ path('M559 146 Q552 151 557 161 L590 209 Q616 247 614 299 L606 369 Q605 382 614 395 L625 451 Q621 486 607 515 L566 588 Q558 597 563 606 Q572 610 577 596 L622 527 Q642 493 648 453 L634 394 Q628 382 633 370 L639 299 Q640 239 609 197 L573 153 Q567 143 559 146Z','#2d8843','#1c5e34',4),
+ path('M563 155 Q591 191 605 214 Q629 254 626 299 L618 372 Q615 382 622 394 L635 452 Q630 492 615 519 L569 594','none','#77b972',3),
+ path('M600 365 Q612 359 627 364 L633 400 Q621 407 607 400Z','#1b5b32','#16472b',4),
+ path('M605 373 L628 376 M607 382 L630 384 M609 391 L632 392','none','#8dbd7e',2)])
+# Bright tapered corn-cob arrow, not a steel arrowhead; includes individual rows.
+arrow=[path('M478 381 L531 381 L531 389 L478 389Z','#81a052','#31572d',2),
+ path('M488 385 Q477 370 463 373 Q466 383 477 386 Q466 391 463 399 Q479 397 488 389Z','#3c974b','#17562f',3),
+ path('M528 372 Q563 366 606 371 Q635 372 653 380 L670 386 L653 394 Q618 402 580 401 Q544 401 528 395 Q522 384 528 372Z','#f4c83e','#a37822',3)]
+for row in range(3):
+ for col in range(6):
+  x=535+col*19; y=373+row*8
+  arrow.append(path(f'M{x} {y+2} Q{x+5} {y} {x+15} {y+1} L{x+14} {y+7} Q{x+7} {y+8} {x} {y+7}Z','#ffe56e','#e8b631',1))
+arrow.append(path('M535 378 Q590 370 642 380','none','#fff3ad',2))
+parts['arrow']=''.join(arrow)
 ORDER=['quiver','leg_back','leg_front','bow_arm','body','head','hat','bow','arm_upper','arm_fore','arrow','hand']
 def doc(body, view='0 0 768 768'):
  return f'<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="{view}">{D}{body}</svg>'
@@ -127,8 +156,8 @@ def pose(kind='idle',t=0):
  pre=f'<g transform="translate(0 {breath}) rotate({bodyangle} 365 500)">'
  out=pre
  for n in ORDER:
-  if n=='leg_back': out+=f'<g transform="rotate({leg} 317 535)">{parts[n]}</g>'
-  elif n=='leg_front': out+=f'<g transform="rotate({-leg} 420 535)">{parts[n]}</g>'
+  if n=='leg_back': out+=f'<g transform="rotate({leg} 337 510)">{parts[n]}</g>'
+  elif n=='leg_front': out+=f'<g transform="rotate({-leg} 392 510)">{parts[n]}</g>'
   elif n in ('head', 'hat'): out+=f'<g transform="rotate({headangle} 365 330)">{parts[n]}</g>'
   elif n=='arm_upper': out+=f'<g transform="rotate({upper*180/pi} 300 380)">{parts[n]}</g>'
   elif n=='arm_fore': out+=f'<g transform="translate({ex-386} {ey-380}) rotate({fore*180/pi} 386 380)">{parts[n]}</g>'
@@ -143,13 +172,13 @@ def pose(kind='idle',t=0):
  return out+'</g>'
 (S/'archer_dan_rest.svg').write_text(doc(pose()),encoding='utf8')
 save_png(doc(pose()),V/'dan_transparent.png')
-save_png(doc(pose(), '245 112 245 260'),V/'dan_head.png')
+save_png(doc(pose(), '236 62 260 315'),V/'dan_head.png')
 save_png(doc(pose(), '440 140 245 480'),V/'dan_bow.png')
 # Transparent gameplay scale comparisons; preserve full frame, no invented card.
 for size in (32,48,64,96,128,192,256,512): save_png(doc(pose()),V/f'dan_{size}.png',size,size)
 # Portrait as a real alpha texture, not a generated concept crop.
-save_png(doc(pose(),'245 95 245 275'),V/'portrait.png',256,256)
-save_png(doc(pose(),'245 95 245 275'),V/'portrait_512.png',512,512)
+save_png(doc(pose(),'236 62 260 315'),V/'portrait.png',256,256)
+save_png(doc(pose(),'236 62 260 315'),V/'portrait_512.png',512,512)
 # Labeled review documents: real vector layers and pivots.
 font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 def getfont(n):
@@ -188,7 +217,7 @@ for i,t in enumerate((0,.3,.6,.8)):
  d.text((i*300+15,290),['rest','draw','hold','release'][i],font=getfont(17),fill='#f4d99a')
 shoot.save(V/'shot_sequence.png')
 # A documented guide, not a claim of a Godot Skeleton2D skin mesh.
-joints=[('root',(365,500)),('head',(365,320)),('hat',(365,145)),('shoulder',(300,380)),('elbow',(386,380)),('hand',(484,385)),('leg L',(317,535)),('leg R',(420,535)),('bow',(610,380))]
+joints=[('root',(365,500)),('head',(365,320)),('hat',(365,145)),('shoulder',(300,380)),('elbow',(386,380)),('hand',(484,385)),('leg L',(337,510)),('leg R',(392,510)),('bow',(610,380))]
 skel=Image.new('RGBA',(768,768),(35,30,27,255)); base=Image.open(V/'dan_transparent.png').convert('RGBA');base.putalpha(base.getchannel('A').point(lambda a:a//2));skel.alpha_composite(base);d=ImageDraw.Draw(skel)
 for a,b in [(0,1),(1,2),(0,3),(3,4),(4,5),(0,6),(0,7),(0,8)]:d.line([joints[a][1],joints[b][1]],fill='#74e1e4',width=4)
 for n,(x,y) in joints:

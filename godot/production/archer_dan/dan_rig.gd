@@ -8,7 +8,7 @@ const PARTS := [
 	"arm_upper", "arm_fore", "arrow", "hand"
 ]
 const PIVOTS := {
-	"leg_back": Vector2(317, 535), "leg_front": Vector2(420, 535),
+	"leg_back": Vector2(337, 510), "leg_front": Vector2(392, 510),
 	"arm_upper": Vector2(300, 380), "arm_fore": Vector2(386, 380),
 	"head": Vector2(365, 330), "hat": Vector2(365, 330),
 }
