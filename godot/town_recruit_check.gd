@@ -27,8 +27,10 @@ func run(scene, snapshot: Callable) -> bool:
 		var count: int = mini(hub.Town.HOMES[faction].size(), trip.ARMY[faction].size())
 		for i in count:
 			if hub.screen.get_node_or_null("FortDwelling%d" % i) == null:
+				print("RECRUIT_FAIL_30")
 				return false
 		if hub.screen.get_node_or_null("FortDwelling%d" % count) != null:
+			print("RECRUIT_FAIL_32")
 			return false
 	s.factions[q] = 0
 	var key: String = trip.ARMY[0][0]
@@ -41,16 +43,19 @@ func run(scene, snapshot: Callable) -> bool:
 	hub._recruit(0, true)
 	await scene.get_tree().process_frame
 	if s != before:
+		print("RECRUIT_FAIL_44")
 		return false
 	var dest: Label = hub.screen.get_node_or_null("RecruitDestination")
 	var button: Button = hub.screen.get_node_or_null("RecruitConfirm")
 	if dest == null or dest.text != "Найм в отряд" or button == null or button.disabled:
+		print("RECRUIT_FAIL_48")
 		return false
 	await snapshot.call(scene, "recruit_local")
 	button.pressed.emit()
 	button.pressed.emit()
 	await scene.get_tree().process_frame
 	if s.gold != 850 or s.reserve[key] != 1 or s.army.count(key) != 1:
+		print("RECRUIT_FAIL_54")
 		return false
 	# Remote hire must go to the selected city's garrison, never the active army.
 	hub.castle = other
@@ -62,14 +67,17 @@ func run(scene, snapshot: Callable) -> bool:
 	dest = hub.screen.get_node_or_null("RecruitDestination")
 	button = hub.screen.get_node_or_null("RecruitConfirm")
 	if dest == null or dest.text != "Найм в гарнизон" or button == null or button.disabled:
+		print("RECRUIT_FAIL_65")
 		return false
 	await snapshot.call(scene, "recruit_remote")
 	var army: Array = s.army.duplicate()
 	button.pressed.emit()
 	await scene.get_tree().process_frame
 	if s.army != army or s.garrison[other] != [remote_key] or s.gold != 700:
+		print("RECRUIT_FAIL_71")
 		return false
 	if s.reserve[remote_key] != 0:
+		print("RECRUIT_FAIL_73")
 		return false
 	# Stale availability and capacity checks must not spend or transfer anything.
 	var key2: String = trip.ARMY[1][1]
@@ -82,12 +90,14 @@ func run(scene, snapshot: Callable) -> bool:
 	button.pressed.emit()
 	await scene.get_tree().process_frame
 	if s != before:
+		print("RECRUIT_FAIL_85")
 		return false
 	s.gold = 1000
 	s.garrison[other] = ["N01", "N02", "N03", "N04", "N05", "N06", "N07"]
 	before = s.duplicate(true)
 	trip.hire(1, other)
 	if s != before:
+		print("RECRUIT_FAIL_91")
 		return false
 	trip.state = saved
 	trip.pending = saved_pending
