@@ -998,31 +998,88 @@ func meet_done() -> void:
 	save()
 
 
-func encounter(db: Dictionary):
-	var level := 7 if pending == state.bot else 1 + mini(3, zone(pending))
-	var content := db.duplicate(true)
-	preload("res://grimoire.gd").install(content)
-	# Чат батча-10: отряд соперника — ЕГО фракция (раньше здесь была
-	# фракция «через два от родной», и конкретный выбор на старте не работал).
-	var foe_f: int = int(state.get("bot_f", (state.home + 2) % 4))
-	var troops: Array = (
-		ARMY[foe_f] if pending == state.bot else state.guards[pending]
+## Snapshot the actual map armies; no battle state or save is modified here.
+func battle_request(db: Dictionary) -> Dictionary:
+	if pending < 0 or state.is_empty() or state.get("army", []).is_empty():
+		return {}
+	if pending != state.get("bot", -1) and not state.get("guards", {}).has(pending):
+		return {}
+	var f: int = int(state.get("bot_f", -1))
+	if pending == state.bot and f not in range(ARMY.size()):
+		return {}
+	var foes: Array = (
+		ARMY[f].duplicate() if pending == state.bot else state.guards[pending].duplicate()
 	)
 	if pending == state.bot and int(state.get("bot_gift", -1)) in range(8):
-		# Дар соперника: +1 бойец в начале его колоды.
-		troops = [ARMY[foe_f][2]] + troops
+		foes.push_front(ARMY[f][2])
+	var allies: Array = state.army.duplicate()
+	if allies.size() > 7 or foes.is_empty() or foes.size() > 7:
+		return {}
+	for key in allies + foes:
+		if not db.get("cards", {}).has(key) or int(db.cards[key].get("hp", 0)) <= 0:
+			return {}
+	return {
+		"encounter_id": pending, "hero": int(state.hero), "day": int(state.day),
+		"player_army": allies, "enemy_army": foes, "bot": pending == state.bot,
+	}
+
+
+## Match the result to the same pending encounter and hero before mutating the map.
+func apply_battle_result(request: Dictionary, result: Dictionary) -> bool:
+	if request.is_empty() or pending < 0 or int(request.get("encounter_id", -1)) != pending:
+		return false
+	if int(request.get("hero", -1)) != int(state.get("hero", -2)):
+		return false
+	if request.get("player_army", []) != state.get("army", []):
+		return false
+	var dead: Array = result.get("player_casualties", [])
+	var foe_dead: Array = result.get("enemy_casualties", [])
+	# Reject impossible losses, including repeated keys beyond their actual count.
+	for pair in [[dead, request.player_army], [foe_dead, request.enemy_army]]:
+		var available: Array = pair[1].duplicate()
+		for key in pair[0]:
+			if key not in available:
+				return false
+			available.erase(key)
+	if typeof(result.get("won")) != TYPE_BOOL:
+		return false
+	resolve(bool(result.won), dead, foe_dead)
+	return true
+
+
+## Reuse JCK and its real battle UI; route armies must not be deduplicated by
+## the collection/deck roster helper (map armies can legitimately contain copies).
+func encounter(db: Dictionary, request: Dictionary = {}):
+	if request.is_empty():
+		request = battle_request(db)
+	if request.is_empty() or int(request.get("encounter_id", -1)) != pending:
+		return null
+	var level := 7 if request.bot else 1 + mini(3, zone(pending))
+	var content := db.duplicate(true)
+	preload("res://grimoire.gd").install(content)
+	var troops: Array = request.enemy_army.duplicate()
 	content.stages[level][4] = " ".join(troops + ["SP01", "SP06", "SP02"])
 	var rival: String = "Соперник"
 	var bh: int = int(state.get("bot_hero", -1))
-	if pending == state.bot and bh in range(3):
+	if request.bot and bh in range(3):
 		var names: Array = db.get("heroes", [])
 		if bh in range(names.size()):
 			rival = String(names[bh])
-	content.stages[level][0] = rival if pending == state.bot else "Охрана"
-	# Шаг маршрут: встреча бьётся на общем ядре jck_rules (как дуэль), не на battle.gd.
+	content.stages[level][0] = rival if request.bot else "Охрана"
 	var game := preload("res://jck_rules.gd").new(
-		content, state.day * 31 + pending, level, state.hero, state.army + ["SP02", "SP06", "SP01"]
+		content, state.day * 31 + pending, level, state.hero,
+		request.player_army + ["SP02", "SP06", "SP01"]
 	)
+	for side_id in 2:
+		var side: Dictionary = game.sides[side_id]
+		var support: Array = side.hand.filter(
+			func(key): return int(content.cards[key].get("hp", 0)) == 0
+		)
+		var actual: Array = request.player_army.duplicate() if side_id == 0 else troops.duplicate()
+		side.roster = actual.duplicate()
+		if side_id == 1:
+			game._shuffle(actual)
+		side.hand = actual + support
 	game.round_limit = 100
 	game.traits = state.traits.duplicate()
 	game.hero_atk = int(state.get("atk", 0))

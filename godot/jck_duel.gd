@@ -38,6 +38,7 @@ var recorded := false
 var delay := 0.65
 var portraits: Array[TextureRect] = []
 var names: Array[Label] = []
+var route_request: Dictionary = {}
 var game  # без типа: встречи на карте (journey) до роут-шага идут на battle.gd
 var audio := preload("res://soundscape.gd").new()
 var panel := CanvasLayer.new()
@@ -106,7 +107,8 @@ func button(title: String, x: int, y: int, w: int, callback: Callable) -> Button
 func _ready() -> void:
 	add_child(preload("res://metrics.gd").new())
 	var input_test := "--check-input" in OS.get_cmdline_user_args()
-	checking = input_test or "--check-duel" in OS.get_cmdline_user_args()
+	var alpha_test := "--alpha-route" in OS.get_cmdline_user_args()
+	checking = input_test or alpha_test or "--check-duel" in OS.get_cmdline_user_args()
 	board_content = JSON.parse_string(FileAccess.get_file_as_string("res://duel.json"))
 	for key in board_content.cards:
 		var card: Dictionary = board_content.cards[key]
@@ -247,6 +249,14 @@ func _ready() -> void:
 		else:
 			push_error("Mouse failed at %d [%s], %s" % [lesson, driver.fail_tag, hint.text])
 			get_tree().quit(1)
+	elif alpha_test:
+		var driver := preload("res://alpha_route_check.gd").new()
+		if await driver.run(self):
+			print("ALPHA_ROUTE_OK")
+			get_tree().quit()
+		else:
+			push_error("ALPHA_ROUTE_FAIL " + driver.fail_tag)
+			get_tree().quit(1)
 	elif checking:
 		check_duel()
 
@@ -283,8 +293,14 @@ func leave() -> void:
 		hub.home()
 		return
 	if hub.trip.pending >= 0:
-		hub.trip.resolve(false, game.sides[0].discard, game.sides[1].discard)
+		var applied: bool = hub.trip.apply_battle_result(route_request, {
+			"won": false, "player_casualties": game.sides[0].discard.duplicate(),
+			"enemy_casualties": game.sides[1].discard.duplicate(),
+		})
+		route_request.clear()
 		hub._world()
+		if not applied:
+			hub.message.text = "Результат не применён: встреча или армия изменились."
 	elif practice or showcase:
 		hub.home()
 	else:
@@ -293,6 +309,13 @@ func leave() -> void:
 
 func start_match(chapter: int, training: bool) -> void:
 	print("DIAG START_MATCH chapter=%d training=%s" % [chapter, training])
+	route_request = {}
+	if chapter == -2:
+		route_request = hub.trip.battle_request(board_content)
+		if route_request.is_empty():
+			hub._world()
+			hub.message.text = "Бой не начат: встреча или состав армии недоступны."
+			return
 	guide.clear()
 	for node in figures.values():
 		node.queue_free()
@@ -341,7 +364,7 @@ func start_match(chapter: int, training: bool) -> void:
 	lesson = 0
 	recorded = false
 	if chapter == -2:
-		game = hub.trip.encounter(board_content)
+		game = hub.trip.encounter(board_content, route_request)
 		chapter = game.chapter
 	elif sandbox:
 		sandbox_seed = randi()
@@ -378,13 +401,18 @@ func start_match(chapter: int, training: bool) -> void:
 		region = hub.trip.zone(hub.trip.pending)
 		if region > 3:
 			region = hub.trip.state.home
+	var border_start := Time.get_ticks_msec()
+	print("DIAG MATCH BORDER begin realm=%d" % region)
 	border.grow(self, region)
+	print("DIAG MATCH BORDER done ms=%d" % (Time.get_ticks_msec() - border_start))
 	var art := Art
 	portraits[0].texture = art.find("H%d" % game.hero)
 	portraits[1].texture = art.find(["H2", "R1", "R2", "R3", "R4", "R5", "H1", "H1"][chapter])
 	hub.hide()
 	panel.show()
+	print("DIAG MATCH REFRESH begin")
 	refresh()
+	print("DIAG MATCH REFRESH done")
 	if sandbox:
 		_sandbox_hud()
 		_announce("Песочница: ИИ против ИИ", false)
@@ -625,7 +653,15 @@ func refresh() -> void:
 			panel.hide()
 			guide.clear()
 			var won: bool = game.winner == 0
-			hub.trip.resolve(won, game.sides[0].discard, game.sides[1].discard)
+			var applied: bool = hub.trip.apply_battle_result(route_request, {
+				"won": won, "player_casualties": game.sides[0].discard.duplicate(),
+				"enemy_casualties": game.sides[1].discard.duplicate(),
+			})
+			route_request.clear()
+			if not applied:
+				hub._world()
+				hub.message.text = "Результат не применён: встреча или армия изменились."
+				return
 			if won:
 				# §7/§9 «после победы — опыт герою»: +50 (чат 18.12) —
 				# опыт живёт в матче (§1, чат 18.12); эхо — в профиле,
