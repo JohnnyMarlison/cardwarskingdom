@@ -1,0 +1,159 @@
+name: Internal Playtest Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/8d63dd10-cardwarskingdom
+    paths:
+      - '.github/workflows/playtest-windows.yml'
+      - 'godot/**'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  export:
+    name: Export standalone Windows x64 package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.4.1
+      PACKAGE: ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download official Godot and verify checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 2 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl -fsSL --retry 2 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/SHA512-SUMS.txt" -o "$RUNNER_TEMP/sums.txt"
+          awk '/Godot_v4[.]4[.]1-stable_linux[.]x86_64[.]zip$/ {print $1 "  " ENVIRON["RUNNER_TEMP"] "/godot.zip"}' "$RUNNER_TEMP/sums.txt" | sha512sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot"
+
+      - name: Download and verify official export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 2 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          awk '/Godot_v4[.]4[.]1-stable_export_templates[.]tpz$/ {print $1 "  " ENVIRON["RUNNER_TEMP"] "/templates.tpz"}' "$RUNNER_TEMP/sums.txt" | sha512sum -c -
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/windows_release_x86_64.exe' -d "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Import project and export Windows Desktop x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          "$RUNNER_TEMP/godot" --headless --path godot --import
+          "$RUNNER_TEMP/godot" --headless --path godot --export-release 'Duel Windows' "$GITHUB_WORKSPACE/dist/${PACKAGE}.exe"
+          test -s "dist/${PACKAGE}.exe"
+          test -s "dist/${PACKAGE}.pck"
+
+      - name: Smoke-test exported project pack (not campaign/balance gate)
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60 "$RUNNER_TEMP/godot" --headless --main-pack "$GITHUB_WORKSPACE/dist/${PACKAGE}.pck" --quit-after 3 --log-file "$GITHUB_WORKSPACE/dist/pack-smoke.log"
+          if grep -E 'ERROR:|SCRIPT ERROR:|Parse Error:' dist/pack-smoke.log; then
+            echo 'Exported project pack emitted a runtime error.'
+            exit 1
+          fi
+
+      - name: Create playtest instructions and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > dist/PLAYTEST_README_RU.txt <<'EOF'
+          ДОЛИНА ЧЕТЫРЁХ ТРОП — INTERNAL PLAYTEST BUILD 01
+
+          Это внутренняя тестовая сборка Windows x64, не публичный релиз и не заявление о завершённой альфе.
+          Распакуйте весь ZIP в доступную для записи папку. Запускайте EXE рядом с одноимённым PCK; переносить только EXE нельзя.
+          Сборка не подписана Authenticode; Windows SmartScreen/Defender может показать предупреждение.
+          Используйте отдельный тестовый профиль. Не используйте единственную копию важных сохранений.
+          Сохранения Godot находятся в стандартной папке user:// приложения Windows.
+          Основные проверки для ручного прохода: новая игра, карта, вход в город, начало и завершение боя, возврат на карту, сохранение и повторный запуск.
+          Экспорт/пакет проверены CI; автоматический smoke не заменяет полноценный ручной плейтест.
+          EOF
+          cd dist
+          sha256sum "${PACKAGE}.exe" "${PACKAGE}.pck" PLAYTEST_README_RU.txt > SHA256SUMS.txt
+          zip -9 "../${PACKAGE}.zip" "${PACKAGE}.exe" "${PACKAGE}.pck" PLAYTEST_README_RU.txt SHA256SUMS.txt
+          cd ..
+          test -s "${PACKAGE}.zip"
+          sha256sum "${PACKAGE}.zip" > "${PACKAGE}.zip.sha256"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64
+          path: |
+            ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64.zip
+            ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-and-publish:
+    name: Native Windows smoke and branch download
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      PACKAGE: ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: ValleyOfFourPaths-Alpha-0.1.0-Playtest01-Windows-x64
+          path: incoming
+
+      - name: Verify archive, executable and PCK on native Windows x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $pwd "incoming/$env:PACKAGE.zip"
+          $archiveHash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedArchive = ((Get-Content ($archive + '.sha256') -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+          if ($archiveHash -ne $expectedArchive) { throw 'ZIP SHA-256 mismatch' }
+          $target = Join-Path $pwd 'playtest-unpacked'
+          Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
+          $sumFile = Join-Path $target 'SHA256SUMS.txt'
+          foreach ($filename in @("$env:PACKAGE.exe", "$env:PACKAGE.pck", 'PLAYTEST_README_RU.txt')) {
+            $entry = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($filename) } | Select-Object -First 1
+            if (!$entry) { throw "Missing checksum entry: $filename" }
+            $expected = ($entry.Trim() -split '\s+')[0].ToLowerInvariant()
+            $actual = (Get-FileHash (Join-Path $target $filename) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) { throw "Checksum mismatch: $filename" }
+          }
+          $exe = Join-Path $target "$env:PACKAGE.exe"
+          $log = Join-Path $target 'windows-smoke.log'
+          $process = Start-Process -FilePath $exe -ArgumentList @('--headless','--quit-after','3','--log-file',$log) -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Windows game smoke exited with $($process.ExitCode)" }
+          if (Test-Path $log) {
+            Get-Content $log
+            if (Select-String -Path $log -Pattern 'ERROR:|SCRIPT ERROR:|Parse Error:') { throw 'Windows smoke log contains a runtime error' }
+          }
+          $signature = (Get-AuthenticodeSignature $exe).Status
+          Write-Output "Authenticode status: $signature (internal build may be unsigned)"
+
+      - name: Publish exact ZIP in current branch for direct download
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $destination = "build/$env:PACKAGE.zip"
+          New-Item -ItemType Directory -Force -Path 'build' | Out-Null
+          Copy-Item "incoming/$env:PACKAGE.zip" $destination -Force
+          Copy-Item "incoming/$env:PACKAGE.zip.sha256" "$destination.sha256" -Force
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f $destination "$destination.sha256"
+          git commit -m "build: publish $env:PACKAGE"
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
